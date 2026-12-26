@@ -1,0 +1,134 @@
+# Arsenal (`.ars`)
+
+Arsenal is an experimental, statically typed systems programming language and compiler that targets ISO C11 (`v0.1` prototype).
+
+It explores a specific memory management and ergonomics trade-off: combining explicit ownership, borrowing, and error handling without a garbage collector or lifetime annotations (`<'a>`), while compiling `.ars` code into readable C11 linked against a small POSIX-threads runtime.
+
+> **Status:** Active `v0.1` prototype — not a release, announcement, or production-ready language. Semantics, runtime internals, and APIs are incomplete and subject to change.
+
+## Design Proposition
+
+- **Static typing with local inference:** `let` (immutable) and `var` (mutable) owned bindings.
+- **Explicit ownership and borrowing:** `struct`, `arena`, `[]T`, `map[K]V`, `file`, and `sock` move on transfer and are freed or closed automatically at scope exit. Non-escaping `read`/`write` reference parameters emit raw C pointers; references stored in structs/locals or returned use generational reference checks (`ArsGenRef`) instead of lifetime parameters.
+- **Explicit error unions (`T!`):** Fallible functions return either a value or an error message (`fail("...")`). Callers must handle the error with `else err { ... }` ending in `return` — no exceptions, no hidden propagation, and no dummy sentinel values.
+- **CSP-style concurrency:** OS threads via `spawn` and bounded channels via `pipe(T)`. Compile-time checks reject `read`/`write` references (directly or nested inside structs/`[]T`/`map`) from crossing threads.
+- **C11 compilation strategy:** The compiler parses single files or directories into a single AST, checks types/ownership/borrowing, emits readable ISO C11, and builds native binaries using the host C compiler with hardening flags enabled.
+
+Arsenal does not claim to replace Rust, C, Zig, or Go; each makes different trade-offs around static proofs, runtime complexity, ecosystem maturity, and syntax.
+
+## Documentation & Entry Points
+
+- [ROADMAP.md](ROADMAP.md) — implemented milestones, immediate next steps (HTTP/1.1 server), later ideas, and explicit non-goals.
+- [BOUNDARIES.md](BOUNDARIES.md) — frozen syntax decisions, compile-time vs runtime guarantees, and current limitations.
+- [SECURITY.md](SECURITY.md) — compiler/runtime hardening flags, sanitizer verification status, and known open concerns.
+
+### Compiler & Runtime Source
+
+- Driver & directory compilation: [src/main.c](src/main.c)
+- Tokenizer (26 keywords): [src/lexer.h](src/lexer.h), [src/lexer.c](src/lexer.c)
+- AST & type definitions: [src/ast.h](src/ast.h)
+- Recursive-descent parser (nesting cap 256): [src/parser.c](src/parser.c)
+- Type, ownership, borrow, escape, error-union, and concurrency checker: [src/checker.c](src/checker.c)
+- ISO C11 code generator: [src/codegen.c](src/codegen.c)
+- C11 runtime (`arena`, generational slot pool, `[]T`, `map[K]V`, `pipe`, `spawn`, `str`, `file`, `sock`, checked `div`/`mod`): [runtime/arsenal_rt.h](runtime/arsenal_rt.h), [runtime/arsenal_rt.c](runtime/arsenal_rt.c)
+
+## Prerequisites, Build & Test
+
+Tested on Linux (`x86-64`) with a C11 compiler (`cc`/`gcc`) and POSIX threads (`-pthread`).
+
+```sh
+make
+make test
+```
+
+## Your First Arsenal Program
+
+Save as `hello.ars`:
+
+```ars
+fn greet(name: str) -> str! {
+    if name.len() == 0 {
+        return fail("name cannot be empty")
+    }
+    return "hello, " + name
+}
+
+fn main() {
+    let msg = greet("systems") else err {
+        print(err)
+        return
+    }
+    print(msg)
+}
+```
+
+Run it:
+
+```sh
+./arsenal run hello.ars
+```
+
+Other CLI modes:
+
+```sh
+./arsenal check main.ars         # parse and type/borrow check only
+./arsenal emit  main.ars         # print generated ISO C11 to stdout
+./arsenal build main.ars -o app  # compile native binary
+```
+
+Passing a directory compiles all regular `*.ars` files inside it (sorted alphabetically; symlinks and dotfiles ignored) as one unit:
+
+```sh
+./arsenal check tests/pkg_basic
+./arsenal build tests/pkg_basic -o app
+./arsenal run   tests/pkg_basic
+```
+
+## Runnable Examples (in `tests/`)
+
+- Borrowing & `defer`: [tests/ok_borrow.ars](tests/ok_borrow.ars)
+- Stored/returned generational references: [tests/ok_gen_ref.ars](tests/ok_gen_ref.ars)
+- Error unions (`T!`) & propagation: [tests/ok_error_union.ars](tests/ok_error_union.ars)
+- Bounds-checked lists & moves: [tests/ok_list.ars](tests/ok_list.ars), [tests/ok_move_list.ars](tests/ok_move_list.ars)
+- Hash maps (`map[K]V`): [tests/ok_map.ars](tests/ok_map.ars)
+- Fallible file handles: [tests/ok_file_handle.ars](tests/ok_file_handle.ars)
+- Concurrency (`spawn` + `pipe`): [tests/ok_pipe_spawn.ars](tests/ok_pipe_spawn.ars)
+- TCP sockets (`sock`): [tests/ok_tcp.ars](tests/ok_tcp.ars)
+- Multi-file directory unit: [tests/pkg_basic/](tests/pkg_basic/)
+- Runtime generational pool tests (C11): [tests/test_gen_pool.c](tests/test_gen_pool.c)
+
+## Language Summary
+
+### Types
+- Primitives: `int` (`int64_t`), `bool`, `str` (NUL-terminated C string), `void`
+- Structs: `struct Name { field: Type, ... }` (may store `read`/`write` generational references; by-value recursive cycles are rejected)
+- Builtins: `arena`, `pipe T`, `[]T`, `map[K]V` (`K` is `int` or `str`), `file`, `sock`
+- References: `read T` (read-only), `write T` (exclusive mutable)
+- Error union return types: `-> T!` (`void!` is not supported yet)
+
+### Control Flow & Statements
+- Bindings: `let x = expr`, `let x: Type = expr`, `var x = expr`, `var x: Type = expr`, `let x = expr else err { ... }`
+- Branching & loops: `if` / `else`, `while cond`, `for cond`, `for { ... }`, `break`, `continue`
+- Functions: `fn name(params) -> Type { ... }` (return type optional, defaults to `void`)
+- Scope exit: `defer call(...)` (runs on scope exit, `return`, `break`, and `continue`)
+- Output & errors: `print(expr)` (`int`, `bool`, `str`), `fail(msg)` (inside `-> T!` functions only)
+
+### Builtins & Methods
+- **Lists (`[]T`):** `[]T()`, `[]T(cap)`, `.push(val)`, `.len()`, `xs[i]`, `xs[i] = val` (runtime bounds-checked)
+- **Maps (`map[K]V`):** `map[K]V()`, `.set(k, v)`, `.get(k) -> V!`, `.has(k) -> bool`, `.del(k) -> bool`, `.len() -> int`
+- **Strings (`str`):** `+` (concat), `==`/`!=` (content comparison), `.len() -> int`
+- **Files:** `read_file(path) -> str`, `write_file(path, text) -> bool`, `append_file(path, text) -> bool`, `file_exists(path) -> bool`, `remove_file(path) -> bool`; handles via `open_file(path, mode) -> file!` (`.read_line() -> str!`, `.read_all() -> str!`, `.write(text) -> bool`, `.close()`)
+- **TCP Sockets:** `tcp_listen(host, port) -> sock!`, `tcp_connect(host, port) -> sock!` (`.accept() -> sock!`, `.read(max_bytes) -> str!`, `.write(text) -> bool`, `.close()`)
+- **Concurrency & Arenas:** `pipe(T)`, `pipe(T, cap)` (`.send(val)`, `.take()`, `.close()`); `spawn fn(args...)`; `arena()`
+
+### Operators
+- Arithmetic: `+`, `-`, `*`, `/`, `%`, unary `-` (`/` and `%` checked at runtime; `+`, `-`, `*` wrap with `-fwrapv`)
+- Comparison: `<`, `<=`, `>`, `>=`, `==`, `!=`
+- Logical: `&&`, `||`, `!`
+
+## Current Limitations
+
+Known gaps in `v0.1` (full details in [BOUNDARIES.md](BOUNDARIES.md) and [SECURITY.md](SECURITY.md)):
+- Concatenated and file/socket-read strings are retained in a process-scoped pool (`g_strs_head`) until exit; scoped string buffers are planned before long-running server use.
+- No cross-folder `import` system, generics, TLS, IPv6/DNS, or byte-buffer type yet.
+- Tested on Linux x86-64 only; not recommended for untrusted-facing services in `v0.1`.
