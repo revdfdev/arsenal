@@ -1,0 +1,8 @@
+fn main() {
+    let f = open_file("tests/.tmp/immut.txt", "w") else err {
+        print(err)
+        return
+    }
+    f.write("nope")
+    f.close()
+}

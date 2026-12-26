@@ -1,0 +1,12 @@
+struct Counter {
+    val: int
+}
+
+fn bad(read c: Counter) {
+    c.val = 99
+}
+
+fn main() {
+    let c = Counter { val: 1 }
+    bad(read c)
+}

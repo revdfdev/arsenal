@@ -1,0 +1,12 @@
+struct Job {
+    id: int
+}
+
+fn run_job(read j: Job) {
+    print(j.id)
+}
+
+fn main() {
+    let j = Job { id: 9 }
+    spawn run_job(read j)
+}

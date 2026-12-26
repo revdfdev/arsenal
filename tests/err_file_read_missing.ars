@@ -1,0 +1,4 @@
+fn main() {
+    let s = read_file("tests/.tmp/does_not_exist_ars.txt")
+    print(s)
+}

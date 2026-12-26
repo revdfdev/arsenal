@@ -1,0 +1,23 @@
+fn main() {
+    var i = 0
+    var sum = 0
+    for {
+        i = i + 1
+        if i == 3 {
+            continue
+        }
+        if i > 5 {
+            break
+        }
+        sum = sum + i
+    }
+    print(sum)
+
+    var j = 0
+    var count = 0
+    for j < 4 {
+        j = j + 1
+        count = count + 1
+    }
+    print(count)
+}

@@ -1,0 +1,38 @@
+struct Point {
+    x: int,
+    y: int
+}
+
+fn check_missing(read m: map[str]int) {
+    let v = m.get("missing") else err {
+        print(err)
+        return
+    }
+    print(v)
+}
+
+fn main() {
+    var m = map[str]int()
+    m.set("alpha", 10)
+    m.set("beta", 20)
+    m.set("alpha", 42)
+    print(m.len())
+    print(m.has("beta"))
+    let a = m.get("alpha") else err {
+        print(err)
+        return
+    }
+    print(a)
+    print(m.del("beta"))
+    print(m.has("beta"))
+    check_missing(read m)
+
+    var pm = map[int]Point()
+    let p = Point { x: 3, y: 4 }
+    pm.set(7, p)
+    let got = pm.get(7) else err {
+        print(err)
+        return
+    }
+    print(got.x + got.y)
+}

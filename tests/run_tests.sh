@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+BIN="./arsenal"
+PASS=0
+FAIL=0
+
+expect_run() {
+    local file="$1"
+    local expected="$2"
+    local actual
+    if actual=$("$BIN" run "$file" 2>&1); then
+        if [ "$actual" = "$expected" ]; then
+            echo "PASS run $file"
+            PASS=$((PASS + 1))
+        else
+            echo "FAIL run $file: expected '$expected', got '$actual'"
+            FAIL=$((FAIL + 1))
+        fi
+    else
+        echo "FAIL run $file: exited non-zero: $actual"
+        FAIL=$((FAIL + 1))
+    fi
+}
+
+expect_err() {
+    local file="$1"
+    local substr="$2"
+    local out
+    if out=$("$BIN" check "$file" 2>&1); then
+        echo "FAIL check $file: expected error containing '$substr', but passed"
+        FAIL=$((FAIL + 1))
+    else
+        if echo "$out" | grep -qF "$substr"; then
+            echo "PASS check $file"
+            PASS=$((PASS + 1))
+        else
+            echo "FAIL check $file: expected '$substr', got '$out'"
+            FAIL=$((FAIL + 1))
+        fi
+    fi
+}
+
+expect_run_err() {
+    local file="$1"
+    local substr="$2"
+    local out
+    if out=$("$BIN" run "$file" 2>&1); then
+        echo "FAIL run $file: expected runtime error containing '$substr', but succeeded with '$out'"
+        FAIL=$((FAIL + 1))
+    else
+        if echo "$out" | grep -qF "$substr"; then
+            echo "PASS run-err $file"
+            PASS=$((PASS + 1))
+        else
+            echo "FAIL run $file: expected '$substr', got '$out'"
+            FAIL=$((FAIL + 1))
+        fi
+    fi
+}
+
+expect_run tests/ok_borrow.ars $'42\ndone'
+expect_run tests/ok_pipe_spawn.ars $'7\n4096'
+expect_run tests/ok_gen_ref.ars $'10\n10\n10'
+expect_run tests/ok_list.ars $'3\n25\n65'
+expect_run tests/ok_move_list.ars $'20\n15\n123'
+expect_run tests/ok_gen_list_ref.ars $'2\n22'
+expect_run tests/ok_str.ars $'hello world\n11\ntrue\ntrue\ntrue'
+mkdir -p tests/.tmp
+expect_run tests/ok_file_io.ars $'true\ntrue\ntrue\ntrue\n11\ntrue\nfalse'
+expect_run tests/ok_sec_fixes.ars $'a??/b\n5\ntrue\ntrue\n2'
+expect_run tests/ok_error_union.ars $'5\ndivide by zero\n5'
+expect_run tests/ok_file_handle.ars $'true\ntrue\nline1\ntrue\nmissing ok'
+expect_run tests/ok_map.ars $'2\ntrue\n42\ntrue\nfalse\nkey not found\n7'
+expect_run tests/pkg_basic "42"
+expect_run tests/ok_loops.ars $'12\n4'
+expect_run tests/ok_tcp.ars $'true\npong'
+
+expect_err tests/err_use_after_move.ars "use of moved variable"
+expect_err tests/err_double_mut_borrow.ars "two 'write' borrows"
+expect_err tests/err_mut_and_view_borrow.ars "both 'write' and 'read'"
+expect_err tests/err_spawn_borrow.ars "borrowed parameter"
+expect_err tests/err_spawn_struct_borrow.ars "borrowed parameter"
+expect_err tests/err_pipe_struct_borrow.ars "cannot contain a 'read'/'write' reference"
+expect_err tests/err_mutate_view.ars "read-only 'read' borrow"
+expect_err tests/err_unhandled_error.ars "requires 'else <err> { ... }'"
+expect_err tests/err_fail_outside_fallible.ars "only be used in a function returning 'T!'"
+expect_err tests/err_fallible_in_expr.ars "handled with 'else'"
+expect_err tests/err_recursive_struct.ars "cannot contain itself by value"
+expect_err tests/err_file_write_immut.ars "immutable 'let' file"
+expect_err tests/err_break_outside_loop.ars "outside a loop"
+
+expect_run_err tests/err_gen_stale.ars "use after free: stale reference"
+expect_run_err tests/err_list_oob.ars "index out of bounds"
+expect_run_err tests/err_file_read_missing.ars "read_file: failed to open file"
+expect_run_err tests/err_div_zero.ars "division by zero"
+
+# Runtime generational pool unit tests
+mkdir -p tests/.tmp
+if cc -std=c11 -Wall -Wextra -Werror -Wpedantic -O2 -g tests/test_gen_pool.c runtime/arsenal_rt.c -pthread -o tests/.tmp/test_gen_pool; then
+    if tests/.tmp/test_gen_pool basic >/dev/null; then
+        echo "PASS rt basic"
+        PASS=$((PASS + 1))
+    else
+        echo "FAIL rt basic"
+        FAIL=$((FAIL + 1))
+    fi
+    for t in stale_deref stale_after_reuse double_free; do
+        if tests/.tmp/test_gen_pool "$t" >/dev/null 2>&1; then
+            echo "FAIL rt $t: expected non-zero exit"
+            FAIL=$((FAIL + 1))
+        else
+            echo "PASS rt $t"
+            PASS=$((PASS + 1))
+        fi
+    done
+    rm -f tests/.tmp/test_gen_pool
+else
+    echo "FAIL rt compile test_gen_pool.c"
+    FAIL=$((FAIL + 1))
+fi
+
+echo "---"
+echo "Passed: $PASS  Failed: $FAIL"
+[ "$FAIL" -eq 0 ]

@@ -1,0 +1,5 @@
+fn main() {
+    var xs = []int()
+    xs.push(42)
+    print(xs[1])
+}

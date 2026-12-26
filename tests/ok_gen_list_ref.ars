@@ -1,0 +1,8 @@
+fn main() {
+    var xs = []int()
+    xs.push(11)
+    xs.push(22)
+    let r = read xs
+    print(r.len())
+    print(r[1])
+}

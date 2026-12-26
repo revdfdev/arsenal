@@ -1,0 +1,7 @@
+fn bad() -> int {
+    return fail("nope")
+}
+
+fn main() {
+    print(bad())
+}

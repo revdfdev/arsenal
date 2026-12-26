@@ -1,0 +1,13 @@
+struct Packet {
+    id: int
+}
+
+fn consume(p: Packet) {
+    print(p.id)
+}
+
+fn main() {
+    let pkt = Packet { id: 1 }
+    consume(pkt)
+    print(pkt.id)
+}

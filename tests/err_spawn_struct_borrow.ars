@@ -1,0 +1,17 @@
+struct Counter {
+    val: int
+}
+
+struct Holder {
+    r: read Counter
+}
+
+fn worker(h: Holder) {
+    print(h.r.val)
+}
+
+fn main() {
+    var c = Counter { val: 1 }
+    let h = Holder { r: read c }
+    spawn worker(h)
+}

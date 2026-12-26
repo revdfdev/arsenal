@@ -1,0 +1,18 @@
+struct Chunk {
+    id: int,
+    size: int
+}
+
+fn worker(p: pipe Chunk) {
+    let c = p.take()
+    print(c.id)
+    print(c.size)
+}
+
+fn main() {
+    let p = pipe(Chunk)
+    spawn worker(p)
+    let chunk = Chunk { id: 7, size: 4096 }
+    p.send(chunk)
+    p.close()
+}

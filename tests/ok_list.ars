@@ -1,0 +1,20 @@
+fn sum_list(read xs: []int) -> int {
+    var total = 0
+    var i = 0
+    while i < xs.len() {
+        total = total + xs[i]
+        i = i + 1
+    }
+    return total
+}
+
+fn main() {
+    var xs = []int()
+    xs.push(10)
+    xs.push(20)
+    xs.push(30)
+    xs[1] = 25
+    print(xs.len())
+    print(xs[1])
+    print(sum_list(read xs))
+}

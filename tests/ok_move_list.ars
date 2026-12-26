@@ -1,0 +1,33 @@
+fn build_list() -> []int {
+    var xs = []int()
+    xs.push(5)
+    xs.push(15)
+    return xs
+}
+
+fn consume(xs: []int) -> int {
+    return xs[0] + xs[1]
+}
+
+fn worker(xs: []int, out: pipe int) {
+    out.send(xs[0] + xs[1])
+}
+
+fn main() {
+    let a = build_list()
+    let b = a
+    print(consume(b))
+
+    var c = []int()
+    c.push(1)
+    c = build_list()
+    print(c[1])
+
+    var d = []int()
+    d.push(100)
+    d.push(23)
+    let out = pipe(int)
+    spawn worker(d, out)
+    print(out.take())
+    out.close()
+}

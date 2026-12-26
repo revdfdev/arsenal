@@ -1,0 +1,14 @@
+struct Counter {
+    val: int
+}
+
+fn swap(write a: Counter, write b: Counter) {
+    let t = a.val
+    a.val = b.val
+    b.val = t
+}
+
+fn main() {
+    var c = Counter { val: 1 }
+    swap(write c, write c)
+}

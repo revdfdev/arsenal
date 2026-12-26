@@ -1,0 +1,11 @@
+fn divide(a: int, b: int) -> int! {
+    if b == 0 {
+        return fail("divide by zero")
+    }
+    return a / b
+}
+
+fn main() {
+    let x = divide(10, 2) + 1
+    print(x)
+}

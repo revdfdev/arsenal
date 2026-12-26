@@ -1,0 +1,11 @@
+fn main() {
+    let path = "tests/.tmp/ars_io_test.txt"
+    print(write_file(path, "hello"))
+    print(file_exists(path))
+    print(append_file(path, " world"))
+    let content = read_file(path)
+    print(content == "hello world")
+    print(content.len())
+    print(remove_file(path))
+    print(file_exists(path))
+}

@@ -1,0 +1,12 @@
+struct Counter {
+    val: int
+}
+
+struct Holder {
+    r: read Counter
+}
+
+fn main() {
+    let p = pipe(Holder)
+    p.close()
+}

@@ -1,0 +1,4 @@
+fn main() {
+    let p = Pair { a: 19, b: 23 }
+    print(sum_pair(read p))
+}

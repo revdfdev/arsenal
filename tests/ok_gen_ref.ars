@@ -1,0 +1,21 @@
+struct Counter {
+    val: int
+}
+
+struct Holder {
+    ref_val: read Counter
+}
+
+fn identity_ref(read c: Counter) -> read Counter {
+    return read c
+}
+
+fn main() {
+    var c = Counter { val: 10 }
+    let r = read c
+    let h = Holder { ref_val: read c }
+    let id_r = identity_ref(read c)
+    print(r.val)
+    print(h.ref_val.val)
+    print(id_r.val)
+}

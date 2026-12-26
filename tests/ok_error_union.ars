@@ -1,0 +1,34 @@
+fn divide(a: int, b: int) -> int! {
+    if b == 0 {
+        return fail("divide by zero")
+    }
+    return a / b
+}
+
+fn divide_twice(a: int, b: int, c: int) -> int! {
+    let first = divide(a, b) else err {
+        return fail(err)
+    }
+    let second = divide(first, c) else err {
+        return fail(err)
+    }
+    return second
+}
+
+fn run_case(a: int, b: int) {
+    let v = divide(a, b) else err {
+        print(err)
+        return
+    }
+    print(v)
+}
+
+fn main() {
+    run_case(20, 4)
+    run_case(10, 0)
+    let q = divide_twice(100, 5, 4) else err {
+        print(err)
+        return
+    }
+    print(q)
+}

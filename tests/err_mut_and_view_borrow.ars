@@ -1,0 +1,12 @@
+struct Counter {
+    val: int
+}
+
+fn mix(write a: Counter, read b: Counter) {
+    a.val = b.val
+}
+
+fn main() {
+    var c = Counter { val: 1 }
+    mix(write c, read c)
+}

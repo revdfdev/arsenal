@@ -1,0 +1,10 @@
+fn main() {
+    let t = "a??/b"
+    print(t)
+    print(t.len())
+    let s = "hi"
+    let r = read s
+    print(r == "hi")
+    print(r != "no")
+    print(r.len())
+}

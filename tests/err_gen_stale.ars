@@ -1,0 +1,13 @@
+struct Counter {
+    val: int
+}
+
+fn dangling() -> read Counter {
+    let c = Counter { val: 7 }
+    return read c
+}
+
+fn main() {
+    let r = dangling()
+    print(r.val)
+}

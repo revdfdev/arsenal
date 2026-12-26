@@ -1,0 +1,10 @@
+fn main() {
+    let a = "hello"
+    let b = " world"
+    let c = a + b
+    print(c)
+    print(c.len())
+    print(c == "hello world")
+    print(c != "other")
+    print(a == "hello")
+}
