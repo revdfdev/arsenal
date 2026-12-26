@@ -1,0 +1,1103 @@
+#define _POSIX_C_SOURCE 200809L
+
+#include "arsenal_rt.h"
+
+#include <errno.h>
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/time.h>
+#include <unistd.h>
+#ifdef __linux__
+#include <sys/random.h>
+#endif
+
+/* --- Arena allocator --- */
+
+#define ARS_DEFAULT_BLOCK_SIZE (64u * 1024u)
+
+struct ArsArenaBlock {
+    struct ArsArenaBlock *next;
+    size_t cap;
+    size_t used;
+    unsigned char data[];
+};
+
+static size_t ars_align_up(size_t val, size_t align) {
+    if (align <= 1) return val;
+    size_t rem = val % align;
+    if (rem == 0) return val;
+    size_t add = align - rem;
+    if (val > SIZE_MAX - add) return SIZE_MAX;
+    return val + add;
+}
+
+static void ars_fatal(const char *msg) {
+    fprintf(stderr, "arsenal runtime error: %s\n", msg);
+    exit(1);
+}
+
+static ArsArenaBlock *ars_block_new(size_t cap) {
+    if (cap > SIZE_MAX - sizeof(ArsArenaBlock)) {
+        ars_fatal("arena block size overflow");
+    }
+    ArsArenaBlock *b = malloc(sizeof(ArsArenaBlock) + cap);
+    if (!b) ars_fatal("out of memory");
+    b->next = NULL;
+    b->cap = cap;
+    b->used = 0;
+    return b;
+}
+
+ArsArena ars_arena_new(size_t block_size) {
+    ArsArena a;
+    a.head = NULL;
+    a.default_block_size = block_size > 0 ? block_size : ARS_DEFAULT_BLOCK_SIZE;
+    return a;
+}
+
+void *ars_arena_alloc(ArsArena *a, size_t size, size_t align) {
+    if (!a) ars_fatal("null arena");
+    if (size == 0) size = 1;
+    if (align == 0) align = sizeof(void *);
+
+    if (a->head) {
+        size_t offset = ars_align_up(a->head->used, align);
+        if (offset != SIZE_MAX && size <= a->head->cap && offset <= a->head->cap - size) {
+            void *ptr = a->head->data + offset;
+            memset(ptr, 0, size);
+            a->head->used = offset + size;
+            return ptr;
+        }
+    }
+
+    size_t cap = a->default_block_size;
+    if (size > SIZE_MAX - align) ars_fatal("arena allocation overflow");
+    size_t needed = size + align;
+    if (needed > cap) cap = needed;
+
+    ArsArenaBlock *b = ars_block_new(cap);
+    b->next = a->head;
+    a->head = b;
+
+    size_t offset = ars_align_up(0, align);
+    void *ptr = b->data + offset;
+    memset(ptr, 0, size);
+    b->used = offset + size;
+    return ptr;
+}
+
+void ars_arena_free(ArsArena *a) {
+    if (!a) return;
+    ArsArenaBlock *b = a->head;
+    while (b) {
+        ArsArenaBlock *next = b->next;
+        free(b);
+        b = next;
+    }
+    a->head = NULL;
+}
+
+/* --- Generational slot pool --- */
+
+#define ARS_DEFAULT_GEN_SLOTS 64u
+
+struct ArsGenSlab {
+    struct ArsGenSlab *next;
+    size_t count;
+};
+
+static size_t ars_gen_stride(size_t slot_size) {
+    size_t align = _Alignof(max_align_t);
+    size_t header = ars_align_up(sizeof(ArsGenSlot), align);
+    if (header == SIZE_MAX || slot_size > SIZE_MAX - header) {
+        ars_fatal("gen pool slot size overflow");
+    }
+    size_t stride = ars_align_up(header + slot_size, align);
+    if (stride == SIZE_MAX) {
+        ars_fatal("gen pool slot stride overflow");
+    }
+    return stride;
+}
+
+static unsigned char *ars_gen_slot_data(ArsGenSlot *slot) {
+    size_t align = _Alignof(max_align_t);
+    size_t header = ars_align_up(sizeof(ArsGenSlot), align);
+    return (unsigned char *)slot + header;
+}
+
+static void ars_gen_grow(ArsGenPool *pool) {
+    size_t align = _Alignof(max_align_t);
+    size_t slab_hdr = ars_align_up(sizeof(ArsGenSlab), align);
+    size_t stride = ars_gen_stride(pool->slot_size);
+    if (pool->slots_per_slab > (SIZE_MAX - slab_hdr) / stride) {
+        ars_fatal("gen pool slab size overflow");
+    }
+    size_t total = slab_hdr + pool->slots_per_slab * stride;
+    ArsGenSlab *slab = malloc(total);
+    if (!slab) ars_fatal("out of memory");
+    slab->next = pool->slabs;
+    slab->count = pool->slots_per_slab;
+    pool->slabs = slab;
+
+    unsigned char *base = (unsigned char *)slab + slab_hdr;
+    for (size_t i = pool->slots_per_slab; i > 0; i--) {
+        ArsGenSlot *slot = (ArsGenSlot *)(base + (i - 1) * stride);
+        slot->gen = 0;
+        slot->next_free = pool->free_head;
+        pool->free_head = slot;
+    }
+}
+
+ArsGenPool ars_gen_pool_new(size_t slot_size, size_t slots_per_slab) {
+    if (slot_size == 0) {
+        ars_fatal("gen pool slot size must be greater than zero");
+    }
+    ArsGenPool pool;
+    pool.slabs = NULL;
+    pool.free_head = NULL;
+    pool.slot_size = slot_size;
+    pool.slots_per_slab = slots_per_slab ? slots_per_slab : ARS_DEFAULT_GEN_SLOTS;
+    return pool;
+}
+
+void ars_gen_pool_free(ArsGenPool *pool) {
+    if (!pool) return;
+    ArsGenSlab *s = pool->slabs;
+    while (s) {
+        ArsGenSlab *next = s->next;
+        free(s);
+        s = next;
+    }
+    pool->slabs = NULL;
+    pool->free_head = NULL;
+}
+
+ArsGenRef ars_gen_alloc(ArsGenPool *pool) {
+    if (!pool) ars_fatal("null gen pool");
+    if (!pool->free_head) {
+        ars_gen_grow(pool);
+    }
+    ArsGenSlot *slot = pool->free_head;
+    pool->free_head = slot->next_free;
+    slot->next_free = NULL;
+
+    if (slot->gen >= UINT64_MAX - 1) {
+        ars_fatal("generation counter exhausted");
+    }
+    slot->gen += 1; /* odd = alive */
+    memset(ars_gen_slot_data(slot), 0, pool->slot_size);
+
+    ArsGenRef ref;
+    ref.slot = slot;
+    ref.gen = slot->gen;
+    return ref;
+}
+
+void ars_gen_stale_panic(void) {
+    ars_fatal("use after free: stale reference");
+}
+
+void ars_gen_free(ArsGenPool *pool, ArsGenRef ref) {
+    if (!pool) ars_fatal("null gen pool");
+    if (!ref.slot || (ref.gen & 1u) == 0 || ref.slot->gen != ref.gen) {
+        ars_fatal("double free or stale reference");
+    }
+    ref.slot->gen += 1; /* even = freed */
+    ref.slot->next_free = pool->free_head;
+    pool->free_head = ref.slot;
+}
+
+/* --- Bounds-checked dynamic list ([]T) --- */
+
+ArsList ars_list_new(size_t elem_size, size_t init_cap) {
+    if (elem_size == 0) {
+        ars_fatal("list elem_size must be greater than zero");
+    }
+    ArsList l;
+    l.data = NULL;
+    l.len = 0;
+    l.cap = 0;
+    l.elem_size = elem_size;
+    if (init_cap > 0) {
+        if (init_cap > SIZE_MAX / elem_size) {
+            ars_fatal("list allocation overflow");
+        }
+        l.data = malloc(init_cap * elem_size);
+        if (!l.data) ars_fatal("out of memory");
+        l.cap = init_cap;
+    }
+    return l;
+}
+
+void ars_list_push(ArsList *l, const void *elem) {
+    if (!l || !elem) ars_fatal("null list push");
+    if (l->len == l->cap) {
+        size_t new_cap = l->cap ? l->cap : 8u;
+        if (l->cap) {
+            if (l->cap > SIZE_MAX / 2u) ars_fatal("list capacity overflow");
+            new_cap = l->cap * 2u;
+        }
+        if (new_cap > SIZE_MAX / l->elem_size) ars_fatal("list allocation overflow");
+        unsigned char *nb = realloc(l->data, new_cap * l->elem_size);
+        if (!nb) ars_fatal("out of memory");
+        l->data = nb;
+        l->cap = new_cap;
+    }
+    memcpy(l->data + l->len * l->elem_size, elem, l->elem_size);
+    l->len++;
+}
+
+void ars_list_oob_panic(void) {
+    ars_fatal("index out of bounds");
+}
+
+void ars_list_free(ArsList *l) {
+    if (!l) return;
+    free(l->data);
+    l->data = NULL;
+    l->len = 0;
+    l->cap = 0;
+}
+
+/* --- Open-addressing hash map (map[K]V) --- */
+
+static uint64_t ars_random_seed(void) {
+    static uint64_t counter = 0;
+    uint64_t seed = 0;
+#ifdef __linux__
+    if (getrandom(&seed, sizeof(seed), 0) == (ssize_t)sizeof(seed) && seed != 0) {
+        return seed;
+    }
+#endif
+    FILE *f = fopen("/dev/urandom", "rb");
+    if (f) {
+        size_t got = fread(&seed, 1, sizeof(seed), f);
+        fclose(f);
+        if (got == sizeof(seed) && seed != 0) return seed;
+    }
+    seed = (uint64_t)(uintptr_t)&seed ^ (++counter * UINT64_C(0x9e3779b97f4a7c15));
+    return seed ? seed : UINT64_C(0xdeadbeefcafebabe);
+}
+
+static uint64_t ars_hash_int(uint64_t seed, ars_int k) {
+    uint64_t x = (uint64_t)k ^ seed;
+    x = (x ^ (x >> 30)) * UINT64_C(0xbf58476d1ce4e5b9);
+    x = (x ^ (x >> 27)) * UINT64_C(0x94d049bb133111eb);
+    return x ^ (x >> 31);
+}
+
+static uint64_t ars_hash_str(uint64_t seed, ars_str s) {
+    if (!s) s = "";
+    uint64_t h = UINT64_C(14695981039346656037) ^ seed;
+    for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+        h ^= (uint64_t)*p;
+        h *= UINT64_C(1099511628211);
+    }
+    h ^= h >> 33;
+    h *= UINT64_C(0xff51afd7ed558ccd);
+    h ^= h >> 33;
+    return h;
+}
+
+static bool ars_map_key_eq_str(ars_str a, ars_str b) {
+    if (!a) a = "";
+    if (!b) b = "";
+    return strcmp(a, b) == 0;
+}
+
+static void ars_map_rehash(ArsMap *m, size_t new_cap) {
+    if (new_cap == 0 || new_cap > SIZE_MAX / m->val_size) {
+        ars_fatal("map allocation overflow");
+    }
+    size_t key_sz = (m->key_kind == ARS_KEY_INT) ? sizeof(ars_int) : sizeof(ars_str);
+    if (new_cap > SIZE_MAX / key_sz) {
+        ars_fatal("map key allocation overflow");
+    }
+    unsigned char *nstates = calloc(new_cap, 1);
+    void *nkeys = calloc(new_cap, key_sz);
+    unsigned char *nvals = calloc(new_cap, m->val_size);
+    if (!nstates || !nkeys || !nvals) {
+        free(nstates);
+        free(nkeys);
+        free(nvals);
+        ars_fatal("out of memory");
+    }
+
+    size_t mask = new_cap - 1;
+    for (size_t i = 0; i < m->cap; i++) {
+        if (m->states[i] != 1) continue;
+        uint64_t h = (m->key_kind == ARS_KEY_INT)
+                         ? ars_hash_int(m->seed, ((ars_int *)m->keys)[i])
+                         : ars_hash_str(m->seed, ((ars_str *)m->keys)[i]);
+        size_t idx = (size_t)(h & mask);
+        while (nstates[idx] == 1) {
+            idx = (idx + 1) & mask;
+        }
+        nstates[idx] = 1;
+        if (m->key_kind == ARS_KEY_INT) {
+            ((ars_int *)nkeys)[idx] = ((ars_int *)m->keys)[i];
+        } else {
+            ((ars_str *)nkeys)[idx] = ((ars_str *)m->keys)[i];
+        }
+        memcpy(nvals + idx * m->val_size, m->vals + i * m->val_size, m->val_size);
+    }
+
+    free(m->states);
+    free(m->keys);
+    free(m->vals);
+    m->states = nstates;
+    m->keys = nkeys;
+    m->vals = nvals;
+    m->cap = new_cap;
+    m->used = m->len;
+}
+
+static void ars_map_maybe_grow(ArsMap *m) {
+    if (m->cap == 0) {
+        ars_map_rehash(m, 16u);
+        return;
+    }
+    if (m->used == SIZE_MAX || m->used + 1u > SIZE_MAX / 10u || m->cap > SIZE_MAX / 10u) {
+        ars_fatal("map capacity overflow");
+    }
+    if ((m->used + 1u) * 10u >= m->cap * 7u) {
+        size_t target = m->cap;
+        if (m->len > SIZE_MAX / 2u || m->len * 2u >= m->cap) {
+            if (m->cap > SIZE_MAX / 2u) ars_fatal("map capacity overflow");
+            target = m->cap * 2u;
+        }
+        ars_map_rehash(m, target);
+    }
+}
+
+ArsMap ars_map_new(int key_kind, size_t val_size) {
+    if (val_size == 0) ars_fatal("map val_size must be greater than zero");
+    if (key_kind != ARS_KEY_INT && key_kind != ARS_KEY_STR) {
+        ars_fatal("map key kind must be int or str");
+    }
+    ArsMap m;
+    memset(&m, 0, sizeof(m));
+    m.key_kind = key_kind;
+    m.val_size = val_size;
+    m.seed = ars_random_seed();
+    return m;
+}
+
+void ars_map_set_int(ArsMap *m, ars_int key, const void *val) {
+    if (!m || !val) ars_fatal("null map set");
+    ars_map_maybe_grow(m);
+    size_t mask = m->cap - 1;
+    size_t idx = (size_t)(ars_hash_int(m->seed, key) & mask);
+    size_t first_tomb = m->cap;
+    for (;;) {
+        if (m->states[idx] == 0) {
+            size_t dst = (first_tomb < m->cap) ? first_tomb : idx;
+            if (m->states[dst] == 0) m->used++;
+            m->states[dst] = 1;
+            ((ars_int *)m->keys)[dst] = key;
+            memcpy(m->vals + dst * m->val_size, val, m->val_size);
+            m->len++;
+            return;
+        }
+        if (m->states[idx] == 1 && ((ars_int *)m->keys)[idx] == key) {
+            memcpy(m->vals + idx * m->val_size, val, m->val_size);
+            return;
+        }
+        if (m->states[idx] == 2 && first_tomb == m->cap) {
+            first_tomb = idx;
+        }
+        idx = (idx + 1) & mask;
+    }
+}
+
+void ars_map_set_str(ArsMap *m, ars_str key, const void *val) {
+    if (!m || !val) ars_fatal("null map set");
+    if (!key) key = "";
+    ars_map_maybe_grow(m);
+    size_t mask = m->cap - 1;
+    size_t idx = (size_t)(ars_hash_str(m->seed, key) & mask);
+    size_t first_tomb = m->cap;
+    for (;;) {
+        if (m->states[idx] == 0) {
+            size_t dst = (first_tomb < m->cap) ? first_tomb : idx;
+            if (m->states[dst] == 0) m->used++;
+            m->states[dst] = 1;
+            ((ars_str *)m->keys)[dst] = key;
+            memcpy(m->vals + dst * m->val_size, val, m->val_size);
+            m->len++;
+            return;
+        }
+        if (m->states[idx] == 1 && ars_map_key_eq_str(((ars_str *)m->keys)[idx], key)) {
+            memcpy(m->vals + idx * m->val_size, val, m->val_size);
+            return;
+        }
+        if (m->states[idx] == 2 && first_tomb == m->cap) {
+            first_tomb = idx;
+        }
+        idx = (idx + 1) & mask;
+    }
+}
+
+bool ars_map_get_int(const ArsMap *m, ars_int key, void *out_val) {
+    if (!m || m->cap == 0 || m->len == 0) return false;
+    size_t mask = m->cap - 1;
+    size_t idx = (size_t)(ars_hash_int(m->seed, key) & mask);
+    for (;;) {
+        if (m->states[idx] == 0) return false;
+        if (m->states[idx] == 1 && ((ars_int *)m->keys)[idx] == key) {
+            if (out_val) memcpy(out_val, m->vals + idx * m->val_size, m->val_size);
+            return true;
+        }
+        idx = (idx + 1) & mask;
+    }
+}
+
+bool ars_map_get_str(const ArsMap *m, ars_str key, void *out_val) {
+    if (!m || m->cap == 0 || m->len == 0) return false;
+    if (!key) key = "";
+    size_t mask = m->cap - 1;
+    size_t idx = (size_t)(ars_hash_str(m->seed, key) & mask);
+    for (;;) {
+        if (m->states[idx] == 0) return false;
+        if (m->states[idx] == 1 && ars_map_key_eq_str(((ars_str *)m->keys)[idx], key)) {
+            if (out_val) memcpy(out_val, m->vals + idx * m->val_size, m->val_size);
+            return true;
+        }
+        idx = (idx + 1) & mask;
+    }
+}
+
+bool ars_map_has_int(const ArsMap *m, ars_int key) {
+    return ars_map_get_int(m, key, NULL);
+}
+
+bool ars_map_has_str(const ArsMap *m, ars_str key) {
+    return ars_map_get_str(m, key, NULL);
+}
+
+bool ars_map_del_int(ArsMap *m, ars_int key) {
+    if (!m || m->cap == 0 || m->len == 0) return false;
+    size_t mask = m->cap - 1;
+    size_t idx = (size_t)(ars_hash_int(m->seed, key) & mask);
+    for (;;) {
+        if (m->states[idx] == 0) return false;
+        if (m->states[idx] == 1 && ((ars_int *)m->keys)[idx] == key) {
+            m->states[idx] = 2;
+            m->len--;
+            return true;
+        }
+        idx = (idx + 1) & mask;
+    }
+}
+
+bool ars_map_del_str(ArsMap *m, ars_str key) {
+    if (!m || m->cap == 0 || m->len == 0) return false;
+    if (!key) key = "";
+    size_t mask = m->cap - 1;
+    size_t idx = (size_t)(ars_hash_str(m->seed, key) & mask);
+    for (;;) {
+        if (m->states[idx] == 0) return false;
+        if (m->states[idx] == 1 && ars_map_key_eq_str(((ars_str *)m->keys)[idx], key)) {
+            m->states[idx] = 2;
+            m->len--;
+            return true;
+        }
+        idx = (idx + 1) & mask;
+    }
+}
+
+void ars_map_free(ArsMap *m) {
+    if (!m) return;
+    free(m->states);
+    free(m->keys);
+    free(m->vals);
+    m->states = NULL;
+    m->keys = NULL;
+    m->vals = NULL;
+    m->cap = 0;
+    m->len = 0;
+    m->used = 0;
+}
+
+/* --- Thread-safe bounded pipe --- */
+
+struct ArsPipe {
+    pthread_mutex_t mu;
+    pthread_cond_t not_empty;
+    pthread_cond_t not_full;
+    unsigned char *buf;
+    size_t elem_size;
+    size_t cap;
+    size_t head;
+    size_t tail;
+    size_t count;
+    size_t refs;
+    bool closed;
+};
+
+ArsPipe *ars_pipe_new(size_t elem_size, size_t capacity) {
+    if (elem_size == 0) ars_fatal("pipe element size cannot be zero");
+    if (capacity == 0) capacity = 16;
+    if (elem_size > SIZE_MAX / capacity) ars_fatal("pipe buffer size overflow");
+
+    ArsPipe *p = calloc(1, sizeof(ArsPipe));
+    if (!p) ars_fatal("out of memory");
+    p->buf = calloc(capacity, elem_size);
+    if (!p->buf) {
+        free(p);
+        ars_fatal("out of memory");
+    }
+
+    bool mu_ok = (pthread_mutex_init(&p->mu, NULL) == 0);
+    bool ne_ok = mu_ok && (pthread_cond_init(&p->not_empty, NULL) == 0);
+    bool nf_ok = ne_ok && (pthread_cond_init(&p->not_full, NULL) == 0);
+    if (!nf_ok) {
+        if (ne_ok) pthread_cond_destroy(&p->not_empty);
+        if (mu_ok) pthread_mutex_destroy(&p->mu);
+        free(p->buf);
+        free(p);
+        ars_fatal("failed to initialize pipe primitives");
+    }
+
+    p->elem_size = elem_size;
+    p->cap = capacity;
+    p->refs = 1;
+    p->closed = false;
+    return p;
+}
+
+ArsPipe *ars_pipe_retain(ArsPipe *p) {
+    if (!p) return NULL;
+    pthread_mutex_lock(&p->mu);
+    p->refs++;
+    pthread_mutex_unlock(&p->mu);
+    return p;
+}
+
+void ars_pipe_release(ArsPipe *p) {
+    if (!p) return;
+    pthread_mutex_lock(&p->mu);
+    bool destroy = false;
+    if (p->refs > 0) {
+        p->refs--;
+        destroy = (p->refs == 0);
+    }
+    pthread_mutex_unlock(&p->mu);
+
+    if (destroy) {
+        pthread_cond_destroy(&p->not_empty);
+        pthread_cond_destroy(&p->not_full);
+        pthread_mutex_destroy(&p->mu);
+        free(p->buf);
+        free(p);
+    }
+}
+
+bool ars_pipe_send(ArsPipe *p, const void *elem) {
+    if (!p || !elem) return false;
+    pthread_mutex_lock(&p->mu);
+    while (p->count == p->cap && !p->closed) {
+        pthread_cond_wait(&p->not_full, &p->mu);
+    }
+    if (p->closed) {
+        pthread_mutex_unlock(&p->mu);
+        return false;
+    }
+    memcpy(p->buf + (p->tail * p->elem_size), elem, p->elem_size);
+    p->tail = (p->tail + 1) % p->cap;
+    p->count++;
+    pthread_cond_signal(&p->not_empty);
+    pthread_mutex_unlock(&p->mu);
+    return true;
+}
+
+bool ars_pipe_take(ArsPipe *p, void *out_elem) {
+    if (!p || !out_elem) return false;
+    pthread_mutex_lock(&p->mu);
+    while (p->count == 0 && !p->closed) {
+        pthread_cond_wait(&p->not_empty, &p->mu);
+    }
+    if (p->count == 0 && p->closed) {
+        pthread_mutex_unlock(&p->mu);
+        return false;
+    }
+    memcpy(out_elem, p->buf + (p->head * p->elem_size), p->elem_size);
+    p->head = (p->head + 1) % p->cap;
+    p->count--;
+    pthread_cond_signal(&p->not_full);
+    pthread_mutex_unlock(&p->mu);
+    return true;
+}
+
+void ars_pipe_close(ArsPipe *p) {
+    if (!p) return;
+    pthread_mutex_lock(&p->mu);
+    p->closed = true;
+    pthread_cond_broadcast(&p->not_empty);
+    pthread_cond_broadcast(&p->not_full);
+    pthread_mutex_unlock(&p->mu);
+}
+
+/* --- Task spawning --- */
+
+typedef struct ArsTaskNode {
+    pthread_t tid;
+    struct ArsTaskNode *next;
+} ArsTaskNode;
+
+typedef struct ArsTaskStart {
+    ars_task_fn fn;
+    void *arg;
+} ArsTaskStart;
+
+static pthread_mutex_t g_tasks_mu = PTHREAD_MUTEX_INITIALIZER;
+static ArsTaskNode *g_tasks_head = NULL;
+
+static void *ars_task_trampoline(void *raw) {
+    ArsTaskStart *st = raw;
+    ars_task_fn fn = st->fn;
+    void *arg = st->arg;
+    free(st);
+    fn(arg);
+    return NULL;
+}
+
+void ars_spawn(ars_task_fn fn, void *arg) {
+    if (!fn) ars_fatal("spawn called with null function");
+    ArsTaskStart *st = malloc(sizeof(ArsTaskStart));
+    ArsTaskNode *node = malloc(sizeof(ArsTaskNode));
+    if (!st || !node) {
+        free(st);
+        free(node);
+        ars_fatal("out of memory");
+    }
+    st->fn = fn;
+    st->arg = arg;
+
+    pthread_mutex_lock(&g_tasks_mu);
+    if (pthread_create(&node->tid, NULL, ars_task_trampoline, st) != 0) {
+        pthread_mutex_unlock(&g_tasks_mu);
+        free(st);
+        free(node);
+        ars_fatal("failed to spawn thread");
+    }
+    node->next = g_tasks_head;
+    g_tasks_head = node;
+    pthread_mutex_unlock(&g_tasks_mu);
+}
+
+void ars_runtime_join_all(void) {
+    for (;;) {
+        pthread_mutex_lock(&g_tasks_mu);
+        ArsTaskNode *batch = g_tasks_head;
+        g_tasks_head = NULL;
+        pthread_mutex_unlock(&g_tasks_mu);
+
+        if (!batch) break;
+
+        while (batch) {
+            ArsTaskNode *next = batch->next;
+            pthread_join(batch->tid, NULL);
+            free(batch);
+            batch = next;
+        }
+    }
+}
+
+/* --- String helpers --- */
+
+typedef struct ArsStrNode {
+    struct ArsStrNode *next;
+    char data[];
+} ArsStrNode;
+
+static pthread_mutex_t g_strs_mu = PTHREAD_MUTEX_INITIALIZER;
+static ArsStrNode *g_strs_head = NULL;
+
+ars_int ars_str_len(ars_str s) {
+    return s ? (ars_int)strlen(s) : 0;
+}
+
+bool ars_str_eq(ars_str a, ars_str b) {
+    if (!a) a = "";
+    if (!b) b = "";
+    return strcmp(a, b) == 0;
+}
+
+ars_str ars_str_concat(ars_str a, ars_str b) {
+    if (!a) a = "";
+    if (!b) b = "";
+    size_t la = strlen(a);
+    size_t lb = strlen(b);
+    if (lb == SIZE_MAX || la >= SIZE_MAX - lb || la + lb + 1 > SIZE_MAX - sizeof(ArsStrNode)) {
+        ars_fatal("string concatenation overflow");
+    }
+    ArsStrNode *node = malloc(sizeof(ArsStrNode) + la + lb + 1);
+    if (!node) ars_fatal("out of memory");
+    memcpy(node->data, a, la);
+    memcpy(node->data + la, b, lb);
+    node->data[la + lb] = '\0';
+
+    pthread_mutex_lock(&g_strs_mu);
+    node->next = g_strs_head;
+    g_strs_head = node;
+    pthread_mutex_unlock(&g_strs_mu);
+    return node->data;
+}
+
+void ars_runtime_cleanup(void) {
+    pthread_mutex_lock(&g_strs_mu);
+    ArsStrNode *n = g_strs_head;
+    g_strs_head = NULL;
+    pthread_mutex_unlock(&g_strs_mu);
+    while (n) {
+        ArsStrNode *next = n->next;
+        free(n);
+        n = next;
+    }
+}
+
+/* --- File I/O --- */
+
+static ars_str ars_str_dup_c(const char *s) {
+    return ars_str_concat("", s ? s : "unknown error");
+}
+
+static ArsResStr ars_read_stream_to_str(FILE *f) {
+    size_t cap = 4096;
+    size_t len = 0;
+    ArsStrNode *node = malloc(sizeof(ArsStrNode) + cap);
+    if (!node) {
+        return (ArsResStr){ .is_err = true, .as.err = "out of memory" };
+    }
+    for (;;) {
+        if (len + 1 >= cap) {
+            if (cap > SIZE_MAX / 2u || cap * 2u > SIZE_MAX - sizeof(ArsStrNode)) {
+                free(node);
+                return (ArsResStr){ .is_err = true, .as.err = "file too large" };
+            }
+            size_t new_cap = cap * 2u;
+            ArsStrNode *next_node = realloc(node, sizeof(ArsStrNode) + new_cap);
+            if (!next_node) {
+                free(node);
+                return (ArsResStr){ .is_err = true, .as.err = "out of memory" };
+            }
+            node = next_node;
+            cap = new_cap;
+        }
+        size_t avail = cap - len - 1;
+        size_t got = fread(node->data + len, 1, avail, f);
+        len += got;
+        if (got < avail) {
+            if (ferror(f)) {
+                free(node);
+                return (ArsResStr){ .is_err = true, .as.err = "read error" };
+            }
+            break;
+        }
+    }
+    node->data[len] = '\0';
+    pthread_mutex_lock(&g_strs_mu);
+    node->next = g_strs_head;
+    g_strs_head = node;
+    pthread_mutex_unlock(&g_strs_mu);
+    return (ArsResStr){ .is_err = false, .as.ok = node->data };
+}
+
+ArsResFile ars_file_open(ars_str path, ars_str mode) {
+    if (!path || !mode) {
+        return (ArsResFile){ .is_err = true, .as.err = "open_file: null path or mode" };
+    }
+    const char *cmode = NULL;
+    if (strcmp(mode, "r") == 0) cmode = "rb";
+    else if (strcmp(mode, "w") == 0) cmode = "wb";
+    else if (strcmp(mode, "a") == 0) cmode = "ab";
+    else {
+        return (ArsResFile){ .is_err = true, .as.err = "open_file: mode must be 'r', 'w', or 'a'" };
+    }
+    FILE *fp = fopen(path, cmode);
+    if (!fp) {
+        return (ArsResFile){ .is_err = true, .as.err = ars_str_dup_c(strerror(errno)) };
+    }
+    ArsFile out = { .fp = fp };
+    return (ArsResFile){ .is_err = false, .as.ok = out };
+}
+
+ArsResStr ars_file_read_line(ArsFile *f) {
+    if (!f || !f->fp) {
+        return (ArsResStr){ .is_err = true, .as.err = "file is closed" };
+    }
+    FILE *fp = (FILE *)f->fp;
+    size_t cap = 256;
+    size_t len = 0;
+    ArsStrNode *node = malloc(sizeof(ArsStrNode) + cap);
+    if (!node) {
+        return (ArsResStr){ .is_err = true, .as.err = "out of memory" };
+    }
+    int ch = 0;
+    while ((ch = fgetc(fp)) != EOF) {
+        if (ch == '\n') break;
+        if (len + 1 >= cap) {
+            if (cap > SIZE_MAX / 2u || cap * 2u > SIZE_MAX - sizeof(ArsStrNode)) {
+                free(node);
+                return (ArsResStr){ .is_err = true, .as.err = "line too long" };
+            }
+            size_t new_cap = cap * 2u;
+            ArsStrNode *next_node = realloc(node, sizeof(ArsStrNode) + new_cap);
+            if (!next_node) {
+                free(node);
+                return (ArsResStr){ .is_err = true, .as.err = "out of memory" };
+            }
+            node = next_node;
+            cap = new_cap;
+        }
+        node->data[len++] = (char)ch;
+    }
+    if (len == 0 && ch == EOF) {
+        free(node);
+        if (ferror(fp)) {
+            return (ArsResStr){ .is_err = true, .as.err = "read error" };
+        }
+        return (ArsResStr){ .is_err = true, .as.err = "eof" };
+    }
+    if (len > 0 && node->data[len - 1] == '\r') {
+        len--;
+    }
+    node->data[len] = '\0';
+    pthread_mutex_lock(&g_strs_mu);
+    node->next = g_strs_head;
+    g_strs_head = node;
+    pthread_mutex_unlock(&g_strs_mu);
+    return (ArsResStr){ .is_err = false, .as.ok = node->data };
+}
+
+ArsResStr ars_file_read_all(ArsFile *f) {
+    if (!f || !f->fp) {
+        return (ArsResStr){ .is_err = true, .as.err = "file is closed" };
+    }
+    return ars_read_stream_to_str((FILE *)f->fp);
+}
+
+bool ars_file_write_handle(ArsFile *f, ars_str text) {
+    if (!f || !f->fp) return false;
+    if (!text) text = "";
+    size_t n = strlen(text);
+    if (n == 0) return true;
+    return fwrite(text, 1, n, (FILE *)f->fp) == n;
+}
+
+void ars_file_close(ArsFile *f) {
+    if (!f || !f->fp) return;
+    fclose((FILE *)f->fp);
+    f->fp = NULL;
+}
+
+ars_str ars_file_read(ars_str path) {
+    if (!path) ars_fatal("read_file: null path");
+    FILE *f = fopen(path, "rb");
+    if (!f) ars_fatal("read_file: failed to open file");
+    ArsResStr r = ars_read_stream_to_str(f);
+    fclose(f);
+    if (r.is_err) ars_fatal(r.as.err);
+    return r.as.ok;
+}
+
+static bool ars_file_put(ars_str path, ars_str text, const char *mode) {
+    if (!path) return false;
+    if (!text) text = "";
+    FILE *f = fopen(path, mode);
+    if (!f) return false;
+    size_t n = strlen(text);
+    bool ok = (n == 0) || (fwrite(text, 1, n, f) == n);
+    if (fclose(f) != 0) ok = false;
+    return ok;
+}
+
+bool ars_file_write(ars_str path, ars_str text) {
+    return ars_file_put(path, text, "wb");
+}
+
+bool ars_file_append(ars_str path, ars_str text) {
+    return ars_file_put(path, text, "ab");
+}
+
+bool ars_file_exists(ars_str path) {
+    if (!path) return false;
+    FILE *f = fopen(path, "rb");
+    if (!f) return false;
+    fclose(f);
+    return true;
+}
+
+bool ars_file_remove(ars_str path) {
+    if (!path) return false;
+    return remove(path) == 0;
+}
+
+/* --- TCP sockets (sock) --- */
+
+static void ars_sock_set_timeouts(int fd, int secs) {
+    struct timeval tv;
+    tv.tv_sec = secs;
+    tv.tv_usec = 0;
+    (void)setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    (void)setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+}
+
+ArsResSock ars_tcp_listen(ars_str host, ars_int port) {
+    if (!host) host = "127.0.0.1";
+    if (port < 1 || port > 65535) {
+        return (ArsResSock){ .is_err = true, .as.err = "tcp_listen: port must be 1..65535" };
+    }
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0) {
+        return (ArsResSock){ .is_err = true, .as.err = ars_str_dup_c(strerror(errno)) };
+    }
+    int yes = 1;
+    (void)setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
+
+    struct sockaddr_in addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons((uint16_t)port);
+    if (inet_pton(AF_INET, host, &addr.sin_addr) != 1) {
+        close(fd);
+        return (ArsResSock){ .is_err = true, .as.err = "tcp_listen: invalid IPv4 host" };
+    }
+    if (bind(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
+        ars_str msg = ars_str_dup_c(strerror(errno));
+        close(fd);
+        return (ArsResSock){ .is_err = true, .as.err = msg };
+    }
+    if (listen(fd, 64) != 0) {
+        ars_str msg = ars_str_dup_c(strerror(errno));
+        close(fd);
+        return (ArsResSock){ .is_err = true, .as.err = msg };
+    }
+    ArsSock out = { .fd = fd };
+    return (ArsResSock){ .is_err = false, .as.ok = out };
+}
+
+ArsResSock ars_tcp_connect(ars_str host, ars_int port) {
+    if (!host) host = "127.0.0.1";
+    if (port < 1 || port > 65535) {
+        return (ArsResSock){ .is_err = true, .as.err = "tcp_connect: port must be 1..65535" };
+    }
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0) {
+        return (ArsResSock){ .is_err = true, .as.err = ars_str_dup_c(strerror(errno)) };
+    }
+    ars_sock_set_timeouts(fd, 5);
+
+    struct sockaddr_in addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons((uint16_t)port);
+    if (inet_pton(AF_INET, host, &addr.sin_addr) != 1) {
+        close(fd);
+        return (ArsResSock){ .is_err = true, .as.err = "tcp_connect: invalid IPv4 host" };
+    }
+    if (connect(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
+        ars_str msg = ars_str_dup_c(strerror(errno));
+        close(fd);
+        return (ArsResSock){ .is_err = true, .as.err = msg };
+    }
+    ArsSock out = { .fd = fd };
+    return (ArsResSock){ .is_err = false, .as.ok = out };
+}
+
+ArsResSock ars_sock_accept(ArsSock *s) {
+    if (!s || s->fd < 0) {
+        return (ArsResSock){ .is_err = true, .as.err = "socket is closed" };
+    }
+    int cfd = accept(s->fd, NULL, NULL);
+    if (cfd < 0) {
+        return (ArsResSock){ .is_err = true, .as.err = ars_str_dup_c(strerror(errno)) };
+    }
+    ars_sock_set_timeouts(cfd, 5);
+    ArsSock out = { .fd = cfd };
+    return (ArsResSock){ .is_err = false, .as.ok = out };
+}
+
+ArsResStr ars_sock_read(ArsSock *s, ars_int max_bytes) {
+    if (!s || s->fd < 0) {
+        return (ArsResStr){ .is_err = true, .as.err = "socket is closed" };
+    }
+    if (max_bytes < 1 || max_bytes > 65536) {
+        return (ArsResStr){ .is_err = true, .as.err = "sock.read: max_bytes must be 1..65536" };
+    }
+    size_t cap = (size_t)max_bytes + 1u;
+    ArsStrNode *node = malloc(sizeof(ArsStrNode) + cap);
+    if (!node) {
+        return (ArsResStr){ .is_err = true, .as.err = "out of memory" };
+    }
+    ssize_t n = recv(s->fd, node->data, (size_t)max_bytes, 0);
+    if (n < 0) {
+        int e = errno;
+        free(node);
+        if (e == EAGAIN || e == EWOULDBLOCK) {
+            return (ArsResStr){ .is_err = true, .as.err = "timeout" };
+        }
+        return (ArsResStr){ .is_err = true, .as.err = ars_str_dup_c(strerror(e)) };
+    }
+    if (n == 0) {
+        free(node);
+        return (ArsResStr){ .is_err = true, .as.err = "eof" };
+    }
+    node->data[n] = '\0';
+    pthread_mutex_lock(&g_strs_mu);
+    node->next = g_strs_head;
+    g_strs_head = node;
+    pthread_mutex_unlock(&g_strs_mu);
+    return (ArsResStr){ .is_err = false, .as.ok = node->data };
+}
+
+bool ars_sock_write(ArsSock *s, ars_str text) {
+    if (!s || s->fd < 0) return false;
+    if (!text) text = "";
+    size_t len = strlen(text);
+    size_t sent = 0;
+    while (sent < len) {
+#ifdef MSG_NOSIGNAL
+        ssize_t n = send(s->fd, text + sent, len - sent, MSG_NOSIGNAL);
+#else
+        ssize_t n = send(s->fd, text + sent, len - sent, 0);
+#endif
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            return false;
+        }
+        if (n == 0) return false;
+        sent += (size_t)n;
+    }
+    return true;
+}
+
+void ars_sock_close(ArsSock *s) {
+    if (!s || s->fd < 0) return;
+    close(s->fd);
+    s->fd = -1;
+}
+
+void ars_arith_panic(const char *msg) {
+    ars_fatal(msg ? msg : "arithmetic error");
+}
+
+/* --- Built-in printing --- */
+
+void ars_print_int(ars_int v) {
+    printf("%lld\n", (long long)v);
+}
+
+void ars_print_bool(bool v) {
+    printf("%s\n", v ? "true" : "false");
+}
+
+void ars_print_str(ars_str v) {
+    printf("%s\n", v ? v : "");
+}
