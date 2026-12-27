@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L /* open_memstream */
 
 #include "codegen.h"
+#include "checker.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -364,7 +365,8 @@ static void pop_scope(Codegen *g, bool emit_code) {
  * copies it out and empties those fields in the source. */
 static void emit_struct_helpers(Codegen *g) {
     FILE *out = g->out;
-    fputs("static inline void ars_drop_pipe(ArsPipe **p) { ars_pipe_release(*p); *p = NULL; }\n", out);
+    fputs("static inline void ars_drop_pipe(ArsPipe **p) { ars_pipe_release(*p); *p = NULL; }\n"
+          "static inline void ars_dropv_pipe(void *p) { ars_drop_pipe((ArsPipe **)p); }\n", out);
     for (size_t i = 0; i < g->prog->struct_count; i++) {
         const StructDecl *sd = g->prog->structs[i];
         int nl = (int)sd->name_len;
@@ -401,6 +403,8 @@ static void emit_struct_helpers(Codegen *g) {
             }
         }
         fputs("    return v;\n}\n", out);
+        fprintf(out, "static inline void ars_dropv_s_%.*s(void *p) { ars_drop_s_%.*s((ars_s_%.*s *)p); }\n",
+                nl, sd->name, nl, sd->name, nl, sd->name);
     }
     g->indent = 0;
 }
@@ -414,7 +418,7 @@ static void emit_pipe_helpers(Codegen *g) {
         "static inline bool ars_take_bool(ArsPipe *p) { bool v = false; ars_pipe_take(p, &v); return v; }\n"
         "static inline void ars_send_str(ArsPipe *p, ars_str v) { ars_pipe_send(p, &v); }\n"
         "static inline ars_str ars_take_str(ArsPipe *p) { ars_str v = \"\"; ars_pipe_take(p, &v); return v; }\n"
-        "static inline void ars_send_pipe(ArsPipe *p, ArsPipe *v) { ars_pipe_retain(v); ars_pipe_send(p, &v); }\n"
+        "static inline void ars_send_pipe(ArsPipe *p, ArsPipe *v) { ars_pipe_retain(v); if (!ars_pipe_send(p, &v)) ars_pipe_release(v); }\n"
         "static inline ArsPipe *ars_take_pipe(ArsPipe *p) { ArsPipe *v = NULL; ars_pipe_take(p, &v); return v; }\n"
         "static inline void ars_push_int(ArsList *l, ars_int v) { ars_list_push(l, &v); }\n"
         "static inline void ars_push_bool(ArsList *l, bool v) { ars_list_push(l, &v); }\n"
@@ -423,14 +427,28 @@ static void emit_pipe_helpers(Codegen *g) {
     for (size_t i = 0; i < g->prog->struct_count; i++) {
         const StructDecl *sd = g->prog->structs[i];
         fprintf(g->out,
-            "static inline void ars_send_s_%.*s(ArsPipe *p, ars_s_%.*s v) { ars_pipe_send(p, &v); }\n"
-            "static inline ars_s_%.*s ars_take_s_%.*s(ArsPipe *p) { ars_s_%.*s v = {0}; ars_pipe_take(p, &v); return v; }\n"
+            "static inline void ars_send_s_%.*s(ArsPipe *p, ars_s_%.*s v) { if (!ars_pipe_send(p, &v)) ars_drop_s_%.*s(&v); }\n"
+            "static inline ars_s_%.*s ars_take_s_%.*s(ArsPipe *p) { ars_s_%.*s v = {0}; if (!ars_pipe_take(p, &v)) (void)ars_move_s_%.*s(&v); return v; }\n"
             "static inline void ars_push_s_%.*s(ArsList *l, ars_s_%.*s v) { ars_list_push(l, &v); }\n",
-            (int)sd->name_len, sd->name, (int)sd->name_len, sd->name,
             (int)sd->name_len, sd->name, (int)sd->name_len, sd->name, (int)sd->name_len, sd->name,
-            (int)sd->name_len, sd->name, (int)sd->name_len, sd->name);
+            (int)sd->name_len, sd->name, (int)sd->name_len, sd->name, (int)sd->name_len, sd->name,
+            (int)sd->name_len, sd->name, (int)sd->name_len, sd->name, (int)sd->name_len, sd->name);
     }
     fputc('\n', g->out);
+}
+
+/* A container whose elements own something is told how to free them:
+ *     ars_list_owning(ars_list_new(...), ars_dropv_s_X) */
+static bool open_owning(Codegen *g, const TypeRef *elem, const char *wrapper) {
+    if (!type_owns(g->prog, elem) || (elem->kind != TY_STRUCT && elem->kind != TY_PIPE)) return false;
+    fprintf(g->out, "%s(", wrapper);
+    return true;
+}
+
+static void close_owning(Codegen *g, const TypeRef *elem) {
+    char key[128];
+    emit_type_key(key, sizeof(key), elem);
+    fprintf(g->out, ", ars_dropv_%s)", key);
 }
 
 static void emit_expr(Codegen *g, const Expr *e);
@@ -768,13 +786,17 @@ static void emit_expr(Codegen *g, const Expr *e) {
             fputs("))", out);
             break;
         }
-        case EXPR_MAP_NEW:
+        case EXPR_MAP_NEW: {
+            bool owning = open_owning(g, e->as.map_new.val_type, "ars_map_owning");
             fprintf(out, "ars_map_new(%s, sizeof(",
                     e->as.map_new.key_type->kind == TY_INT ? "ARS_KEY_INT" : "ARS_KEY_STR");
             emit_type_base(out, e->as.map_new.val_type);
             fputs("))", out);
+            if (owning) close_owning(g, e->as.map_new.val_type);
             break;
-        case EXPR_LIST_NEW:
+        }
+        case EXPR_LIST_NEW: {
+            bool owning = open_owning(g, e->as.list_new.elem_type, "ars_list_owning");
             fputs("ars_list_new(sizeof(", out);
             emit_type_base(out, e->as.list_new.elem_type);
             fputs("), ", out);
@@ -786,7 +808,9 @@ static void emit_expr(Codegen *g, const Expr *e) {
                 fputs("0", out);
             }
             fputc(')', out);
+            if (owning) close_owning(g, e->as.list_new.elem_type);
             break;
+        }
         case EXPR_STRUCT_LIT: {
             OrderCheck lit = {0};
             for (size_t i = 0; i < e->as.struct_lit.init_count; i++) {
@@ -813,7 +837,8 @@ static void emit_expr(Codegen *g, const Expr *e) {
         case EXPR_ARENA_NEW:
             fputs("ars_arena_new(0)", out);
             break;
-        case EXPR_PIPE_NEW:
+        case EXPR_PIPE_NEW: {
+            bool owning = open_owning(g, e->as.pipe_new.elem_type, "ars_pipe_owning");
             fputs("ars_pipe_new(sizeof(", out);
             emit_type_base(out, e->as.pipe_new.elem_type);
             fputs("), ", out);
@@ -823,7 +848,9 @@ static void emit_expr(Codegen *g, const Expr *e) {
                 fputs("16", out);
             }
             fputc(')', out);
+            if (owning) close_owning(g, e->as.pipe_new.elem_type);
             break;
+        }
         case EXPR_CALL: {
             if (e->as.call.is_method) {
                 const Expr *recv = e->as.call.receiver;
@@ -1239,11 +1266,23 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
             break;
         }
 
-        case STMT_EXPR:
+        case STMT_EXPR: {
+            const TypeRef *et = s->as.expr.expr->resolved_type;
+            int unused = 0;
             emit_indent(g);
+            if (s->as.expr.expr->kind == EXPR_CALL && type_owns(g->prog, et)) {
+                unused = ++g->tmp_id;
+                emit_type(out, et);
+                fprintf(out, " _ars_unused_%d = ", unused);
+            }
             emit_expr(g, s->as.expr.expr);
             fputs(";\n", out);
+            if (unused) {
+                emit_drop_open(g, et);
+                fprintf(out, "&_ars_unused_%d);\n", unused);
+            }
             break;
+        }
 
         case STMT_RETURN:
             if (g->cur_fn->ret_type->can_fail) {

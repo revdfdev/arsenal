@@ -30,31 +30,28 @@
 
 ## Verification Status
 
-- `make clean && make test` → **51/51 passed** (`-Wall -Wextra -Werror -Wpedantic` + hardening flags).
+- `make clean && make test` → **53/53 passed** (`-Wall -Wextra -Werror -Wpedantic` + hardening flags).
 - **ASan + LSan + UBSan** (`-fsanitize=address,undefined`) → passed across positive tests, `err_gen_stale`, `ok_file_handle`, `ok_map`, `ok_tcp`, `ok_error_union`, `ok_sec_fixes`, 12 KB multi-`realloc` `read_file`, and malformed compiler inputs.
 - **TSan** (`-fsanitize=thread`) → passed on concurrent `pipe`/`spawn` and `ok_tcp` with zero data races.
 
-- **Not covered by the runs above:** LSan still finds leaks for structs stored in lists and maps (open concern 1).
 
 ## Known Open Concerns
 
-1. **High — `CWE-401` owned values in structs inside containers:**
-   What a struct owns is not freed or closed while the struct is stored in a list, map, or pipe. A long-running program can run out of memory or file descriptors. Cases are listed in [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise).
-2. **Medium — `CWE-400` finished threads are not reclaimed until exit:**
+1. **Medium — `CWE-400` finished threads are not reclaimed until exit:**
    `ars_spawn` threads are only joined by `ars_runtime_join_all`. 3,000 short spawns held about 24 GB of address space (27 MB resident), so a server that spawns per connection will eventually fail.
-3. **Medium — `CWE-400` unbounded string pool (`g_strs_head`):**
+2. **Medium — `CWE-400` unbounded string pool (`g_strs_head`):**
    Every `str + str`, `read_file`, `read_line`, `read_all`, and `sock.read` allocation stays alive until process exit. Safe for short-lived CLI tools; **will exhaust memory in a long-running HTTP server**. Requires scoped/owned string buffers or per-request arenas before daemon deployment.
-4. **Low — `EINTR` handling in `ars_sock_read`:**
+3. **Low — `EINTR` handling in `ars_sock_read`:**
    `ars_sock_write` retries on `EINTR`, `ars_sock_read` does not yet.
-5. **Low — `strerror(errno)` in spawned threads:**
+4. **Low — `strerror(errno)` in spawned threads:**
    Used for error strings in file/socket helpers; `strerror_r` is preferred for strict POSIX thread safety.
-6. **Low — `ars_random_seed` fallback:**
+5. **Low — `ars_random_seed` fallback:**
    If both `getrandom()` and `/dev/urandom` fail, falls back to address + counter mixing (non-cryptographic).
-7. **Low — No fuzzing harness yet:**
+6. **Low — No fuzzing harness yet:**
    Only targeted malformed inputs have been tested under ASan/UBSan. Extended AFL++/libFuzzer runs against `lexer.c`, `parser.c`, and `checker.c` have not been performed.
-8. **Low — `ars_file_exists` uses `fopen("rb")`:**
+7. **Low — `ars_file_exists` uses `fopen("rb")`:**
    Returns `false` on permission-denied files as well as missing files.
-9. **Low — No TLS, rate limiting, or concurrency cap on `spawn`:**
+8. **Low — No TLS, rate limiting, or concurrency cap on `spawn`:**
    Must be handled before exposing any Arsenal HTTP server to untrusted networks.
-10. **Low — Embedded NUL bytes:**
+9. **Low — Embedded NUL bytes:**
    `str` is NUL-terminated; binary payloads containing `\0` are truncated by string ops until a byte-buffer type is added.

@@ -223,6 +223,7 @@ ArsList ars_list_new(size_t elem_size, size_t init_cap) {
     l.len = 0;
     l.cap = 0;
     l.elem_size = elem_size;
+    l.drop = NULL;
     if (init_cap > 0) {
         if (init_cap > SIZE_MAX / elem_size) {
             ars_fatal("list allocation overflow");
@@ -258,6 +259,9 @@ void ars_list_oob_panic(void) {
 
 void ars_list_free(ArsList *l) {
     if (!l) return;
+    if (l->drop) {
+        for (size_t i = 0; i < l->len; i++) l->drop(l->data + i * l->elem_size);
+    }
     free(l->data);
     l->data = NULL;
     l->len = 0;
@@ -405,6 +409,7 @@ void ars_map_set_int(ArsMap *m, ars_int key, const void *val) {
             return;
         }
         if (m->states[idx] == 1 && ((ars_int *)m->keys)[idx] == key) {
+            if (m->drop) m->drop(m->vals + idx * m->val_size);
             memcpy(m->vals + idx * m->val_size, val, m->val_size);
             return;
         }
@@ -433,6 +438,7 @@ void ars_map_set_str(ArsMap *m, ars_str key, const void *val) {
             return;
         }
         if (m->states[idx] == 1 && ars_map_key_eq_str(((ars_str *)m->keys)[idx], key)) {
+            if (m->drop) m->drop(m->vals + idx * m->val_size);
             memcpy(m->vals + idx * m->val_size, val, m->val_size);
             return;
         }
@@ -487,6 +493,7 @@ bool ars_map_del_int(ArsMap *m, ars_int key) {
     for (;;) {
         if (m->states[idx] == 0) return false;
         if (m->states[idx] == 1 && ((ars_int *)m->keys)[idx] == key) {
+            if (m->drop) m->drop(m->vals + idx * m->val_size);
             m->states[idx] = 2;
             m->len--;
             return true;
@@ -503,6 +510,7 @@ bool ars_map_del_str(ArsMap *m, ars_str key) {
     for (;;) {
         if (m->states[idx] == 0) return false;
         if (m->states[idx] == 1 && ars_map_key_eq_str(((ars_str *)m->keys)[idx], key)) {
+            if (m->drop) m->drop(m->vals + idx * m->val_size);
             m->states[idx] = 2;
             m->len--;
             return true;
@@ -513,6 +521,11 @@ bool ars_map_del_str(ArsMap *m, ars_str key) {
 
 void ars_map_free(ArsMap *m) {
     if (!m) return;
+    if (m->drop) {
+        for (size_t i = 0; i < m->cap; i++) {
+            if (m->states[i] == 1) m->drop(m->vals + i * m->val_size);
+        }
+    }
     free(m->states);
     free(m->keys);
     free(m->vals);
@@ -538,6 +551,7 @@ struct ArsPipe {
     size_t count;
     size_t refs;
     bool closed;
+    ars_drop_fn drop;
 };
 
 ArsPipe *ars_pipe_new(size_t elem_size, size_t capacity) {
@@ -571,6 +585,11 @@ ArsPipe *ars_pipe_new(size_t elem_size, size_t capacity) {
     return p;
 }
 
+ArsPipe *ars_pipe_owning(ArsPipe *p, ars_drop_fn drop) {
+    p->drop = drop;
+    return p;
+}
+
 ArsPipe *ars_pipe_retain(ArsPipe *p) {
     if (!p) return NULL;
     pthread_mutex_lock(&p->mu);
@@ -593,6 +612,9 @@ void ars_pipe_release(ArsPipe *p) {
         pthread_cond_destroy(&p->not_empty);
         pthread_cond_destroy(&p->not_full);
         pthread_mutex_destroy(&p->mu);
+        for (size_t i = 0; p->drop && i < p->count; i++) {
+            p->drop(p->buf + ((p->head + i) % p->cap) * p->elem_size);
+        }
         free(p->buf);
         free(p);
     }

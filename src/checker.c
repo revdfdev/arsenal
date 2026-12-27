@@ -119,13 +119,15 @@ static StructDecl *find_struct(const Checker *c, const char *name, size_t len) {
     return NULL;
 }
 
-/* True if a value of this type holds something that must be freed or closed. */
-static bool type_owns(const Checker *c, const TypeRef *t) {
+bool type_owns(const Program *prog, const TypeRef *t) {
     if (!t || t->borrow != BORROW_NONE) return false;
     if (t->kind != TY_STRUCT) return is_move_type(t) || t->kind == TY_PIPE;
-    const StructDecl *sd = find_struct(c, t->name, t->name_len);
-    for (size_t i = 0; sd && i < sd->field_count; i++) {
-        if (type_owns(c, sd->fields[i].type)) return true;
+    for (size_t i = 0; i < prog->struct_count; i++) {
+        const StructDecl *sd = prog->structs[i];
+        if (!str_eq(sd->name, sd->name_len, t->name, t->name_len)) continue;
+        for (size_t f = 0; f < sd->field_count; f++) {
+            if (type_owns(prog, sd->fields[f].type)) return true;
+        }
     }
     return false;
 }
@@ -446,7 +448,7 @@ static TypeRef *check_expr(Checker *c, Expr *e, bool consume_move) {
                         "list index must be an 'int'");
                 return NULL;
             }
-            if (consume_move && ot->elem->kind != TY_PIPE && type_owns(c, ot->elem)) {
+            if (consume_move && ot->elem->kind != TY_PIPE && type_owns(c->prog, ot->elem)) {
                 fail_at(c, e->line, e->col,
                         "cannot move an element that owns memory out of a list; use it in place");
                 return NULL;
@@ -627,7 +629,7 @@ static TypeRef *check_expr(Checker *c, Expr *e, bool consume_move) {
                 return NULL;
             }
             /* Pipes are shared, so codegen retains them instead. */
-            if (consume_move && f->type->kind != TY_PIPE && type_owns(c, f->type)) {
+            if (consume_move && f->type->kind != TY_PIPE && type_owns(c->prog, f->type)) {
                 fail_at(c, e->line, e->col,
                         "cannot move '%.*s' out of a struct; use it in place or borrow the whole struct",
                         (int)f->name_len, f->name);
@@ -945,7 +947,7 @@ static TypeRef *check_expr(Checker *c, Expr *e, bool consume_move) {
                                     "map.get key type mismatch");
                             return NULL;
                         }
-                        if (type_owns(c, rt->elem)) {
+                        if (type_owns(c->prog, rt->elem)) {
                             fail_at(c, e->line, e->col,
                                     "cannot 'get' a value that owns memory out of a map");
                             return NULL;

@@ -10,6 +10,9 @@ typedef struct CheckError {
     char msg[256];
 } CheckError;
 
+/* True if a value of this type holds something that must be freed or closed. */
+bool type_owns(const Program *prog, const TypeRef *t);
+
 bool check_program(Program *prog, CheckError *err);
 
 #endif /* ARSENAL_CHECKER_H */

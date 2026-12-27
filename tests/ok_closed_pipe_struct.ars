@@ -1,0 +1,17 @@
+struct Conn {
+    s: sock
+    xs: []int
+}
+
+fn take_closed() {
+    let p = pipe(Conn, 1)
+    p.close()
+    let c = p.take()
+    print(c.xs.len())
+}
+
+fn main() {
+    print(file_exists("/proc/self/fd/0"))
+    take_closed()
+    print(file_exists("/proc/self/fd/0"))
+}

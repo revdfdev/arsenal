@@ -61,18 +61,27 @@ static inline void *ars_gen_deref(ArsGenRef ref) {
     return (unsigned char *)ref.slot + header;
 }
 
+/* Frees what one container element owns. NULL when elements own nothing. */
+typedef void (*ars_drop_fn)(void *elem);
+
 /* --- Bounds-checked dynamic list ([]T) --- */
 typedef struct ArsList {
     unsigned char *data;
     size_t len;
     size_t cap;
     size_t elem_size;
+    ars_drop_fn drop;
 } ArsList;
 
 ArsList ars_list_new(size_t elem_size, size_t init_cap);
 void ars_list_push(ArsList *l, const void *elem);
 void ars_list_oob_panic(void);
 void ars_list_free(ArsList *l);
+
+static inline ArsList ars_list_owning(ArsList l, ars_drop_fn drop) {
+    l.drop = drop;
+    return l;
+}
 
 static inline void *ars_list_at(const ArsList *l, ars_int idx) {
     if (!l || idx < 0 || (size_t)idx >= l->len) {
@@ -109,6 +118,7 @@ typedef struct ArsMap {
     size_t val_size;
     uint64_t seed;         /* per-map random hash seed */
     int key_kind;
+    ars_drop_fn drop;
 } ArsMap;
 
 ArsMap ars_map_new(int key_kind, size_t val_size);
@@ -121,6 +131,11 @@ bool ars_map_has_str(const ArsMap *m, ars_str key);
 bool ars_map_del_int(ArsMap *m, ars_int key);
 bool ars_map_del_str(ArsMap *m, ars_str key);
 void ars_map_free(ArsMap *m);
+
+static inline ArsMap ars_map_owning(ArsMap m, ars_drop_fn drop) {
+    m.drop = drop;
+    return m;
+}
 
 static inline ars_int ars_map_len(const ArsMap *m) {
     return m ? (ars_int)m->len : 0;
@@ -141,6 +156,7 @@ static inline ArsMap ars_map_move(ArsMap *m) {
 typedef struct ArsPipe ArsPipe;
 
 ArsPipe *ars_pipe_new(size_t elem_size, size_t capacity);
+ArsPipe *ars_pipe_owning(ArsPipe *p, ars_drop_fn drop);
 ArsPipe *ars_pipe_retain(ArsPipe *p);
 void ars_pipe_release(ArsPipe *p);
 bool ars_pipe_send(ArsPipe *p, const void *elem);

@@ -12,7 +12,7 @@ This is the only promise Arsenal makes. A feature that weakens it does not go in
 
 No double free or use-after-free is known at the moment. The tests do not cover every case.
 
-Leak, confirmed under LeakSanitizer: what a struct owns is not freed while the struct is stored in a list or map, or left in a pipe. An owned return value that is never used is not freed either.
+No leak is known in the tests either, apart from strings and finished threads, which are kept until exit. One case is not freed: reading a plain field straight from a returned struct that owns something, such as `make().n`.
 
 Mistakes the compiler should catch but does not:
 
@@ -51,7 +51,7 @@ These types and calls pass the checker, then fail in the C compiler: `[][]int`, 
 
 - **Generational references:** stored/returned `read`/`write` references use `ArsGenRef` with `uint64_t` odd/even generation parity. Dereferencing after scope exit or slot reuse panics cleanly (`use after free: stale reference`).
 - **Evaluation order:** call arguments, struct fields, and operands are evaluated left to right. In an assignment the value is evaluated before the target, and method arguments before the receiver.
-- **Automatic cleanup:** `[]T`, `map[K]V`, `file`, `sock`, `arena`, and `pipe` values held in a local variable, directly or inside a struct, are freed/closed on scope exit (including on `return`, `break`, and `continue`), and a source variable is zeroed on move. Assigning a new value frees the old one. Structs held inside lists, maps, or pipes are not cleaned up yet.
+- **Automatic cleanup:** `[]T`, `map[K]V`, `file`, `sock`, `arena`, and `pipe` values held in a local variable, directly or inside a struct, are freed/closed on scope exit (including on `return`, `break`, and `continue`), and a source variable is zeroed on move. Assigning a new value frees the old one. Lists, maps, and pipes free the structs they hold, and an unused return value is freed.
 - **Bounds checking:** `[]T` indexing checks `idx < 0 || (size_t)idx >= len` and panics on out-of-bounds.
 - **Arithmetic safety:** `/` and `%` check divisor `0` and `INT64_MIN / -1`; `+`, `-`, `*` use `-fwrapv` (defined two's-complement wrapping).
 - **Socket safety:** ports validated `1..65535`; accepted/connected sockets have 5s `SO_RCVTIMEO`/`SO_SNDTIMEO`; `sock.read` caps `max_bytes` to `1..65536`; `sock.write` loops on short writes and passes `MSG_NOSIGNAL`.

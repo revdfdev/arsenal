@@ -1,0 +1,75 @@
+struct Log {
+    f: file
+}
+
+struct Group {
+    logs: []Log
+}
+
+fn open_log(path: str) -> Log! {
+    let f = open_file(path, "r") else err {
+        return fail(err)
+    }
+    return Log { f: f }
+}
+
+fn round(path: str) -> bool! {
+    var logs = []Log()
+    let a = open_log(path) else err {
+        return fail(err)
+    }
+    logs.push(a)
+
+    var m = map[str]Log()
+    let b = open_log(path) else err {
+        return fail(err)
+    }
+    m.set("k", b)
+    let c = open_log(path) else err {
+        return fail(err)
+    }
+    m.set("k", c)
+    let d = open_log(path) else err {
+        return fail(err)
+    }
+    m.set("gone", d)
+    m.del("gone")
+
+    let p = pipe(Log, 2)
+    let e = open_log(path) else err {
+        return fail(err)
+    }
+    p.send(e)
+    p.close()
+    let f = open_log(path) else err {
+        return fail(err)
+    }
+    p.send(f)
+
+    var groups = []Group()
+    groups.push(Group { logs: logs })
+    return m.len() == 1
+}
+
+fn new_log(path: str) -> Log {
+    let l = open_log(path) else err {
+        return new_log(path)
+    }
+    return l
+}
+
+fn main() {
+    let path = "tests/.tmp/ars_container_cleanup.txt"
+    write_file(path, "x")
+    var i = 0
+    for i < 300 {
+        let ok = round(path) else err {
+            print(err)
+            return
+        }
+        new_log(path)
+        i = i + 1
+    }
+    print(i)
+    remove_file(path)
+}
