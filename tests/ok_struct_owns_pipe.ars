@@ -1,0 +1,15 @@
+struct Job {
+    out: pipe int
+}
+
+fn make_job() -> Job {
+    let p = pipe(int, 2)
+    p.send(5)
+    return Job { out: p }
+}
+
+fn main() {
+    let job = make_job()
+    let out = job.out
+    print(out.take())
+}

@@ -6,7 +6,7 @@ Arsenal is an experimental, statically typed systems programming language and co
 
 > If an Arsenal program compiles, it never uses freed or out-of-bounds memory. Mistakes are caught by the compiler or stop the program with a clear error. No garbage collector, no lifetime annotations.
 
-**`v0.1` does not keep this promise yet.** Lists held inside structs can still be freed twice or used after they are freed, and maps, files and sockets use the same move code. The known failing cases are in [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise), and fixing them comes before any new feature ([ROADMAP.md](ROADMAP.md)).
+**`v0.1` does not keep this promise yet.** Taking a list out of a struct or map twice still frees it twice, and values held inside structs are never freed. The known failing cases are in [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise), and fixing them comes before any new feature ([ROADMAP.md](ROADMAP.md)).
 
 > **Status:** Active `v0.1` prototype — not a release, announcement, or production-ready language. Semantics, runtime internals, and APIs are incomplete and subject to change.
 

@@ -599,7 +599,7 @@ static void emit_expr(Codegen *g, const Expr *e) {
                 if (i > 0) fputs(", ", out);
                 const FieldInit *fi = &e->as.struct_lit.inits[i];
                 fprintf(out, ".%.*s = ", (int)fi->name_len, fi->name);
-                emit_expr(g, fi->value);
+                emit_move_expr(g, fi->value, fi->value->resolved_type);
             }
             fputc('}', out);
             break;

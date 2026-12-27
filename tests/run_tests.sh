@@ -64,6 +64,8 @@ expect_run tests/ok_pipe_spawn.ars $'7\n4096'
 expect_run tests/ok_gen_ref.ars $'10\n10\n10'
 expect_run tests/ok_list.ars $'3\n25\n65'
 expect_run tests/ok_move_list.ars $'20\n15\n123'
+expect_run tests/ok_struct_owns_list.ars "42"
+expect_run tests/ok_struct_owns_pipe.ars "5"
 expect_run tests/ok_gen_list_ref.ars $'2\n22'
 expect_run tests/ok_str.ars $'hello world\n11\ntrue\ntrue\ntrue'
 mkdir -p tests/.tmp

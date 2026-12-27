@@ -14,10 +14,11 @@ Memory errors, confirmed under AddressSanitizer:
 
 | Program | Result |
 | :--- | :--- |
-| Move a list into a struct literal, then return or push the struct and read the list | Use after free |
 | Read an owned field twice: `let a = b.xs`, `let c = b.xs` | Double free |
 | Return an owned field through a `read` parameter, twice | Double free |
 | `map.get` the same struct twice when it holds a list | Double free |
+
+Leak, confirmed under LeakSanitizer: a list held inside a struct is never freed.
 
 Mistakes the compiler should catch but does not:
 
@@ -55,7 +56,7 @@ These types and calls pass the checker, then fail in the C compiler: `[][]int`, 
 ## Runtime Guarantees (`runtime/arsenal_rt.{h,c}`)
 
 - **Generational references:** stored/returned `read`/`write` references use `ArsGenRef` with `uint64_t` odd/even generation parity. Dereferencing after scope exit or slot reuse panics cleanly (`use after free: stale reference`).
-- **Automatic cleanup:** `[]T`, `map[K]V`, `file`, `sock`, `arena`, and `pipe` values held directly in a local variable are freed/closed on scope exit (including on `return`, `break`, and `continue`), and a source variable is zeroed on move. Values held inside structs, lists, maps, or pipes are not cleaned up, and moving a variable into a struct literal does not zero it.
+- **Automatic cleanup:** `[]T`, `map[K]V`, `file`, `sock`, `arena`, and `pipe` values held directly in a local variable are freed/closed on scope exit (including on `return`, `break`, and `continue`), and a source variable is zeroed on move. Values held inside structs, lists, maps, or pipes are not cleaned up yet.
 - **Bounds checking:** `[]T` indexing checks `idx < 0 || (size_t)idx >= len` and panics on out-of-bounds.
 - **Arithmetic safety:** `/` and `%` check divisor `0` and `INT64_MIN / -1`; `+`, `-`, `*` use `-fwrapv` (defined two's-complement wrapping).
 - **Socket safety:** ports validated `1..65535`; accepted/connected sockets have 5s `SO_RCVTIMEO`/`SO_SNDTIMEO`; `sock.read` caps `max_bytes` to `1..65536`; `sock.write` loops on short writes and passes `MSG_NOSIGNAL`.

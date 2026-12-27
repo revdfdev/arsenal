@@ -1,0 +1,15 @@
+struct Box {
+    xs: []int
+}
+
+fn make_box() -> Box {
+    var xs = []int()
+    xs.push(42)
+    return Box { xs: xs }
+}
+
+fn main() {
+    let b = make_box()
+    let xs = b.xs
+    print(xs[0])
+}
