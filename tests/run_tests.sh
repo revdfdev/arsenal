@@ -103,6 +103,7 @@ expect_run tests/ok_file_handle.ars $'true\ntrue\nline1\ntrue\nmissing ok'
 expect_run tests/ok_map.ars $'2\ntrue\n42\ntrue\nfalse\nkey not found\n7'
 expect_run tests/pkg_basic "42"
 expect_run tests/ok_loops.ars $'12\n4'
+expect_run tests/ok_threads_save_refs.ars "0"
 expect_run tests/ok_tcp.ars $'true\npong'
 
 expect_err tests/err_use_after_move.ars "use of moved variable"

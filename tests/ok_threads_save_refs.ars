@@ -1,0 +1,23 @@
+fn count_wrong(results: pipe int, start: int) {
+    var count = 0
+    var wrong = 0
+    for count < 200000 {
+        var numbers = []int()
+        numbers.push(start + count)
+        let reference = read numbers
+        if reference[0] != start + count {
+            wrong = wrong + 1
+        }
+        count = count + 1
+    }
+    results.send(wrong)
+}
+
+fn main() {
+    let results = pipe(int, 4)
+    spawn count_wrong(results, 0)
+    spawn count_wrong(results, 1000000)
+    spawn count_wrong(results, 2000000)
+    spawn count_wrong(results, 3000000)
+    print(results.take() + results.take() + results.take() + results.take())
+}

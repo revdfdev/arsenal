@@ -18,6 +18,7 @@
 
 ### Runtime & Type/Borrow Safety
 - **Cross-thread borrow isolation (`CWE-362`):** recursive, cycle-safe `type_contains_borrow` blocks `read`/`write` references (directly or inside structs/`[]T`/`map`) from crossing `spawn` or `pipe`. `arena` and `file` are blocked from `spawn`.
+- **Shared reference pools (`CWE-362`):** `g_gen_mu` is held while a slot is taken or returned, and slot generations are atomic, so threads can save references at the same time (`ok_threads_save_refs`).
 - **Spawn/join synchronization (`CWE-362`):** `ars_spawn` holds `g_tasks_mu` across `pthread_create` and task list insertion so nested spawns cannot outlive `ars_runtime_join_all`.
 - **Memory safety (`CWE-416`, `CWE-415`, `CWE-125`, `CWE-787`):**
   - Move zeroing (`ars_list_move`, `ars_arena_move`, `ars_file_move`, `ars_map_move`, `ars_sock_move`) prevents double-free when a plain variable is moved, reassigned, returned, or passed to `spawn`. Moving into a struct literal also empties the source variable. Moving an owned value out of a struct field, list element, or map value is a compile error.
@@ -30,7 +31,7 @@
 
 ## Verification Status
 
-- `make clean && make test` → **63/63 passed** (`-Wall -Wextra -Werror -Wpedantic` + hardening flags).
+- `make clean && make test` → **64/64 passed** (`-Wall -Wextra -Werror -Wpedantic` + hardening flags).
 - **ASan + LSan + UBSan** (`-fsanitize=address,undefined`) → passed across positive tests, `err_gen_stale`, `ok_file_handle`, `ok_map`, `ok_tcp`, `ok_error_union`, `ok_sec_fixes`, 12 KB multi-`realloc` `read_file`, and malformed compiler inputs.
 - **TSan** (`-fsanitize=thread`) → passed on concurrent `pipe`/`spawn` and `ok_tcp` with zero data races.
 

@@ -2,7 +2,7 @@
 
 Status: early `v0.1` prototype. Not a release plan or commitment.
 
-## Implemented (`63/63` tests passing)
+## Implemented (`64/64` tests passing)
 
 These tests cover each feature on its own. What is known to fail is listed in [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise).
 

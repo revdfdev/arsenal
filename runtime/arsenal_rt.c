@@ -106,6 +106,9 @@ void ars_arena_free(ArsArena *a) {
 
 #define ARS_DEFAULT_GEN_SLOTS 64u
 
+/* Threads share the pools, so taking and returning a slot is locked. */
+static pthread_mutex_t g_gen_mu = PTHREAD_MUTEX_INITIALIZER;
+
 struct ArsGenSlab {
     struct ArsGenSlab *next;
     size_t count;
@@ -179,6 +182,7 @@ void ars_gen_pool_free(ArsGenPool *pool) {
 
 ArsGenRef ars_gen_alloc(ArsGenPool *pool) {
     if (!pool) ars_fatal("null gen pool");
+    pthread_mutex_lock(&g_gen_mu);
     if (!pool->free_head) {
         ars_gen_grow(pool);
     }
@@ -195,6 +199,7 @@ ArsGenRef ars_gen_alloc(ArsGenPool *pool) {
     ArsGenRef ref;
     ref.slot = slot;
     ref.gen = slot->gen;
+    pthread_mutex_unlock(&g_gen_mu);
     return ref;
 }
 
@@ -204,12 +209,14 @@ void ars_gen_stale_panic(void) {
 
 void ars_gen_free(ArsGenPool *pool, ArsGenRef ref) {
     if (!pool) ars_fatal("null gen pool");
+    pthread_mutex_lock(&g_gen_mu);
     if (!ref.slot || (ref.gen & 1u) == 0 || ref.slot->gen != ref.gen) {
         ars_fatal("double free or stale reference");
     }
     ref.slot->gen += 1; /* even = freed */
     ref.slot->next_free = pool->free_head;
     pool->free_head = ref.slot;
+    pthread_mutex_unlock(&g_gen_mu);
 }
 
 /* --- Bounds-checked dynamic list ([]T) --- */

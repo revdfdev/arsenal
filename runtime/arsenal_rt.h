@@ -28,7 +28,9 @@ static inline ArsArena ars_arena_move(ArsArena *a) {
 
 /* --- Generational slot pool --- */
 typedef struct ArsGenSlot {
-    uint64_t gen;       /* 0 = unused, odd = alive, even = freed */
+    /* 0 = unused, odd = alive, even = freed. Atomic because a stale reference
+     * may check it while another thread reuses the slot. */
+    _Atomic uint64_t gen;
     struct ArsGenSlot *next_free;
 } ArsGenSlot;
 
