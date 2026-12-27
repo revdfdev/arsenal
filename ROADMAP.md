@@ -2,7 +2,7 @@
 
 Status: early `v0.1` prototype. Not a release plan or commitment.
 
-## Implemented (`64/64` tests passing)
+## Implemented (`65/65` tests passing)
 
 These tests cover each feature on its own. What is known to fail is listed in [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise).
 
@@ -26,6 +26,7 @@ These tests cover each feature on its own. What is known to fail is listed in [B
 | Moving owned values out | Rejected for struct fields, list elements, and map values; pipes are shared and retained | `err_move_field`, `err_return_field`, `err_move_element`, `err_map_get_owned`, `ok_owned_in_place`, `ok_pipe_shared_field`, ASan |
 | Returning owned values | A returned map, file, socket, or pipe is no longer freed by the function that returns it | `ok_return_owned` (map, file, pipe), ASan |
 | Loop control | `for { ... }`, `for cond { ... }`, `break`, `continue` with loop-depth cleanup | `ok_loops`, `err_break_outside_loop` |
+| Thread reuse | A finished thread takes the next `spawn`; at most 64 wait idle, the rest exit | `ok_many_tasks`, `ok_threads_save_refs`, ASan, TSan |
 | Secure TCP sockets (`sock`) | `tcp_listen`, `tcp_connect`, `.accept` (5s timeouts), `.read(1..65536)`, `.write` (`MSG_NOSIGNAL`), `.close` | `ok_tcp`, ASan/LSan/UBSan, TSan |
 
 ## 1. Now: Keep the Promise
@@ -39,7 +40,6 @@ These tests cover each feature on its own. What is known to fail is listed in [B
 ## 2. Next: Keep It in Long-Running Programs
 
 - Free strings before process exit (scoped or owned buffers, or a per-request arena) instead of holding them in `g_strs_head`.
-- Reclaim finished threads while the program runs, not only at exit.
 - Retry `EINTR` in `ars_sock_read` (matching `ars_sock_write`).
 - Add a fuzzing harness (AFL++ / libFuzzer) for `lexer.c`, `parser.c`, and `checker.c`.
 
@@ -49,7 +49,17 @@ These tests cover each feature on its own. What is known to fail is listed in [B
 - Build `examples/http_server/` (multi-file `.ars` directory project) with strict request validation, size caps, security headers, and end-to-end `curl` verification.
 - Run it under sustained load with sanitizers and show that memory and thread use stay flat.
 
-## Not Until All Three Are Done
+## 4. Idea: Routines
+
+Not started. It is built only if the HTTP server shows that threads are the limit.
+
+- **What:** many small tasks share a few OS threads, like goroutines in Go. A task that waits on a `pipe` or a `sock` gives its thread to another task.
+- **Syntax:** none. `spawn`, `send`, `take`, and socket calls stay as they are; only the runtime changes. No `async`/`await`.
+- **Stacks:** Go moves a stack to grow it. Generated C cannot do that safely, so each task needs a fixed stack with a guard page, and overflow must stop the program with a clear error.
+- **Open questions:** the stack size, file calls that block a thread, tasks that never wait, and running under ASan and TSan.
+- **Done when:** 10,000 waiting connections use a few threads, and the full suite is clean under ASan and TSan.
+
+## Not Until the First Three Are Done
 
 - Cross-folder package imports and visibility rules.
 - Remaining OS file/network operations (seek, stat, directory listing, IPv6/DNS).

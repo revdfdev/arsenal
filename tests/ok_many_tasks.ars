@@ -1,0 +1,44 @@
+fn work(done: pipe int, number: int) {
+    done.send(number)
+}
+
+fn start_another(done: pipe int, number: int) {
+    spawn work(done, number)
+}
+
+fn main() {
+    let done = pipe(int, 1)
+    var count = 0
+    var total = 0
+    for count < 5000 {
+        spawn work(done, 1)
+        total = total + done.take()
+        count = count + 1
+    }
+    print(total)
+
+    // Tasks that wait for each other must still all get a thread.
+    let gate = pipe(int, 1)
+    let answers = pipe(int, 1)
+    count = 0
+    for count < 200 {
+        spawn pass_on(gate, answers)
+        count = count + 1
+    }
+    count = 0
+    total = 0
+    for count < 200 {
+        gate.send(1)
+        total = total + answers.take()
+        count = count + 1
+    }
+    print(total)
+
+    // A task started by another task.
+    spawn start_another(done, 7)
+    print(done.take())
+}
+
+fn pass_on(gate: pipe int, answers: pipe int) {
+    answers.send(gate.take())
+}

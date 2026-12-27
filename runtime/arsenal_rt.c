@@ -674,68 +674,95 @@ void ars_pipe_close(ArsPipe *p) {
 
 /* --- Task spawning --- */
 
-typedef struct ArsTaskNode {
-    pthread_t tid;
-    struct ArsTaskNode *next;
-} ArsTaskNode;
+/* Each task runs on its own thread. A thread that finishes its task waits for
+ * the next one, so short tasks reuse a few threads. A task is only handed to a
+ * thread that is already waiting, so tasks that wait for each other cannot
+ * block the ones behind them. */
 
-typedef struct ArsTaskStart {
+#define ARS_MAX_IDLE_THREADS 64u
+
+typedef struct ArsTask {
     ars_task_fn fn;
     void *arg;
-} ArsTaskStart;
+    struct ArsTask *next;
+} ArsTask;
 
 static pthread_mutex_t g_tasks_mu = PTHREAD_MUTEX_INITIALIZER;
-static ArsTaskNode *g_tasks_head = NULL;
+static pthread_cond_t g_task_ready = PTHREAD_COND_INITIALIZER;
+static pthread_cond_t g_tasks_changed = PTHREAD_COND_INITIALIZER;
+static ArsTask *g_tasks_head = NULL;    /* handed over, not started yet */
+static size_t g_unfinished_tasks = 0;
+static size_t g_live_threads = 0;
+static size_t g_idle_threads = 0;       /* waiting, with no task handed over */
+static bool g_tasks_stopping = false;
 
-static void *ars_task_trampoline(void *raw) {
-    ArsTaskStart *st = raw;
-    ars_task_fn fn = st->fn;
-    void *arg = st->arg;
-    free(st);
-    fn(arg);
+static void *ars_task_thread(void *raw) {
+    ArsTask *task = raw;
+    pthread_detach(pthread_self());
+    while (task) {
+        task->fn(task->arg);
+        free(task);
+        task = NULL;
+
+        pthread_mutex_lock(&g_tasks_mu);
+        g_unfinished_tasks--;
+        if (g_unfinished_tasks == 0) pthread_cond_signal(&g_tasks_changed);
+        if (!g_tasks_stopping && g_idle_threads < ARS_MAX_IDLE_THREADS) {
+            g_idle_threads++;
+            while (!g_tasks_head && !g_tasks_stopping) {
+                pthread_cond_wait(&g_task_ready, &g_tasks_mu);
+            }
+            task = g_tasks_head; /* ars_spawn already lowered the idle count */
+            if (task) g_tasks_head = task->next;
+        }
+        if (!task) {
+            g_live_threads--;
+            if (g_live_threads == 0) pthread_cond_signal(&g_tasks_changed);
+        }
+        pthread_mutex_unlock(&g_tasks_mu);
+    }
     return NULL;
 }
 
 void ars_spawn(ars_task_fn fn, void *arg) {
     if (!fn) ars_fatal("spawn called with null function");
-    ArsTaskStart *st = malloc(sizeof(ArsTaskStart));
-    ArsTaskNode *node = malloc(sizeof(ArsTaskNode));
-    if (!st || !node) {
-        free(st);
-        free(node);
-        ars_fatal("out of memory");
-    }
-    st->fn = fn;
-    st->arg = arg;
+    ArsTask *task = malloc(sizeof(ArsTask));
+    if (!task) ars_fatal("out of memory");
+    task->fn = fn;
+    task->arg = arg;
+    task->next = NULL;
 
     pthread_mutex_lock(&g_tasks_mu);
-    if (pthread_create(&node->tid, NULL, ars_task_trampoline, st) != 0) {
-        pthread_mutex_unlock(&g_tasks_mu);
-        free(st);
-        free(node);
-        ars_fatal("failed to spawn thread");
+    g_unfinished_tasks++;
+    if (g_idle_threads > 0) {
+        g_idle_threads--;
+        task->next = g_tasks_head;
+        g_tasks_head = task;
+        pthread_cond_signal(&g_task_ready);
+    } else {
+        pthread_t thread;
+        if (pthread_create(&thread, NULL, ars_task_thread, task) != 0) {
+            pthread_mutex_unlock(&g_tasks_mu);
+            free(task);
+            ars_fatal("failed to spawn thread");
+        }
+        g_live_threads++;
     }
-    node->next = g_tasks_head;
-    g_tasks_head = node;
     pthread_mutex_unlock(&g_tasks_mu);
 }
 
+/* Waits for every task, including tasks started by other tasks. */
 void ars_runtime_join_all(void) {
-    for (;;) {
-        pthread_mutex_lock(&g_tasks_mu);
-        ArsTaskNode *batch = g_tasks_head;
-        g_tasks_head = NULL;
-        pthread_mutex_unlock(&g_tasks_mu);
-
-        if (!batch) break;
-
-        while (batch) {
-            ArsTaskNode *next = batch->next;
-            pthread_join(batch->tid, NULL);
-            free(batch);
-            batch = next;
-        }
+    pthread_mutex_lock(&g_tasks_mu);
+    while (g_unfinished_tasks > 0) {
+        pthread_cond_wait(&g_tasks_changed, &g_tasks_mu);
     }
+    g_tasks_stopping = true;
+    pthread_cond_broadcast(&g_task_ready);
+    while (g_live_threads > 0) {
+        pthread_cond_wait(&g_tasks_changed, &g_tasks_mu);
+    }
+    pthread_mutex_unlock(&g_tasks_mu);
 }
 
 /* --- String helpers --- */

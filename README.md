@@ -6,7 +6,7 @@ Arsenal is an experimental, statically typed systems programming language and co
 
 > If an Arsenal program compiles, it never uses freed or out-of-bounds memory. Mistakes are caught by the compiler or stop the program with a clear error. No garbage collector, no lifetime annotations.
 
-**`v0.1` does not keep this promise yet.** Some programs pass the checker and then fail in the C compiler, and long-running programs keep every string and finished thread until exit. The known failing cases are in [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise), and fixing them comes before any new feature ([ROADMAP.md](ROADMAP.md)).
+**`v0.1` does not keep this promise yet.** Some programs pass the checker and then fail in the C compiler, and long-running programs keep every string until exit. The known failing cases are in [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise), and fixing them comes before any new feature ([ROADMAP.md](ROADMAP.md)).
 
 > **Status:** Active `v0.1` prototype — not a release, announcement, or production-ready language. Semantics, runtime internals, and APIs are incomplete and subject to change.
 
@@ -16,7 +16,7 @@ Arsenal is an experimental, statically typed systems programming language and co
 - **References:** `read` and `write` parameters that do not escape become raw C pointers. References that are stored or returned carry a generation number (`ArsGenRef`) that is checked at runtime.
 - **Bounds:** every `[]T` index is checked at runtime.
 - **Errors:** fallible functions return `T!`, and callers must handle the error with `else err { ... }` ending in `return`.
-- **Concurrency:** `spawn` starts an OS thread and `pipe(T)` is a bounded channel. `read`/`write` references cannot cross threads.
+- **Concurrency:** `spawn` runs a function on its own OS thread, reusing finished threads, and `pipe(T)` is a bounded channel. `read`/`write` references cannot cross threads.
 - **Output:** the compiler emits readable ISO C11 and builds it with the host C compiler, linked against a small POSIX-threads runtime.
 
 Arsenal does not claim to replace Rust, C, Zig, or Go.
@@ -135,7 +135,7 @@ Passing a directory compiles all regular `*.ars` files inside it (sorted alphabe
 
 Known gaps in `v0.1` (full details in [BOUNDARIES.md](BOUNDARIES.md) and [SECURITY.md](SECURITY.md)):
 - Some types pass the checker but fail in the C compiler (for example `[][]int` and `pipe([]int)`).
-- Finished threads are only reclaimed at exit.
+- Every task that is running or waiting holds an OS thread, so tens of thousands at once are not practical.
 - Concatenated and file/socket-read strings are retained in a process-scoped pool (`g_strs_head`) until exit; scoped string buffers are planned before long-running server use.
 - No cross-folder `import` system, generics, TLS, IPv6/DNS, or byte-buffer type yet.
 - Tested on Linux x86-64 only; not recommended for untrusted-facing services in `v0.1`.
