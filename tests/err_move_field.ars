@@ -1,12 +1,12 @@
 struct Box {
-    xs: []int
+    numbers: []int
 }
 
 fn main() {
-    var xs = []int()
-    xs.push(42)
-    let b = Box { xs: xs }
-    let a = b.xs
-    let c = b.xs
-    print(a[0] + c[0])
+    var numbers = []int()
+    numbers.push(42)
+    let box = Box { numbers: numbers }
+    let first = box.numbers
+    let second = box.numbers
+    print(first[0] + second[0])
 }

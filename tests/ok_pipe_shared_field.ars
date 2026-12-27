@@ -2,19 +2,19 @@ struct Job {
     out: pipe int
 }
 
-fn output(job: read Job) -> pipe int {
+fn job_output(job: read Job) -> pipe int {
     return job.out
 }
 
 fn main() {
-    let p = pipe(int, 2)
-    let job = Job { out: p }
-    let a = job.out
-    let b = job.out
-    let c = output(read job)
-    let d = output(read job)
-    a.send(5)
-    c.send(6)
-    print(b.take())
-    print(d.take())
+    let output = pipe(int, 2)
+    let job = Job { out: output }
+    let first = job.out
+    let second = job.out
+    let third = job_output(read job)
+    let fourth = job_output(read job)
+    first.send(5)
+    third.send(6)
+    print(second.take())
+    print(fourth.take())
 }

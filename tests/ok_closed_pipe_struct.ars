@@ -1,13 +1,13 @@
 struct Conn {
-    s: sock
-    xs: []int
+    socket: sock
+    numbers: []int
 }
 
 fn take_closed() {
-    let p = pipe(Conn, 1)
-    p.close()
-    let c = p.take()
-    print(c.xs.len())
+    let queue = pipe(Conn, 1)
+    queue.close()
+    let connection = queue.take()
+    print(connection.numbers.len())
 }
 
 fn main() {

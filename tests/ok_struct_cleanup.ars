@@ -1,84 +1,84 @@
 struct Items {
-    xs: []int
+    numbers: []int
     name: str
 }
 
 struct Store {
     items: Items
-    m: map[str]int
-    out: pipe int
+    counts: map[str]int
+    output: pipe int
 }
 
-fn make_items(n: int) -> Items {
-    var xs = []int()
-    xs.push(n)
-    return Items { xs: xs, name: "items" }
+fn make_items(number: int) -> Items {
+    var numbers = []int()
+    numbers.push(number)
+    return Items { numbers: numbers, name: "items" }
 }
 
-fn make_store(n: int) -> Store {
-    var m = map[str]int()
-    m.set("n", n)
-    return Store { items: make_items(n), m: m, out: pipe(int, 2) }
+fn make_store(number: int) -> Store {
+    var counts = map[str]int()
+    counts.set("n", number)
+    return Store { items: make_items(number), counts: counts, output: pipe(int, 2) }
 }
 
-fn consume(s: Store) -> int {
-    return s.items.xs[0] + s.m.len()
+fn consume(store: Store) -> int {
+    return store.items.numbers[0] + store.counts.len()
 }
 
-fn early(n: int) -> int {
-    let s = make_store(n)
-    if n > 5 {
-        return s.items.xs[0]
+fn early(number: int) -> int {
+    let store = make_store(number)
+    if number > 5 {
+        return store.items.numbers[0]
     }
     return 0
 }
 
-fn try_store(ok: bool) -> Store! {
-    let s = make_store(9)
-    if ok {
-        return s
+fn try_store(succeed: bool) -> Store! {
+    let store = make_store(9)
+    if succeed {
+        return store
     }
     return fail("no store")
 }
 
-fn work(s: Store) {
-    s.out.send(s.items.xs[0])
+fn work(store: Store) {
+    store.output.send(store.items.numbers[0])
 }
 
 fn main() {
     print(consume(make_store(1)))
     print(early(6))
 
-    var a = make_items(2)
-    a = make_items(3)
-    print(a.xs[0])
+    var items = make_items(2)
+    items = make_items(3)
+    print(items.numbers[0])
 
-    var ys = []int()
-    ys.push(4)
-    a.xs = ys
-    print(a.xs[0])
-    print(a.name)
+    var replacement = []int()
+    replacement.push(4)
+    items.numbers = replacement
+    print(items.numbers[0])
+    print(items.name)
 
-    let r = read a
-    print(r.xs[0])
+    let reference = read items
+    print(reference.numbers[0])
 
-    var i = 0
-    for i < 3 {
-        let s = make_store(i)
-        i = i + 1
-        if i == 2 {
+    var round = 0
+    for round < 3 {
+        let store = make_store(round)
+        round = round + 1
+        if round == 2 {
             continue
         }
-        print(s.items.xs[0])
+        print(store.items.numbers[0])
     }
 
-    let s = try_store(true) else err {
+    let store = try_store(true) else err {
         print(err)
         return
     }
-    let out = s.out
-    spawn work(s)
-    print(out.take())
+    let output = store.output
+    spawn work(store)
+    print(output.take())
     let none = try_store(false) else err {
         print(err)
         return

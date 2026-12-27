@@ -3,9 +3,9 @@ struct Job {
 }
 
 fn make_job() -> Job {
-    let p = pipe(int, 2)
-    p.send(5)
-    return Job { out: p }
+    let output = pipe(int, 2)
+    output.send(5)
+    return Job { out: output }
 }
 
 fn main() {

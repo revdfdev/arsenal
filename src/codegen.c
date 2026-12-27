@@ -33,7 +33,7 @@ typedef struct ResType {
 
 /* An expression already evaluated into the C variable _ars_t<id>. */
 typedef struct Hoist {
-    const Expr *expr;
+    const Expr *expression;
     int id;
 } Hoist;
 
@@ -65,7 +65,7 @@ typedef struct Codegen {
     size_t hoist_count;
     size_t hoist_cap;
 
-    FILE *decls;    /* declarations of the current function's _ars_t variables */
+    FILE *declarations; /* declarations of the current function's _ars_t variables */
 
     int *loop_depths;
     size_t loop_count;
@@ -276,9 +276,9 @@ static void emit_expr(Codegen *g, const Expr *e);
 
 /* Runtime function that frees or closes a value of this type, given its
  * address. NULL if the type owns nothing or is a struct. */
-static const char *drop_fn(const TypeRef *t) {
-    if (t->borrow != BORROW_NONE) return NULL;
-    switch (t->kind) {
+static const char *drop_function(const TypeRef *type) {
+    if (type->borrow != BORROW_NONE) return NULL;
+    switch (type->kind) {
         case TY_LIST:  return "ars_list_free";
         case TY_MAP:   return "ars_map_free";
         case TY_FILE:  return "ars_file_close";
@@ -290,8 +290,8 @@ static const char *drop_fn(const TypeRef *t) {
 }
 
 /* Runtime function that moves a value of this type out of a variable. */
-static const char *move_fn(const TypeRef *t) {
-    switch (t->kind) {
+static const char *move_function(const TypeRef *type) {
+    switch (type->kind) {
         case TY_LIST:  return "ars_list_move";
         case TY_MAP:   return "ars_map_move";
         case TY_FILE:  return "ars_file_move";
@@ -302,16 +302,16 @@ static const char *move_fn(const TypeRef *t) {
 }
 
 /* Emits "name(" for the call that cleans up a value of this type. */
-static bool emit_drop_open(Codegen *g, const TypeRef *t) {
-    const char *fn = drop_fn(t);
-    if (fn) {
+static bool emit_drop_open(Codegen *g, const TypeRef *type) {
+    const char *function_name = drop_function(type);
+    if (function_name) {
         emit_indent(g);
-        fprintf(g->out, "%s(", fn);
+        fprintf(g->out, "%s(", function_name);
         return true;
     }
-    if (t->kind == TY_STRUCT && t->borrow == BORROW_NONE) {
+    if (type->kind == TY_STRUCT && type->borrow == BORROW_NONE) {
         emit_indent(g);
-        fprintf(g->out, "ars_drop_s_%.*s(", (int)t->name_len, t->name);
+        fprintf(g->out, "ars_drop_s_%.*s(", (int)type->name_len, type->name);
         return true;
     }
     return false;
@@ -368,43 +368,45 @@ static void emit_struct_helpers(Codegen *g) {
     fputs("static inline void ars_drop_pipe(ArsPipe **p) { ars_pipe_release(*p); *p = NULL; }\n"
           "static inline void ars_dropv_pipe(void *p) { ars_drop_pipe((ArsPipe **)p); }\n", out);
     for (size_t i = 0; i < g->prog->struct_count; i++) {
-        const StructDecl *sd = g->prog->structs[i];
-        int nl = (int)sd->name_len;
+        const StructDecl *struct_decl = g->prog->structs[i];
+        int name_len = (int)struct_decl->name_len;
         fprintf(out, "static inline void ars_drop_s_%.*s(ars_s_%.*s *s);\n"
                      "static inline ars_s_%.*s ars_move_s_%.*s(ars_s_%.*s *s);\n",
-                nl, sd->name, nl, sd->name, nl, sd->name, nl, sd->name, nl, sd->name);
+                name_len, struct_decl->name, name_len, struct_decl->name, name_len, struct_decl->name,
+                name_len, struct_decl->name, name_len, struct_decl->name);
     }
     for (size_t i = 0; i < g->prog->struct_count; i++) {
-        const StructDecl *sd = g->prog->structs[i];
-        int nl = (int)sd->name_len;
+        const StructDecl *struct_decl = g->prog->structs[i];
+        int name_len = (int)struct_decl->name_len;
         fprintf(out, "static inline void ars_drop_s_%.*s(ars_s_%.*s *s) {\n    (void)s;\n",
-                nl, sd->name, nl, sd->name);
+                name_len, struct_decl->name, name_len, struct_decl->name);
         g->indent = 1;
-        for (size_t f = 0; f < sd->field_count; f++) {
-            const Field *fd = &sd->fields[f];
-            if (emit_drop_open(g, fd->type)) {
-                fprintf(out, "&s->%.*s);\n", (int)fd->name_len, fd->name);
+        for (size_t field_index = 0; field_index < struct_decl->field_count; field_index++) {
+            const Field *field = &struct_decl->fields[field_index];
+            if (emit_drop_open(g, field->type)) {
+                fprintf(out, "&s->%.*s);\n", (int)field->name_len, field->name);
             }
         }
         fprintf(out, "}\nstatic inline ars_s_%.*s ars_move_s_%.*s(ars_s_%.*s *s) {\n    ars_s_%.*s v = *s;\n",
-                nl, sd->name, nl, sd->name, nl, sd->name, nl, sd->name);
-        for (size_t f = 0; f < sd->field_count; f++) {
-            const Field *fd = &sd->fields[f];
-            int fl = (int)fd->name_len;
-            if (fd->type->borrow != BORROW_NONE) continue;
-            if (fd->type->kind == TY_PIPE) {
-                fprintf(out, "    s->%.*s = NULL;\n", fl, fd->name);
-            } else if (fd->type->kind == TY_STRUCT) {
-                fprintf(out, "    v.%.*s = ars_move_s_%.*s(&s->%.*s);\n", fl, fd->name,
-                        (int)fd->type->name_len, fd->type->name, fl, fd->name);
-            } else if (move_fn(fd->type)) {
-                fprintf(out, "    v.%.*s = %s(&s->%.*s);\n", fl, fd->name,
-                        move_fn(fd->type), fl, fd->name);
+                name_len, struct_decl->name, name_len, struct_decl->name,
+                name_len, struct_decl->name, name_len, struct_decl->name);
+        for (size_t field_index = 0; field_index < struct_decl->field_count; field_index++) {
+            const Field *field = &struct_decl->fields[field_index];
+            int field_len = (int)field->name_len;
+            if (field->type->borrow != BORROW_NONE) continue;
+            if (field->type->kind == TY_PIPE) {
+                fprintf(out, "    s->%.*s = NULL;\n", field_len, field->name);
+            } else if (field->type->kind == TY_STRUCT) {
+                fprintf(out, "    v.%.*s = ars_move_s_%.*s(&s->%.*s);\n", field_len, field->name,
+                        (int)field->type->name_len, field->type->name, field_len, field->name);
+            } else if (move_function(field->type)) {
+                fprintf(out, "    v.%.*s = %s(&s->%.*s);\n", field_len, field->name,
+                        move_function(field->type), field_len, field->name);
             }
         }
         fputs("    return v;\n}\n", out);
         fprintf(out, "static inline void ars_dropv_s_%.*s(void *p) { ars_drop_s_%.*s((ars_s_%.*s *)p); }\n",
-                nl, sd->name, nl, sd->name, nl, sd->name);
+                name_len, struct_decl->name, name_len, struct_decl->name, name_len, struct_decl->name);
     }
     g->indent = 0;
 }
@@ -506,7 +508,7 @@ static void emit_list_ptr(Codegen *g, const Expr *recv) {
     }
 }
 
-static const Hoist *find_hoist(const Codegen *g, const Expr *e);
+static const Hoist *find_hoist(const Codegen *g, const Expr *expression);
 
 static void emit_move_expr(Codegen *g, const Expr *e, const TypeRef *ty) {
     FILE *out = g->out;
@@ -515,11 +517,11 @@ static void emit_move_expr(Codegen *g, const Expr *e, const TypeRef *ty) {
         return;
     }
     if (e->kind == EXPR_IDENT && ty && ty->borrow == BORROW_NONE &&
-        (move_fn(ty) || ty->kind == TY_STRUCT)) {
+        (move_function(ty) || ty->kind == TY_STRUCT)) {
         if (ty->kind == TY_STRUCT) {
             fprintf(out, "ars_move_s_%.*s(", (int)ty->name_len, ty->name);
         } else {
-            fprintf(out, "%s(", move_fn(ty));
+            fprintf(out, "%s(", move_function(ty));
         }
         if (e->as.ident.is_gen_slot) {
             fputc('(', out);
@@ -544,58 +546,59 @@ static void emit_move_expr(Codegen *g, const Expr *e, const TypeRef *ty) {
  * are evaluated left to right into variables first:
  *     (_ars_t1 = a, _ars_t2 = b, f(_ars_t1, _ars_t2))
  */
-static const Hoist *find_hoist(const Codegen *g, const Expr *e) {
+static const Hoist *find_hoist(const Codegen *g, const Expr *expression) {
     for (size_t i = g->hoist_count; i > 0; i--) {
-        if (g->hoists[i - 1].expr == e) return &g->hoists[i - 1];
+        if (g->hoists[i - 1].expression == expression) return &g->hoists[i - 1];
     }
     return NULL;
 }
 
-static bool is_literal(const Expr *e) {
-    return e->kind == EXPR_INT || e->kind == EXPR_BOOL || e->kind == EXPR_STR;
+static bool is_literal(const Expr *expression) {
+    return expression->kind == EXPR_INT || expression->kind == EXPR_BOOL || expression->kind == EXPR_STR;
 }
 
-static bool contains_call(const Expr *e) {
-    if (!e) return false;
-    switch (e->kind) {
+static bool contains_call(const Expr *expression) {
+    if (!expression) return false;
+    switch (expression->kind) {
         case EXPR_CALL:
-            if (e->as.call.is_method && str_eq(e->as.call.method_name, e->as.call.method_len, "len", 3)) {
-                return contains_call(e->as.call.receiver);
+            if (expression->as.call.is_method &&
+                str_eq(expression->as.call.method_name, expression->as.call.method_len, "len", 3)) {
+                return contains_call(expression->as.call.receiver);
             }
             return true;
-        case EXPR_UNARY:  return contains_call(e->as.unary.operand);
-        case EXPR_BINARY: return contains_call(e->as.binary.left) || contains_call(e->as.binary.right);
-        case EXPR_FIELD:  return contains_call(e->as.field.object);
-        case EXPR_INDEX:  return contains_call(e->as.index.object) || contains_call(e->as.index.index);
+        case EXPR_UNARY:  return contains_call(expression->as.unary.operand);
+        case EXPR_BINARY: return contains_call(expression->as.binary.left) || contains_call(expression->as.binary.right);
+        case EXPR_FIELD:  return contains_call(expression->as.field.object);
+        case EXPR_INDEX:  return contains_call(expression->as.index.object) || contains_call(expression->as.index.index);
         case EXPR_STRUCT_LIT:
-            for (size_t i = 0; i < e->as.struct_lit.init_count; i++) {
-                if (contains_call(e->as.struct_lit.inits[i].value)) return true;
+            for (size_t i = 0; i < expression->as.struct_lit.init_count; i++) {
+                if (contains_call(expression->as.struct_lit.inits[i].value)) return true;
             }
             return false;
-        case EXPR_PIPE_NEW: return contains_call(e->as.pipe_new.capacity);
-        case EXPR_LIST_NEW: return contains_call(e->as.list_new.capacity);
+        case EXPR_PIPE_NEW: return contains_call(expression->as.pipe_new.capacity);
+        case EXPR_LIST_NEW: return contains_call(expression->as.list_new.capacity);
         default: return false;
     }
 }
 
-/* Emits "_ars_tN = value, " and makes later uses of e emit _ars_tN. */
-static void hoist(Codegen *g, const Expr *e, const TypeRef *ty, bool move) {
+/* Emits "_ars_tN = value, " and makes later uses of the expression emit _ars_tN. */
+static void hoist(Codegen *g, const Expr *expression, const TypeRef *type, bool move) {
     int id = ++g->tmp_id;
-    fputs("    ", g->decls);
-    emit_type(g->decls, ty);
-    fprintf(g->decls, " _ars_t%d;\n", id);
+    fputs("    ", g->declarations);
+    emit_type(g->declarations, type);
+    fprintf(g->declarations, " _ars_t%d;\n", id);
     fprintf(g->out, "_ars_t%d = ", id);
     if (move) {
-        emit_move_expr(g, e, ty);
+        emit_move_expr(g, expression, type);
     } else {
-        emit_expr(g, e);
+        emit_expr(g, expression);
     }
     fputs(", ", g->out);
     if (g->hoist_count == g->hoist_cap) {
         g->hoist_cap = g->hoist_cap ? g->hoist_cap * 2 : 8;
         g->hoists = xrealloc(g->hoists, g->hoist_cap * sizeof(Hoist));
     }
-    g->hoists[g->hoist_count].expr = e;
+    g->hoists[g->hoist_count].expression = expression;
     g->hoists[g->hoist_count].id = id;
     g->hoist_count++;
 }
@@ -608,41 +611,43 @@ typedef struct OrderCheck {
     bool reads;     /* something other than a plain variable or borrow */
 } OrderCheck;
 
-static void order_add(OrderCheck *o, const Expr *e, const TypeRef *ty) {
-    if (is_literal(e)) return;
-    o->values++;
-    if (contains_call(e)) o->call = true;
-    if (e->kind == EXPR_IDENT) {
-        if (ty && ty->borrow == BORROW_NONE && (move_fn(ty) || ty->kind == TY_STRUCT)) o->move = true;
-    } else if (e->kind != EXPR_BORROW) {
-        o->reads = true;
+static void order_add(OrderCheck *order, const Expr *expression, const TypeRef *type) {
+    if (is_literal(expression)) return;
+    order->values++;
+    if (contains_call(expression)) order->call = true;
+    if (expression->kind == EXPR_IDENT) {
+        if (type && type->borrow == BORROW_NONE && (move_function(type) || type->kind == TY_STRUCT)) {
+            order->move = true;
+        }
+    } else if (expression->kind != EXPR_BORROW) {
+        order->reads = true;
     }
 }
 
-static bool order_matters(const OrderCheck *o) {
-    return o->values >= 2 && (o->call || (o->move && o->reads));
+static bool order_matters(const OrderCheck *order) {
+    return order->values >= 2 && (order->call || (order->move && order->reads));
 }
 
-static void end_hoists(Codegen *g, size_t mark) {
-    if (g->hoist_count > mark) {
+static void end_hoists(Codegen *g, size_t hoist_start) {
+    if (g->hoist_count > hoist_start) {
         fputc(')', g->out);
-        g->hoist_count = mark;
+        g->hoist_count = hoist_start;
     }
 }
 
 /* A user function's pipe parameter is borrowed, so it is not retained. */
-static bool param_moves(const TypeRef *t) {
-    return t->kind != TY_PIPE;
+static bool param_moves(const TypeRef *type) {
+    return type->kind != TY_PIPE;
 }
 
 static void emit_expr(Codegen *g, const Expr *e) {
     FILE *out = g->out;
-    const Hoist *h = find_hoist(g, e);
-    if (h) {
-        fprintf(out, "_ars_t%d", h->id);
+    const Hoist *hoisted = find_hoist(g, e);
+    if (hoisted) {
+        fprintf(out, "_ars_t%d", hoisted->id);
         return;
     }
-    size_t mark = g->hoist_count;
+    size_t hoist_start = g->hoist_count;
     switch (e->kind) {
         case EXPR_INT:
             fprintf(out, "%lldLL", (long long)e->as.int_val);
@@ -703,14 +708,15 @@ static void emit_expr(Codegen *g, const Expr *e) {
             break;
         case EXPR_BINARY:
             if (e->as.binary.op != BIN_AND && e->as.binary.op != BIN_OR) {
-                const Expr *l = e->as.binary.left, *r = e->as.binary.right;
-                OrderCheck oc = {0};
-                order_add(&oc, l, NULL);
-                order_add(&oc, r, NULL);
-                if (order_matters(&oc)) {
+                const Expr *left = e->as.binary.left;
+                const Expr *right = e->as.binary.right;
+                OrderCheck order = {0};
+                order_add(&order, left, NULL);
+                order_add(&order, right, NULL);
+                if (order_matters(&order)) {
                     fputc('(', out);
-                    hoist(g, l, l->resolved_type, false);
-                    hoist(g, r, r->resolved_type, false);
+                    hoist(g, left, left->resolved_type, false);
+                    hoist(g, right, right->resolved_type, false);
                 }
             }
             if (e->as.binary.op == BIN_DIV || e->as.binary.op == BIN_MOD) {
@@ -782,7 +788,7 @@ static void emit_expr(Codegen *g, const Expr *e) {
             fputs(", ", out);
             emit_expr(g, e->as.index.index);
             fputc(')', out);
-            end_hoists(g, mark);
+            end_hoists(g, hoist_start);
             fputs("))", out);
             break;
         }
@@ -812,16 +818,16 @@ static void emit_expr(Codegen *g, const Expr *e) {
             break;
         }
         case EXPR_STRUCT_LIT: {
-            OrderCheck lit = {0};
+            OrderCheck order = {0};
             for (size_t i = 0; i < e->as.struct_lit.init_count; i++) {
-                const Expr *v = e->as.struct_lit.inits[i].value;
-                order_add(&lit, v, v->resolved_type);
+                const Expr *value = e->as.struct_lit.inits[i].value;
+                order_add(&order, value, value->resolved_type);
             }
-            if (order_matters(&lit)) {
+            if (order_matters(&order)) {
                 fputc('(', out);
                 for (size_t i = 0; i < e->as.struct_lit.init_count; i++) {
-                    const Expr *v = e->as.struct_lit.inits[i].value;
-                    if (!is_literal(v)) hoist(g, v, v->resolved_type, true);
+                    const Expr *value = e->as.struct_lit.inits[i].value;
+                    if (!is_literal(value)) hoist(g, value, value->resolved_type, true);
                 }
             }
             fprintf(out, "(ars_s_%.*s){", (int)e->as.struct_lit.name_len, e->as.struct_lit.name);
@@ -856,16 +862,17 @@ static void emit_expr(Codegen *g, const Expr *e) {
                 const Expr *recv = e->as.call.receiver;
                 const TypeRef *rt = recv->resolved_type;
                 /* Arguments may resize the list that holds recv: run them first. */
-                bool args_call = false;
+                bool argument_has_call = false;
                 for (size_t i = 0; i < e->as.call.arg_count; i++) {
-                    if (contains_call(e->as.call.args[i])) args_call = true;
+                    if (contains_call(e->as.call.args[i])) argument_has_call = true;
                 }
-                if (args_call) {
+                if (argument_has_call) {
                     fputc('(', out);
                     for (size_t i = 0; i < e->as.call.arg_count; i++) {
-                        const Expr *a = e->as.call.args[i];
-                        if (is_literal(a)) continue;
-                        hoist(g, a, a->resolved_type, a->resolved_type->kind != TY_PIPE);
+                        const Expr *argument = e->as.call.args[i];
+                        if (is_literal(argument)) continue;
+                        hoist(g, argument, argument->resolved_type,
+                              argument->resolved_type->kind != TY_PIPE);
                     }
                 }
                 if (rt->kind == TY_LIST) {
@@ -1047,15 +1054,15 @@ static void emit_expr(Codegen *g, const Expr *e) {
                 else if (str_eq(nm, nl, "file_exists", 11)) rt_fn = "ars_file_exists";
                 else if (str_eq(nm, nl, "remove_file", 11)) rt_fn = "ars_file_remove";
                 if (rt_fn) {
-                    OrderCheck oc = {0};
+                    OrderCheck order = {0};
                     for (size_t i = 0; i < e->as.call.arg_count; i++) {
-                        order_add(&oc, e->as.call.args[i], NULL);
+                        order_add(&order, e->as.call.args[i], NULL);
                     }
-                    if (order_matters(&oc)) {
+                    if (order_matters(&order)) {
                         fputc('(', out);
                         for (size_t i = 0; i < e->as.call.arg_count; i++) {
-                            const Expr *a = e->as.call.args[i];
-                            if (!is_literal(a)) hoist(g, a, a->resolved_type, false);
+                            const Expr *argument = e->as.call.args[i];
+                            if (!is_literal(argument)) hoist(g, argument, argument->resolved_type, false);
                         }
                     }
                     fprintf(out, "%s(", rt_fn);
@@ -1068,15 +1075,16 @@ static void emit_expr(Codegen *g, const Expr *e) {
                 }
             }
             const FnDecl *cfn = find_fn(g->prog, callee->as.ident.name, callee->as.ident.len);
-            OrderCheck oc = {0};
+            OrderCheck order = {0};
             for (size_t i = 0; cfn && i < e->as.call.arg_count; i++) {
-                order_add(&oc, e->as.call.args[i], cfn->params[i].type);
+                order_add(&order, e->as.call.args[i], cfn->params[i].type);
             }
-            if (order_matters(&oc)) {
+            if (order_matters(&order)) {
                 fputc('(', out);
                 for (size_t i = 0; i < e->as.call.arg_count; i++) {
-                    const TypeRef *pt = cfn->params[i].type;
-                    if (!is_literal(e->as.call.args[i])) hoist(g, e->as.call.args[i], pt, param_moves(pt));
+                    const TypeRef *param_type = cfn->params[i].type;
+                    const Expr *argument = e->as.call.args[i];
+                    if (!is_literal(argument)) hoist(g, argument, param_type, param_moves(param_type));
                 }
             }
             fprintf(out, "ars_fn_%.*s(", (int)callee->as.ident.len, callee->as.ident.name);
@@ -1092,7 +1100,7 @@ static void emit_expr(Codegen *g, const Expr *e) {
             break;
         }
     }
-    end_hoists(g, mark);
+    end_hoists(g, hoist_start);
 }
 
 static void emit_spawn_helpers_stmt(Codegen *g, const Stmt *s);
@@ -1232,7 +1240,7 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
         case STMT_ASSIGN: {
             const Expr *tgt = s->as.assign.target;
             const TypeRef *tt = tgt->resolved_type;
-            if (tt && tt->borrow == BORROW_NONE && (drop_fn(tt) || tt->kind == TY_STRUCT)) {
+            if (tt && tt->borrow == BORROW_NONE && (drop_function(tt) || tt->kind == TY_STRUCT)) {
                 /* Build the new value first, then free the old one in place. */
                 int tmp = ++g->tmp_id;
                 emit_indent(g);
@@ -1250,7 +1258,7 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
                 emit_indent(g);
                 fprintf(out, "*_ars_dst_%d = _ars_asg_%d;\n", tmp, tmp);
             } else {
-                size_t mark = g->hoist_count;
+                size_t hoist_start = g->hoist_count;
                 emit_indent(g);
                 /* The value may resize the list that holds the target: run it first. */
                 if (tgt->kind != EXPR_IDENT && contains_call(s->as.assign.value)) {
@@ -1260,25 +1268,25 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
                 emit_expr(g, tgt);
                 fputs(" = ", out);
                 emit_move_expr(g, s->as.assign.value, tt);
-                end_hoists(g, mark);
+                end_hoists(g, hoist_start);
                 fputs(";\n", out);
             }
             break;
         }
 
         case STMT_EXPR: {
-            const TypeRef *et = s->as.expr.expr->resolved_type;
+            const TypeRef *result_type = s->as.expr.expr->resolved_type;
             int unused = 0;
             emit_indent(g);
-            if (s->as.expr.expr->kind == EXPR_CALL && type_owns(g->prog, et)) {
+            if (s->as.expr.expr->kind == EXPR_CALL && type_owns(g->prog, result_type)) {
                 unused = ++g->tmp_id;
-                emit_type(out, et);
+                emit_type(out, result_type);
                 fprintf(out, " _ars_unused_%d = ", unused);
             }
             emit_expr(g, s->as.expr.expr);
             fputs(";\n", out);
             if (unused) {
-                emit_drop_open(g, et);
+                emit_drop_open(g, result_type);
                 fprintf(out, "&_ars_unused_%d);\n", unused);
             }
             break;
@@ -1696,23 +1704,23 @@ bool emit_c11(const Program *prog, FILE *out) {
                 g.depth = 0;
             }
         }
-        char *body = NULL, *decls = NULL;
-        size_t body_len = 0, decls_len = 0;
+        char *body = NULL, *declarations = NULL;
+        size_t body_len = 0, declarations_len = 0;
         g.out = open_memstream(&body, &body_len);
-        g.decls = open_memstream(&decls, &decls_len);
-        if (!g.out || !g.decls) {
+        g.declarations = open_memstream(&declarations, &declarations_len);
+        if (!g.out || !g.declarations) {
             fprintf(stderr, "arsenal: out of memory\n");
             exit(1);
         }
         emit_block(&g, fn->body);
-        if (fclose(g.out) != 0 || fclose(g.decls) != 0) {
+        if (fclose(g.out) != 0 || fclose(g.declarations) != 0) {
             fprintf(stderr, "arsenal: out of memory\n");
             exit(1);
         }
         g.out = out;
-        fwrite(decls, 1, decls_len, out);
+        fwrite(declarations, 1, declarations_len, out);
         fwrite(body, 1, body_len, out);
-        free(decls);
+        free(declarations);
         free(body);
         fputs("}\n\n", out);
     }

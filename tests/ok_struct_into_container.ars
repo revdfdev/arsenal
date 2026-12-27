@@ -1,31 +1,31 @@
 struct Box {
-    xs: []int
+    numbers: []int
 }
 
-fn make_box(n: int) -> Box {
-    var xs = []int()
-    xs.push(n)
-    return Box { xs: xs }
+fn make_box(number: int) -> Box {
+    var numbers = []int()
+    numbers.push(number)
+    return Box { numbers: numbers }
 }
 
-fn fill(boxes: write []Box, m: write map[str]Box, p: pipe Box) {
-    let a = make_box(1)
-    boxes.push(a)
-    let b = make_box(2)
-    m.set("b", b)
-    let c = make_box(3)
-    p.send(c)
+fn fill(boxes: write []Box, by_name: write map[str]Box, queue: pipe Box) {
+    let first = make_box(1)
+    boxes.push(first)
+    let second = make_box(2)
+    by_name.set("b", second)
+    let third = make_box(3)
+    queue.send(third)
 }
 
 fn main() {
     var boxes = []Box()
-    var m = map[str]Box()
-    let p = pipe(Box, 2)
-    fill(write boxes, write m, p)
-    print(boxes[0].xs[0])
-    print(m.has("b"))
-    let c = p.take()
-    print(c.xs[0])
+    var by_name = map[str]Box()
+    let queue = pipe(Box, 2)
+    fill(write boxes, write by_name, queue)
+    print(boxes[0].numbers[0])
+    print(by_name.has("b"))
+    let third = queue.take()
+    print(third.numbers[0])
     boxes[0] = make_box(4)
-    print(boxes[0].xs[0])
+    print(boxes[0].numbers[0])
 }

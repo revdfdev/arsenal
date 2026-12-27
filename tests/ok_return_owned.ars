@@ -1,34 +1,34 @@
 fn make_map() -> map[str]int {
-    var m = map[str]int()
-    m.set("a", 3)
-    return m
+    var counts = map[str]int()
+    counts.set("a", 3)
+    return counts
 }
 
 fn make_pipe() -> pipe int {
-    let p = pipe(int, 2)
-    p.send(5)
-    return p
+    let output = pipe(int, 2)
+    output.send(5)
+    return output
 }
 
 fn open_log(path: str) -> file! {
-    let f = open_file(path, "r") else err {
+    let log = open_file(path, "r") else err {
         return fail(err)
     }
-    return f
+    return log
 }
 
 fn main() {
-    let m = make_map()
-    print(m.has("a"))
-    let p = make_pipe()
-    print(p.take())
+    let counts = make_map()
+    print(counts.has("a"))
+    let output = make_pipe()
+    print(output.take())
     let path = "tests/.tmp/ars_return_owned.txt"
     write_file(path, "line")
-    let f = open_log(path) else err {
+    let log = open_log(path) else err {
         print(err)
         return
     }
-    let line = f.read_line() else err {
+    let line = log.read_line() else err {
         print(err)
         return
     }

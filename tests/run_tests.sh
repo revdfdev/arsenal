@@ -91,8 +91,8 @@ expect_run tests/ok_loops.ars $'12\n4'
 expect_run tests/ok_tcp.ars $'true\npong'
 
 expect_err tests/err_use_after_move.ars "use of moved variable"
-expect_err tests/err_move_field.ars "cannot move 'xs' out of a struct"
-expect_err tests/err_return_field.ars "cannot move 'xs' out of a struct"
+expect_err tests/err_move_field.ars "cannot move 'numbers' out of a struct"
+expect_err tests/err_return_field.ars "cannot move 'numbers' out of a struct"
 expect_err tests/err_move_element.ars "out of a list"
 expect_err tests/err_map_get_owned.ars "out of a map"
 expect_err tests/err_double_mut_borrow.ars "two 'write' borrows"

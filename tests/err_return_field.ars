@@ -1,16 +1,16 @@
 struct Box {
-    xs: []int
+    numbers: []int
 }
 
-fn items(b: read Box) -> []int {
-    return b.xs
+fn take_numbers(box: read Box) -> []int {
+    return box.numbers
 }
 
 fn main() {
-    var xs = []int()
-    xs.push(42)
-    let b = Box { xs: xs }
-    let a = items(read b)
-    let c = items(read b)
-    print(a[0] + c[0])
+    var numbers = []int()
+    numbers.push(42)
+    let box = Box { numbers: numbers }
+    let first = take_numbers(read box)
+    let second = take_numbers(read box)
+    print(first[0] + second[0])
 }

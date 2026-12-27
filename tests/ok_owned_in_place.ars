@@ -1,6 +1,6 @@
 struct Store {
-    xs: []int
-    m: map[str]int
+    numbers: []int
+    counts: map[str]int
     log: file
 }
 
@@ -8,20 +8,20 @@ struct Server {
     listener: sock
 }
 
-fn total(s: read Store) -> int {
-    return s.xs[0] + s.xs.len() + s.m.len()
+fn total(store: read Store) -> int {
+    return store.numbers[0] + store.numbers.len() + store.counts.len()
 }
 
-fn add(s: write Store) {
-    s.xs.push(7)
+fn add(store: write Store) {
+    store.numbers.push(7)
 }
 
 fn ping() {
-    let c = tcp_connect("127.0.0.1", 19877) else err {
+    let client = tcp_connect("127.0.0.1", 19877) else err {
         print(err)
         return
     }
-    c.write("ping")
+    client.write("ping")
 }
 
 fn main() {
@@ -30,35 +30,35 @@ fn main() {
         print(err)
         return
     }
-    var xs = []int()
-    xs.push(40)
-    var s = Store { xs: xs, m: map[str]int(), log: log }
-    s.m.set("a", 1)
-    add(write s)
-    print(total(read s))
-    print(s.log.write("hi"))
-    s.log.close()
+    var numbers = []int()
+    numbers.push(40)
+    var store = Store { numbers: numbers, counts: map[str]int(), log: log }
+    store.counts.set("a", 1)
+    add(write store)
+    print(total(read store))
+    print(store.log.write("hi"))
+    store.log.close()
     print(read_file(path))
     remove_file(path)
 
     var stores = []Store()
-    stores.push(s)
-    print(stores[0].xs[1])
+    stores.push(store)
+    print(stores[0].numbers[1])
 
-    let l = tcp_listen("127.0.0.1", 19877) else err {
+    let listener = tcp_listen("127.0.0.1", 19877) else err {
         print(err)
         return
     }
-    let server = Server { listener: l }
+    let server = Server { listener: listener }
     spawn ping()
-    let conn = server.listener.accept() else err {
+    let connection = server.listener.accept() else err {
         print(err)
         return
     }
-    let msg = conn.read(16) else err {
+    let message = connection.read(16) else err {
         print(err)
         return
     }
-    print(msg)
+    print(message)
     server.listener.close()
 }

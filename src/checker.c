@@ -119,14 +119,14 @@ static StructDecl *find_struct(const Checker *c, const char *name, size_t len) {
     return NULL;
 }
 
-bool type_owns(const Program *prog, const TypeRef *t) {
-    if (!t || t->borrow != BORROW_NONE) return false;
-    if (t->kind != TY_STRUCT) return is_move_type(t) || t->kind == TY_PIPE;
+bool type_owns(const Program *prog, const TypeRef *type) {
+    if (!type || type->borrow != BORROW_NONE) return false;
+    if (type->kind != TY_STRUCT) return is_move_type(type) || type->kind == TY_PIPE;
     for (size_t i = 0; i < prog->struct_count; i++) {
-        const StructDecl *sd = prog->structs[i];
-        if (!str_eq(sd->name, sd->name_len, t->name, t->name_len)) continue;
-        for (size_t f = 0; f < sd->field_count; f++) {
-            if (type_owns(prog, sd->fields[f].type)) return true;
+        const StructDecl *struct_decl = prog->structs[i];
+        if (!str_eq(struct_decl->name, struct_decl->name_len, type->name, type->name_len)) continue;
+        for (size_t field_index = 0; field_index < struct_decl->field_count; field_index++) {
+            if (type_owns(prog, struct_decl->fields[field_index].type)) return true;
         }
     }
     return false;

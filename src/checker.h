@@ -11,7 +11,7 @@ typedef struct CheckError {
 } CheckError;
 
 /* True if a value of this type holds something that must be freed or closed. */
-bool type_owns(const Program *prog, const TypeRef *t);
+bool type_owns(const Program *prog, const TypeRef *type);
 
 bool check_program(Program *prog, CheckError *err);
 
