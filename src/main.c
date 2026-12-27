@@ -299,6 +299,7 @@ static int build_binary(const char *argv0, const Program *prog, const char *out_
         (char *)cc,
         "-std=c11",
         "-O2",
+        "-flto=auto", /* lets the program inline small runtime functions */
         "-pthread",
         "-fstack-protector-strong",
         "-D_FORTIFY_SOURCE=2",

@@ -51,7 +51,7 @@ typedef struct ArsGenPool {
 ArsGenPool ars_gen_pool_new(size_t slot_size, size_t slots_per_slab);
 void ars_gen_pool_free(ArsGenPool *pool);
 ArsGenRef ars_gen_alloc(ArsGenPool *pool);
-void ars_gen_stale_panic(void);
+_Noreturn void ars_gen_stale_panic(void);
 void ars_gen_free(ArsGenPool *pool, ArsGenRef ref);
 
 static inline void *ars_gen_deref(ArsGenRef ref) {
@@ -77,7 +77,7 @@ typedef struct ArsList {
 
 ArsList ars_list_new(size_t elem_size, size_t init_cap);
 void ars_list_push(ArsList *l, const void *elem);
-void ars_list_oob_panic(void);
+_Noreturn void ars_list_oob_panic(void);
 void ars_list_free(ArsList *l);
 
 static inline ArsList ars_list_owning(ArsList l, ars_drop_fn drop) {
@@ -242,7 +242,7 @@ static inline ArsSock ars_sock_move(ArsSock *s) {
 }
 
 /* --- Checked integer division / modulo --- */
-void ars_arith_panic(const char *msg);
+_Noreturn void ars_arith_panic(const char *msg);
 
 static inline ars_int ars_div(ars_int a, ars_int b) {
     if (b == 0) ars_arith_panic("division by zero");

@@ -39,7 +39,8 @@ These tests cover each feature on its own. What is known to fail is listed in [B
 
 ## 2. Next: Keep It in Long-Running Programs
 
-- Free strings before process exit (scoped or owned buffers, or a per-request arena) instead of holding them in `g_strs_head`.
+- **First:** free strings before process exit (scoped or owned buffers, or a per-request arena) instead of holding them in `g_strs_head`.
+- Move checks from run time to compile time where the compiler can prove them, starting with saved references and `defer` that outlive a move. The run-time check stays for the rest.
 - Retry `EINTR` in `ars_sock_read` (matching `ars_sock_write`).
 - Add a fuzzing harness (AFL++ / libFuzzer) for `lexer.c`, `parser.c`, and `checker.c`.
 
@@ -72,7 +73,7 @@ A feature that weakens the promise does not go in, at any stage.
 
 ## Explicit Non-Goals (For Now)
 
-- Self-hosting the compiler.
+- Self-hosting the compiler before `0.5`.
 - Garbage collection.
 - Rust-style `<'a>` lifetime annotations.
 - Algebraic effects or multiple dispatch.

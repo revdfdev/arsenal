@@ -36,7 +36,7 @@ static size_t ars_align_up(size_t val, size_t align) {
     return val + add;
 }
 
-static void ars_fatal(const char *msg) {
+_Noreturn static void ars_fatal(const char *msg) {
     fprintf(stderr, "arsenal runtime error: %s\n", msg);
     exit(1);
 }
