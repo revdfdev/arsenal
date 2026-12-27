@@ -2,7 +2,7 @@
 
 Status: early `v0.1` prototype. Not a release plan or commitment.
 
-## Implemented (`38/38` tests passing)
+## Implemented (`46/46` tests passing)
 
 These tests cover each feature on its own. They do not cover owned values inside structs, or moves in branches and loops, where `v0.1` is known to fail.
 
@@ -19,6 +19,8 @@ These tests cover each feature on its own. They do not cover owned values inside
 | `map[K]V` hash tables | Open addressing, per-map seeded hashes (`getrandom` / `/dev/urandom`), tombstone reuse, `.get -> V!` | `ok_map`, ASan/LSan/UBSan |
 | Directory compilation | `arsenal check/emit/build/run <dir>` compiles regular `*.ars` files sorted alphabetically (`lstat`, ignores symlinks) | `tests/pkg_basic` |
 | Moving owned values into structs | A list, map, file, socket, arena, or pipe moved into a struct literal is no longer freed by the original variable | `ok_struct_owns_list`, `ok_struct_owns_pipe`, ASan |
+| Moving owned values out | Rejected for struct fields, list elements, and map values; pipes are shared and retained | `err_move_field`, `err_return_field`, `err_move_element`, `err_map_get_owned`, `ok_owned_in_place`, `ok_pipe_shared_field`, ASan |
+| Returning owned values | A returned map, file, socket, or pipe is no longer freed by the function that returns it | `ok_return_owned` (map, file, pipe), ASan |
 | Loop control | `for { ... }`, `for cond { ... }`, `break`, `continue` with loop-depth cleanup | `ok_loops`, `err_break_outside_loop` |
 | Secure TCP sockets (`sock`) | `tcp_listen`, `tcp_connect`, `.accept` (5s timeouts), `.read(1..65536)`, `.write` (`MSG_NOSIGNAL`), `.close` | `ok_tcp`, ASan/LSan/UBSan, TSan |
 
@@ -27,7 +29,6 @@ These tests cover each feature on its own. They do not cover owned values inside
 > If an Arsenal program compiles, it never uses freed or out-of-bounds memory. Mistakes are caught by the compiler or stop the program with a clear error. No garbage collector, no lifetime annotations.
 
 - Clean up structs that own a `[]T`, `map[K]V`, `file`, `sock`, `arena`, or `pipe`.
-- Define and enforce one rule for moving owned values out of struct fields, list elements, and map values.
 - Track moves correctly across `if`/`else` branches and loops.
 - Reject non-void functions that can end without returning.
 - Reject in the checker, or support, everything that currently fails in the C compiler: `[][]T`, `pipe([]T)`, passing a stored `write` reference to a `write` parameter, and a missing `main`.

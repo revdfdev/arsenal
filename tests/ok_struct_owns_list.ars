@@ -10,6 +10,5 @@ fn make_box() -> Box {
 
 fn main() {
     let b = make_box()
-    let xs = b.xs
-    print(xs[0])
+    print(b.xs[0])
 }

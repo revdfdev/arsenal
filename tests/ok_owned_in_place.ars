@@ -1,0 +1,64 @@
+struct Store {
+    xs: []int
+    m: map[str]int
+    log: file
+}
+
+struct Server {
+    listener: sock
+}
+
+fn total(s: read Store) -> int {
+    return s.xs[0] + s.xs.len() + s.m.len()
+}
+
+fn add(s: write Store) {
+    s.xs.push(7)
+}
+
+fn ping() {
+    let c = tcp_connect("127.0.0.1", 19877) else err {
+        print(err)
+        return
+    }
+    c.write("ping")
+}
+
+fn main() {
+    let path = "tests/.tmp/ars_owned_in_place.txt"
+    let log = open_file(path, "w") else err {
+        print(err)
+        return
+    }
+    var xs = []int()
+    xs.push(40)
+    var s = Store { xs: xs, m: map[str]int(), log: log }
+    s.m.set("a", 1)
+    add(write s)
+    print(total(read s))
+    print(s.log.write("hi"))
+    s.log.close()
+    print(read_file(path))
+    remove_file(path)
+
+    var stores = []Store()
+    stores.push(s)
+    print(stores[0].xs[1])
+
+    let l = tcp_listen("127.0.0.1", 19877) else err {
+        print(err)
+        return
+    }
+    let server = Server { listener: l }
+    spawn ping()
+    let conn = server.listener.accept() else err {
+        print(err)
+        return
+    }
+    let msg = conn.read(16) else err {
+        print(err)
+        return
+    }
+    print(msg)
+    server.listener.close()
+}

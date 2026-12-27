@@ -1,0 +1,18 @@
+struct Point {
+    x: int
+    name: str
+}
+
+fn main() {
+    var points = []Point()
+    points.push(Point { x: 1, name: "a" })
+    let a = points[0]
+    let b = points[0]
+    print(a.x + b.x)
+    var m = map[str]Point()
+    m.set("k", b)
+    let c = m.get("k") else err {
+        return
+    }
+    print(c.name)
+}

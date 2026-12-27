@@ -20,7 +20,7 @@
 - **Cross-thread borrow isolation (`CWE-362`):** recursive, cycle-safe `type_contains_borrow` blocks `read`/`write` references (directly or inside structs/`[]T`/`map`) from crossing `spawn` or `pipe`. `arena` and `file` are blocked from `spawn`.
 - **Spawn/join synchronization (`CWE-362`):** `ars_spawn` holds `g_tasks_mu` across `pthread_create` and task list insertion so nested spawns cannot outlive `ars_runtime_join_all`.
 - **Memory safety (`CWE-416`, `CWE-415`, `CWE-125`, `CWE-787`):**
-  - Move zeroing (`ars_list_move`, `ars_arena_move`, `ars_file_move`, `ars_map_move`, `ars_sock_move`) prevents double-free when a plain variable is moved, reassigned, returned, or passed to `spawn`. Moving into a struct literal also empties the source variable. It does not cover struct fields or map values (see open concern 1).
+  - Move zeroing (`ars_list_move`, `ars_arena_move`, `ars_file_move`, `ars_map_move`, `ars_sock_move`) prevents double-free when a plain variable is moved, reassigned, returned, or passed to `spawn`. Moving into a struct literal also empties the source variable. Moving an owned value out of a struct field, list element, or map value is a compile error.
   - Generational references (`uint64_t` odd/even parity, non-`realloc` slab list) catch stale dereference and double-free of generational slots.
   - `[]T` bounds checks reject negative and `>= len` indices.
 - **Hash-flooding resistance (`CWE-407`, `CWE-338`):** `ArsMap` seeds hashes per map with a 64-bit random seed from Linux `getrandom()` (falling back to `/dev/urandom`).
@@ -30,16 +30,16 @@
 
 ## Verification Status
 
-- `make clean && make test` → **38/38 passed** (`-Wall -Wextra -Werror -Wpedantic` + hardening flags).
+- `make clean && make test` → **46/46 passed** (`-Wall -Wextra -Werror -Wpedantic` + hardening flags).
 - **ASan + LSan + UBSan** (`-fsanitize=address,undefined`) → passed across positive tests, `err_gen_stale`, `ok_file_handle`, `ok_map`, `ok_tcp`, `ok_error_union`, `ok_sec_fixes`, 12 KB multi-`realloc` `read_file`, and malformed compiler inputs.
 - **TSan** (`-fsanitize=thread`) → passed on concurrent `pipe`/`spawn` and `ok_tcp` with zero data races.
 
-- **Not covered by the runs above:** separate ASan probes of structs that hold lists still find double-free and leaks (open concern 1).
+- **Not covered by the runs above:** separate ASan probes of structs that hold lists still find leaks (open concern 1).
 
 ## Known Open Concerns
 
-1. **High — `CWE-415` / `CWE-401` owned values inside structs:**
-   Programs that compile can free memory twice when a struct holds a list, because reading an owned field or map value copies the handle. Maps, files, sockets, and arenas should be treated as affected. Values held inside structs are also never freed or closed. Cases are listed in [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise).
+1. **High — `CWE-401` owned values inside structs:**
+   Values held inside structs are never freed or closed. A long-running program can run out of memory or file descriptors. Cases are listed in [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise).
 2. **Medium — `CWE-400` finished threads are not reclaimed until exit:**
    `ars_spawn` threads are only joined by `ars_runtime_join_all`. 3,000 short spawns held about 24 GB of address space (27 MB resident), so a server that spawns per connection will eventually fail.
 3. **Medium — `CWE-400` unbounded string pool (`g_strs_head`):**

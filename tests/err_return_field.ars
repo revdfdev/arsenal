@@ -1,0 +1,16 @@
+struct Box {
+    xs: []int
+}
+
+fn items(b: read Box) -> []int {
+    return b.xs
+}
+
+fn main() {
+    var xs = []int()
+    xs.push(42)
+    let b = Box { xs: xs }
+    let a = items(read b)
+    let c = items(read b)
+    print(a[0] + c[0])
+}

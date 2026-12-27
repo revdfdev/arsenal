@@ -1,0 +1,14 @@
+struct Box {
+    xs: []int
+}
+
+fn main() {
+    var xs = []int()
+    xs.push(42)
+    var m = map[str]Box()
+    m.set("a", Box { xs: xs })
+    let a = m.get("a") else err {
+        return
+    }
+    print(a.xs[0])
+}

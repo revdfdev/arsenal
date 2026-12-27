@@ -1,0 +1,37 @@
+fn make_map() -> map[str]int {
+    var m = map[str]int()
+    m.set("a", 3)
+    return m
+}
+
+fn make_pipe() -> pipe int {
+    let p = pipe(int, 2)
+    p.send(5)
+    return p
+}
+
+fn open_log(path: str) -> file! {
+    let f = open_file(path, "r") else err {
+        return fail(err)
+    }
+    return f
+}
+
+fn main() {
+    let m = make_map()
+    print(m.has("a"))
+    let p = make_pipe()
+    print(p.take())
+    let path = "tests/.tmp/ars_return_owned.txt"
+    write_file(path, "line")
+    let f = open_log(path) else err {
+        print(err)
+        return
+    }
+    let line = f.read_line() else err {
+        print(err)
+        return
+    }
+    print(line)
+    remove_file(path)
+}

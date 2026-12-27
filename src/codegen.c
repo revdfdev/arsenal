@@ -439,7 +439,8 @@ static void emit_move_expr(Codegen *g, const Expr *e, const TypeRef *ty) {
             fprintf(out, "&ars_v_%.*s", (int)e->as.ident.len, e->as.ident.name);
         }
         fputc(')', out);
-    } else if (ty && ty->kind == TY_PIPE && e->kind == EXPR_IDENT) {
+    } else if (ty && ty->kind == TY_PIPE && ty->borrow == BORROW_NONE &&
+               (e->kind == EXPR_IDENT || e->kind == EXPR_FIELD || e->kind == EXPR_INDEX)) {
         fputs("ars_pipe_retain(", out);
         emit_expr(g, e);
         fputc(')', out);
@@ -1044,7 +1045,7 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
                     emit_indent(g);
                     emit_type_ok(out, g->cur_fn->ret_type);
                     fprintf(out, " _ars_ok_%d = ", id);
-                    emit_expr(g, rv);
+                    emit_move_expr(g, rv, rv->resolved_type);
                     fputs(";\n", out);
                     emit_cleanup_since(g, 1, skip_name, skip_len);
                     emit_indent(g);
@@ -1068,7 +1069,7 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
                 emit_indent(g);
                 emit_type(out, s->as.ret.value->resolved_type);
                 fprintf(out, " _ars_ret_%d = ", id);
-                emit_expr(g, s->as.ret.value);
+                emit_move_expr(g, s->as.ret.value, s->as.ret.value->resolved_type);
                 fputs(";\n", out);
                 emit_cleanup_since(g, 1, skip_name, skip_len);
                 emit_indent(g);

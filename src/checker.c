@@ -119,6 +119,17 @@ static StructDecl *find_struct(const Checker *c, const char *name, size_t len) {
     return NULL;
 }
 
+/* True if a value of this type holds something that must be freed or closed. */
+static bool type_owns(const Checker *c, const TypeRef *t) {
+    if (!t || t->borrow != BORROW_NONE) return false;
+    if (t->kind != TY_STRUCT) return is_move_type(t) || t->kind == TY_PIPE;
+    const StructDecl *sd = find_struct(c, t->name, t->name_len);
+    for (size_t i = 0; sd && i < sd->field_count; i++) {
+        if (type_owns(c, sd->fields[i].type)) return true;
+    }
+    return false;
+}
+
 static FnDecl *find_fn(const Checker *c, const char *name, size_t len) {
     for (size_t i = 0; i < c->prog->fn_count; i++) {
         FnDecl *f = c->prog->fns[i];
@@ -435,6 +446,11 @@ static TypeRef *check_expr(Checker *c, Expr *e, bool consume_move) {
                         "list index must be an 'int'");
                 return NULL;
             }
+            if (consume_move && ot->elem->kind != TY_PIPE && type_owns(c, ot->elem)) {
+                fail_at(c, e->line, e->col,
+                        "cannot move an element that owns memory out of a list; use it in place");
+                return NULL;
+            }
             return set_resolved(e, clone_type(ot->elem));
         }
 
@@ -608,6 +624,13 @@ static TypeRef *check_expr(Checker *c, Expr *e, bool consume_move) {
             if (!f) {
                 fail_at(c, e->line, e->col, "struct '%.*s' has no field '%.*s'",
                         (int)sd->name_len, sd->name, (int)e->as.field.len, e->as.field.name);
+                return NULL;
+            }
+            /* Pipes are shared, so codegen retains them instead. */
+            if (consume_move && f->type->kind != TY_PIPE && type_owns(c, f->type)) {
+                fail_at(c, e->line, e->col,
+                        "cannot move '%.*s' out of a struct; use it in place or borrow the whole struct",
+                        (int)f->name_len, f->name);
                 return NULL;
             }
             return set_resolved(e, clone_type(f->type));
@@ -920,6 +943,11 @@ static TypeRef *check_expr(Checker *c, Expr *e, bool consume_move) {
                         if (!kt || !types_equal_base(kt, rt->key) || kt->borrow != BORROW_NONE) {
                             fail_at(c, e->as.call.args[0]->line, e->as.call.args[0]->col,
                                     "map.get key type mismatch");
+                            return NULL;
+                        }
+                        if (type_owns(c, rt->elem)) {
+                            fail_at(c, e->line, e->col,
+                                    "cannot 'get' a value that owns memory out of a map");
                             return NULL;
                         }
                         TypeRef *vt = clone_type(rt->elem);
