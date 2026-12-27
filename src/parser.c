@@ -737,6 +737,7 @@ static FnDecl *parse_fn(Parser *p) {
             fn->params[fn->param_count].name = pname.start;
             fn->params[fn->param_count].name_len = pname.len;
             fn->params[fn->param_count].type = pty;
+            fn->params[fn->param_count].is_gen = false;
             fn->params[fn->param_count].line = pname.line;
             fn->params[fn->param_count].col = pname.col;
             fn->param_count++;
