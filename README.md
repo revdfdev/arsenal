@@ -2,24 +2,29 @@
 
 Arsenal is an experimental, statically typed systems programming language and compiler that targets ISO C11 (`v0.1` prototype).
 
-It explores a specific memory management and ergonomics trade-off: combining explicit ownership, borrowing, and error handling without a garbage collector or lifetime annotations (`<'a>`), while compiling `.ars` code into readable C11 linked against a small POSIX-threads runtime.
+## The Promise
+
+> If an Arsenal program compiles, it never uses freed or out-of-bounds memory. Mistakes are caught by the compiler or stop the program with a clear error. No garbage collector, no lifetime annotations.
+
+**`v0.1` does not keep this promise yet.** Lists held inside structs can still be freed twice or used after they are freed, and maps, files and sockets use the same move code. The known failing cases are in [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise), and fixing them comes before any new feature ([ROADMAP.md](ROADMAP.md)).
 
 > **Status:** Active `v0.1` prototype — not a release, announcement, or production-ready language. Semantics, runtime internals, and APIs are incomplete and subject to change.
 
-## Design Proposition
+## How It Works
 
-- **Static typing with local inference:** `let` (immutable) and `var` (mutable) owned bindings.
-- **Explicit ownership and borrowing:** `struct`, `arena`, `[]T`, `map[K]V`, `file`, and `sock` move on transfer and are freed or closed automatically at scope exit. Non-escaping `read`/`write` reference parameters emit raw C pointers; references stored in structs/locals or returned use generational reference checks (`ArsGenRef`) instead of lifetime parameters.
-- **Explicit error unions (`T!`):** Fallible functions return either a value or an error message (`fail("...")`). Callers must handle the error with `else err { ... }` ending in `return` — no exceptions, no hidden propagation, and no dummy sentinel values.
-- **CSP-style concurrency:** OS threads via `spawn` and bounded channels via `pipe(T)`. Compile-time checks reject `read`/`write` references (directly or nested inside structs/`[]T`/`map`) from crossing threads.
-- **C11 compilation strategy:** The compiler parses single files or directories into a single AST, checks types/ownership/borrowing, emits readable ISO C11, and builds native binaries using the host C compiler with hardening flags enabled.
+- **Ownership:** `let` (immutable) and `var` (mutable) bindings own their values. `struct`, `arena`, `[]T`, `map[K]V`, `file`, and `sock` move on transfer.
+- **References:** `read` and `write` parameters that do not escape become raw C pointers. References that are stored or returned carry a generation number (`ArsGenRef`) that is checked at runtime.
+- **Bounds:** every `[]T` index is checked at runtime.
+- **Errors:** fallible functions return `T!`, and callers must handle the error with `else err { ... }` ending in `return`.
+- **Concurrency:** `spawn` starts an OS thread and `pipe(T)` is a bounded channel. `read`/`write` references cannot cross threads.
+- **Output:** the compiler emits readable ISO C11 and builds it with the host C compiler, linked against a small POSIX-threads runtime.
 
-Arsenal does not claim to replace Rust, C, Zig, or Go; each makes different trade-offs around static proofs, runtime complexity, ecosystem maturity, and syntax.
+Arsenal does not claim to replace Rust, C, Zig, or Go.
 
 ## Documentation & Entry Points
 
-- [ROADMAP.md](ROADMAP.md) — implemented milestones, immediate next steps (HTTP/1.1 server), later ideas, and explicit non-goals.
-- [BOUNDARIES.md](BOUNDARIES.md) — frozen syntax decisions, compile-time vs runtime guarantees, and current limitations.
+- [ROADMAP.md](ROADMAP.md) — what comes first, what waits, and explicit non-goals.
+- [BOUNDARIES.md](BOUNDARIES.md) — the promise, where `v0.1` breaks it, frozen syntax, and compile-time vs runtime checks.
 - [SECURITY.md](SECURITY.md) — compiler/runtime hardening flags, sanitizer verification status, and known open concerns.
 
 ### Compiler & Runtime Source
@@ -129,6 +134,9 @@ Passing a directory compiles all regular `*.ars` files inside it (sorted alphabe
 ## Current Limitations
 
 Known gaps in `v0.1` (full details in [BOUNDARIES.md](BOUNDARIES.md) and [SECURITY.md](SECURITY.md)):
+- The memory-safety promise does not hold for owned values inside structs, or for some moves in branches and loops.
+- Some types pass the checker but fail in the C compiler (for example `[][]int` and `pipe([]int)`).
+- Finished threads are only reclaimed at exit.
 - Concatenated and file/socket-read strings are retained in a process-scoped pool (`g_strs_head`) until exit; scoped string buffers are planned before long-running server use.
 - No cross-folder `import` system, generics, TLS, IPv6/DNS, or byte-buffer type yet.
 - Tested on Linux x86-64 only; not recommended for untrusted-facing services in `v0.1`.

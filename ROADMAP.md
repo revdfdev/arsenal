@@ -2,14 +2,16 @@
 
 Status: early `v0.1` prototype. Not a release plan or commitment.
 
-## Implemented & Verified (`36/36` tests passing)
+## Implemented (`36/36` tests passing)
+
+These tests cover each feature on its own. They do not cover owned values inside structs, or moves in branches and loops, where `v0.1` is known to fail.
 
 | Milestone | Scope | Verification |
 | :--- | :--- | :--- |
 | Plain reference keywords | `read` / `write` (replacing `view` / `mut`) | `make test` |
 | Generational slot pool | `ArsGenPool`, `ArsGenRef`, odd/even `uint64_t` generation parity, `static inline ars_gen_deref` | `tests/test_gen_pool.c` (basic, stale deref, stale-after-reuse, double-free) |
 | Escape analysis for `read`/`write` | Non-escaping params → raw pointers (`0.00 s` vs C `0.00 s` in 50M-iter bench); escaping refs → `ArsGenRef` (`0.02 s` vs C `0.00 s`) | `ok_borrow`, `ok_gen_ref`, `err_gen_stale`, ASan/LSan/UBSan |
-| Bounds-checked `[]T` lists | `[]T()`, `.push`, `.len`, `xs[i]` read/write, move-zeroing on transfer/reassign/`spawn` | `ok_list`, `ok_move_list`, `ok_gen_list_ref`, `err_list_oob`, ASan/LSan/UBSan |
+| Bounds-checked `[]T` lists | `[]T()`, `.push`, `.len`, `xs[i]` read/write, move-zeroing for plain variables on transfer/reassign/`spawn` | `ok_list`, `ok_move_list`, `ok_gen_list_ref`, `err_list_oob`, ASan/LSan/UBSan |
 | Basic `str` ops | `s.len()`, `==`/`!=` content equality, `+` concat | `ok_str`, `ok_sec_fixes`, ASan/LSan/UBSan |
 | File I/O builtins | `read_file`, `write_file`, `append_file`, `file_exists`, `remove_file` | `ok_file_io`, `err_file_read_missing`, ASan/LSan/UBSan |
 | Error unions `T!` | `-> T!`, `fail(msg)`, mandatory `else err { ... }` ending in `return`, expression-level rejection of unhandled `T!` | `ok_error_union`, `err_unhandled_error`, `err_fail_outside_fallible`, `err_fallible_in_expr` |
@@ -19,22 +21,44 @@ Status: early `v0.1` prototype. Not a release plan or commitment.
 | Loop control | `for { ... }`, `for cond { ... }`, `break`, `continue` with loop-depth cleanup | `ok_loops`, `err_break_outside_loop` |
 | Secure TCP sockets (`sock`) | `tcp_listen`, `tcp_connect`, `.accept` (5s timeouts), `.read(1..65536)`, `.write` (`MSG_NOSIGNAL`), `.close` | `ok_tcp`, ASan/LSan/UBSan, TSan |
 
-## Next Steps (Immediate Target: Minimal HTTP/1.1 Server)
+## 1. Now: Keep the Promise
 
-1. Retry `EINTR` in `ars_sock_read` (matching `ars_sock_write`).
-2. Add minimal string helpers needed for HTTP parsing: `starts_with`, `find`, `slice` (bounds-clamped).
-3. Build `examples/http_server/` (multi-file `.ars` directory project) with strict request validation, size caps, security headers, and end-to-end `curl` verification.
-4. Add scoped/owned string buffer (`buf` or per-request arena) to address `CWE-400` retention from `g_strs_head` in long-running daemons.
+> If an Arsenal program compiles, it never uses freed or out-of-bounds memory. Mistakes are caught by the compiler or stop the program with a clear error. No garbage collector, no lifetime annotations.
 
-## Later
+- Clean up structs that own a `[]T`, `map[K]V`, `file`, `sock`, `arena`, or `pipe`.
+- Empty the source when an owned value moves into a struct literal.
+- Define and enforce one rule for moving owned values out of struct fields, list elements, and map values.
+- Track moves correctly across `if`/`else` branches and loops.
+- Reject non-void functions that can end without returning.
+- Reject in the checker, or support, everything that currently fails in the C compiler: `[][]T`, `pipe([]T)`, passing a stored `write` reference to a `write` parameter, and a missing `main`.
 
-- Cross-folder package imports and visibility rules (once multiple folders like `http/`, `router/`, `std/` exist).
+**Done when:** every case under "Where `v0.1` Breaks the Promise" in [BOUNDARIES.md](BOUNDARIES.md) is a passing test, and `make test` runs clean under ASan, LSan, and UBSan.
+
+**Open decision:** whether moving an owned value out of a field or element is a compile error, or is allowed and empties the source.
+
+## 2. Next: Keep It in Long-Running Programs
+
+- Free strings before process exit (scoped or owned buffers, or a per-request arena) instead of holding them in `g_strs_head`.
+- Reclaim finished threads while the program runs, not only at exit.
+- Retry `EINTR` in `ars_sock_read` (matching `ars_sock_write`).
+- Add a fuzzing harness (AFL++ / libFuzzer) for `lexer.c`, `parser.c`, and `checker.c`.
+
+## 3. Then: Prove It with an HTTP/1.1 Server
+
+- Add the string helpers it needs: `starts_with`, `find`, `slice` (bounds-clamped).
+- Build `examples/http_server/` (multi-file `.ars` directory project) with strict request validation, size caps, security headers, and end-to-end `curl` verification.
+- Run it under sustained load with sanitizers and show that memory and thread use stay flat.
+
+## Not Until All Three Are Done
+
+- Cross-folder package imports and visibility rules.
 - Remaining OS file/network operations (seek, stat, directory listing, IPv6/DNS).
 - `void!` error unions and `else err { break / continue }` inside loops.
-- Byte-buffer type for binary I/O (HTTP bodies, files containing NUL bytes).
+- Byte-buffer type for binary I/O.
 - Standard library written in `.ars`.
-- Fuzzing harness (AFL++ / libFuzzer) for `lexer.c`, `parser.c`, and `checker.c`.
 - Generics (only if real `.ars` programs show concrete duplication).
+
+A feature that weakens the promise does not go in, at any stage.
 
 ## Explicit Non-Goals (For Now)
 

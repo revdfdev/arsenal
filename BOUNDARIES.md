@@ -1,6 +1,35 @@
 # Language Boundaries
 
-This document records what `arsenal` currently guarantees, what it enforces at compile time vs runtime, what syntax is frozen, and what is intentionally out of scope.
+This document records what `arsenal` currently guarantees, where it falls short, what it enforces at compile time vs runtime, what syntax is frozen, and what is intentionally out of scope.
+
+## The Promise
+
+> If an Arsenal program compiles, it never uses freed or out-of-bounds memory. Mistakes are caught by the compiler or stop the program with a clear error. No garbage collector, no lifetime annotations.
+
+This is the only promise Arsenal makes. A feature that weakens it does not go in.
+
+## Where `v0.1` Breaks the Promise
+
+Memory errors, confirmed under AddressSanitizer:
+
+| Program | Result |
+| :--- | :--- |
+| Move a list into a struct literal, then return or push the struct and read the list | Use after free |
+| Read an owned field twice: `let a = b.xs`, `let c = b.xs` | Double free |
+| Return an owned field through a `read` parameter, twice | Double free |
+| `map.get` the same struct twice when it holds a list | Double free |
+
+Mistakes the compiler should catch but does not:
+
+| Program | Result |
+| :--- | :--- |
+| Move a list inside a loop body | Accepted; later passes see an empty list |
+| Move in `if`, reassign in `else`, then use | Accepted; the list is empty |
+| Non-void function that can end without returning | Accepted; undefined behaviour in the generated C |
+
+The reverse also happens: moving the same value in both `if` and `else` is valid but rejected.
+
+These types and calls pass the checker, then fail in the C compiler: `[][]int`, `pipe([]int)`, passing a stored `write` reference to a `write` parameter, and a program with no `main`.
 
 ## Frozen Syntax Decisions
 
@@ -16,7 +45,7 @@ This document records what `arsenal` currently guarantees, what it enforces at c
 ## Compile-Time Guarantees (`src/checker.c`, `src/parser.c`)
 
 - Static typing for all bindings, fields, parameters, return values, and builtins.
-- Move tracking on `struct`, `arena`, `[]T`, `map[K]V`, `file`, and `sock`; use-after-move is rejected.
+- Move tracking on `struct`, `arena`, `[]T`, `map[K]V`, `file`, and `sock`; use-after-move of a plain variable is rejected in straight-line code. Fields, elements, branches, and loops are not tracked correctly yet.
 - Call-site aliasing rules: rejects two `write` borrows or mixed `write` + `read` borrows of the same variable in one call.
 - Immutability rules: rejects assigning to `let`, mutating through `read`, calling `list.push`, `map.set`/`del`, or `file.write` on `let` or `read`.
 - Concurrency isolation: rejects passing `read`/`write` references directly or nested inside `struct`/`[]T`/`map` into `spawn` or `pipe`. Rejects passing `arena` or `file` into `spawn`.
@@ -26,7 +55,7 @@ This document records what `arsenal` currently guarantees, what it enforces at c
 ## Runtime Guarantees (`runtime/arsenal_rt.{h,c}`)
 
 - **Generational references:** stored/returned `read`/`write` references use `ArsGenRef` with `uint64_t` odd/even generation parity. Dereferencing after scope exit or slot reuse panics cleanly (`use after free: stale reference`).
-- **Automatic cleanup:** owned `[]T`, `map[K]V`, `file`, `sock`, `arena`, and `pipe` values are freed/closed on scope exit (including on `return`, `break`, and `continue`), and source handles are zeroed on move to prevent double-free.
+- **Automatic cleanup:** `[]T`, `map[K]V`, `file`, `sock`, `arena`, and `pipe` values held directly in a local variable are freed/closed on scope exit (including on `return`, `break`, and `continue`), and a source variable is zeroed on move. Values held inside structs, lists, maps, or pipes are not cleaned up, and moving a variable into a struct literal does not zero it.
 - **Bounds checking:** `[]T` indexing checks `idx < 0 || (size_t)idx >= len` and panics on out-of-bounds.
 - **Arithmetic safety:** `/` and `%` check divisor `0` and `INT64_MIN / -1`; `+`, `-`, `*` use `-fwrapv` (defined two's-complement wrapping).
 - **Socket safety:** ports validated `1..65535`; accepted/connected sockets have 5s `SO_RCVTIMEO`/`SO_SNDTIMEO`; `sock.read` caps `max_bytes` to `1..65536`; `sock.write` loops on short writes and passes `MSG_NOSIGNAL`.
@@ -34,6 +63,7 @@ This document records what `arsenal` currently guarantees, what it enforces at c
 
 ## Not Currently Guaranteed / Out of Scope
 
+- Reclaiming finished threads before process exit.
 - Non-local alias tracking across separate local variables (e.g., two stored `write` refs to the same variable).
 - Automatic freeing of concatenated or file/socket-read strings prior to process exit (`g_strs_head`).
 - Binary safety for strings containing embedded NUL bytes (`str` is NUL-terminated C string).
