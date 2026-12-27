@@ -1,0 +1,44 @@
+struct Box { xs: []int }
+struct Two { r: read Box, n: int }
+fn len(b: read Box) -> int { return b.xs.len() }
+fn add(b: write Box, n: int) -> int {
+    b.xs.push(n)
+    return b.xs.len()
+}
+fn both(b: read Box, n: int) -> int { return b.xs.len() + n }
+fn name(i: int) -> str {
+    if i > 0 { return "a" }
+    return "b"
+}
+fn bad(n: int) -> int! {
+    if n > 100 { return fail("big") }
+    return n * 2 + len2(n)
+}
+fn len2(n: int) -> int { return n }
+fn main() {
+    var b = Box { xs: []int() }
+    let t = Two { r: read b, n: add(write b, 1) }
+    print(t.r.xs.len() + t.n)
+    print(both(read b, len(read b)))
+    print(name(1) + "-" + name(0) + name(1))
+    print(name(1) == name(1) && name(0) != name(1))
+    var i = 0
+    for i + len2(1) < 4 { i = i + len2(1) }
+    print(i)
+    var m = map[str]int()
+    m.set(name(0) + name(1), len2(3) - len2(1))
+    print(m.has("ba"))
+    let v = bad(len2(2) * len2(3)) else err {
+        print(err)
+        return
+    }
+    print(v)
+    b.xs[add(write b, 9) - 2] = add(write b, 5) * len2(2)
+    print(b.xs[1])
+    var grid = []Box()
+    grid.push(Box { xs: []int() })
+    grid[len2(1) - 1].xs.push(len2(4))
+    grid[0].xs[len2(0)] = len2(8) - len2(1)
+    print(grid[0].xs[0])
+    defer print(name(1) + name(0))
+}

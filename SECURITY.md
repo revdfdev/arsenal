@@ -30,7 +30,7 @@
 
 ## Verification Status
 
-- `make clean && make test` → **49/49 passed** (`-Wall -Wextra -Werror -Wpedantic` + hardening flags).
+- `make clean && make test` → **51/51 passed** (`-Wall -Wextra -Werror -Wpedantic` + hardening flags).
 - **ASan + LSan + UBSan** (`-fsanitize=address,undefined`) → passed across positive tests, `err_gen_stale`, `ok_file_handle`, `ok_map`, `ok_tcp`, `ok_error_union`, `ok_sec_fixes`, 12 KB multi-`realloc` `read_file`, and malformed compiler inputs.
 - **TSan** (`-fsanitize=thread`) → passed on concurrent `pipe`/`spawn` and `ok_tcp` with zero data races.
 

@@ -1,3 +1,5 @@
+#define _POSIX_C_SOURCE 200809L /* open_memstream */
+
 #include "codegen.h"
 
 #include <stdlib.h>
@@ -28,6 +30,12 @@ typedef struct ResType {
     char key[128];
 } ResType;
 
+/* An expression already evaluated into the C variable _ars_t<id>. */
+typedef struct Hoist {
+    const Expr *expr;
+    int id;
+} Hoist;
+
 typedef struct Codegen {
     const Program *prog;
     const FnDecl *cur_fn;
@@ -51,6 +59,12 @@ typedef struct Codegen {
     ResType *res_types;
     size_t res_type_count;
     size_t res_type_cap;
+
+    Hoist *hoists;
+    size_t hoist_count;
+    size_t hoist_cap;
+
+    FILE *decls;    /* declarations of the current function's _ars_t variables */
 
     int *loop_depths;
     size_t loop_count;
@@ -474,8 +488,14 @@ static void emit_list_ptr(Codegen *g, const Expr *recv) {
     }
 }
 
+static const Hoist *find_hoist(const Codegen *g, const Expr *e);
+
 static void emit_move_expr(Codegen *g, const Expr *e, const TypeRef *ty) {
     FILE *out = g->out;
+    if (find_hoist(g, e)) {
+        emit_expr(g, e);
+        return;
+    }
     if (e->kind == EXPR_IDENT && ty && ty->borrow == BORROW_NONE &&
         (move_fn(ty) || ty->kind == TY_STRUCT)) {
         if (ty->kind == TY_STRUCT) {
@@ -501,8 +521,110 @@ static void emit_move_expr(Codegen *g, const Expr *e, const TypeRef *ty) {
     }
 }
 
+/* C does not fix the order in which call arguments and operands run, so one
+ * could use a variable another has moved or resized. When that matters, they
+ * are evaluated left to right into variables first:
+ *     (_ars_t1 = a, _ars_t2 = b, f(_ars_t1, _ars_t2))
+ */
+static const Hoist *find_hoist(const Codegen *g, const Expr *e) {
+    for (size_t i = g->hoist_count; i > 0; i--) {
+        if (g->hoists[i - 1].expr == e) return &g->hoists[i - 1];
+    }
+    return NULL;
+}
+
+static bool is_literal(const Expr *e) {
+    return e->kind == EXPR_INT || e->kind == EXPR_BOOL || e->kind == EXPR_STR;
+}
+
+static bool contains_call(const Expr *e) {
+    if (!e) return false;
+    switch (e->kind) {
+        case EXPR_CALL:
+            if (e->as.call.is_method && str_eq(e->as.call.method_name, e->as.call.method_len, "len", 3)) {
+                return contains_call(e->as.call.receiver);
+            }
+            return true;
+        case EXPR_UNARY:  return contains_call(e->as.unary.operand);
+        case EXPR_BINARY: return contains_call(e->as.binary.left) || contains_call(e->as.binary.right);
+        case EXPR_FIELD:  return contains_call(e->as.field.object);
+        case EXPR_INDEX:  return contains_call(e->as.index.object) || contains_call(e->as.index.index);
+        case EXPR_STRUCT_LIT:
+            for (size_t i = 0; i < e->as.struct_lit.init_count; i++) {
+                if (contains_call(e->as.struct_lit.inits[i].value)) return true;
+            }
+            return false;
+        case EXPR_PIPE_NEW: return contains_call(e->as.pipe_new.capacity);
+        case EXPR_LIST_NEW: return contains_call(e->as.list_new.capacity);
+        default: return false;
+    }
+}
+
+/* Emits "_ars_tN = value, " and makes later uses of e emit _ars_tN. */
+static void hoist(Codegen *g, const Expr *e, const TypeRef *ty, bool move) {
+    int id = ++g->tmp_id;
+    fputs("    ", g->decls);
+    emit_type(g->decls, ty);
+    fprintf(g->decls, " _ars_t%d;\n", id);
+    fprintf(g->out, "_ars_t%d = ", id);
+    if (move) {
+        emit_move_expr(g, e, ty);
+    } else {
+        emit_expr(g, e);
+    }
+    fputs(", ", g->out);
+    if (g->hoist_count == g->hoist_cap) {
+        g->hoist_cap = g->hoist_cap ? g->hoist_cap * 2 : 8;
+        g->hoists = xrealloc(g->hoists, g->hoist_cap * sizeof(Hoist));
+    }
+    g->hoists[g->hoist_count].expr = e;
+    g->hoists[g->hoist_count].id = id;
+    g->hoist_count++;
+}
+
+/* Tracks whether a group of expressions needs a fixed order. */
+typedef struct OrderCheck {
+    size_t values;  /* not literals */
+    bool call;
+    bool move;
+    bool reads;     /* something other than a plain variable or borrow */
+} OrderCheck;
+
+static void order_add(OrderCheck *o, const Expr *e, const TypeRef *ty) {
+    if (is_literal(e)) return;
+    o->values++;
+    if (contains_call(e)) o->call = true;
+    if (e->kind == EXPR_IDENT) {
+        if (ty && ty->borrow == BORROW_NONE && (move_fn(ty) || ty->kind == TY_STRUCT)) o->move = true;
+    } else if (e->kind != EXPR_BORROW) {
+        o->reads = true;
+    }
+}
+
+static bool order_matters(const OrderCheck *o) {
+    return o->values >= 2 && (o->call || (o->move && o->reads));
+}
+
+static void end_hoists(Codegen *g, size_t mark) {
+    if (g->hoist_count > mark) {
+        fputc(')', g->out);
+        g->hoist_count = mark;
+    }
+}
+
+/* A user function's pipe parameter is borrowed, so it is not retained. */
+static bool param_moves(const TypeRef *t) {
+    return t->kind != TY_PIPE;
+}
+
 static void emit_expr(Codegen *g, const Expr *e) {
     FILE *out = g->out;
+    const Hoist *h = find_hoist(g, e);
+    if (h) {
+        fprintf(out, "_ars_t%d", h->id);
+        return;
+    }
+    size_t mark = g->hoist_count;
     switch (e->kind) {
         case EXPR_INT:
             fprintf(out, "%lldLL", (long long)e->as.int_val);
@@ -562,6 +684,17 @@ static void emit_expr(Codegen *g, const Expr *e) {
             fputc(')', out);
             break;
         case EXPR_BINARY:
+            if (e->as.binary.op != BIN_AND && e->as.binary.op != BIN_OR) {
+                const Expr *l = e->as.binary.left, *r = e->as.binary.right;
+                OrderCheck oc = {0};
+                order_add(&oc, l, NULL);
+                order_add(&oc, r, NULL);
+                if (order_matters(&oc)) {
+                    fputc('(', out);
+                    hoist(g, l, l->resolved_type, false);
+                    hoist(g, r, r->resolved_type, false);
+                }
+            }
             if (e->as.binary.op == BIN_DIV || e->as.binary.op == BIN_MOD) {
                 fputs(e->as.binary.op == BIN_DIV ? "ars_div(" : "ars_mod(", out);
                 emit_expr(g, e->as.binary.left);
@@ -620,11 +753,19 @@ static void emit_expr(Codegen *g, const Expr *e) {
             const TypeRef *ot = obj->resolved_type;
             fputs("(*((", out);
             emit_type_base(out, ot->elem);
-            fputs(" *)ars_list_at(", out);
+            fputs(" *)", out);
+            /* The index may resize the list that holds obj: run it first. */
+            if (obj->kind != EXPR_IDENT && contains_call(e->as.index.index)) {
+                fputc('(', out);
+                hoist(g, e->as.index.index, e->as.index.index->resolved_type, false);
+            }
+            fputs("ars_list_at(", out);
             emit_list_ptr(g, obj);
             fputs(", ", out);
             emit_expr(g, e->as.index.index);
-            fputs(")))", out);
+            fputc(')', out);
+            end_hoists(g, mark);
+            fputs("))", out);
             break;
         }
         case EXPR_MAP_NEW:
@@ -646,7 +787,19 @@ static void emit_expr(Codegen *g, const Expr *e) {
             }
             fputc(')', out);
             break;
-        case EXPR_STRUCT_LIT:
+        case EXPR_STRUCT_LIT: {
+            OrderCheck lit = {0};
+            for (size_t i = 0; i < e->as.struct_lit.init_count; i++) {
+                const Expr *v = e->as.struct_lit.inits[i].value;
+                order_add(&lit, v, v->resolved_type);
+            }
+            if (order_matters(&lit)) {
+                fputc('(', out);
+                for (size_t i = 0; i < e->as.struct_lit.init_count; i++) {
+                    const Expr *v = e->as.struct_lit.inits[i].value;
+                    if (!is_literal(v)) hoist(g, v, v->resolved_type, true);
+                }
+            }
             fprintf(out, "(ars_s_%.*s){", (int)e->as.struct_lit.name_len, e->as.struct_lit.name);
             for (size_t i = 0; i < e->as.struct_lit.init_count; i++) {
                 if (i > 0) fputs(", ", out);
@@ -656,6 +809,7 @@ static void emit_expr(Codegen *g, const Expr *e) {
             }
             fputc('}', out);
             break;
+        }
         case EXPR_ARENA_NEW:
             fputs("ars_arena_new(0)", out);
             break;
@@ -674,6 +828,19 @@ static void emit_expr(Codegen *g, const Expr *e) {
             if (e->as.call.is_method) {
                 const Expr *recv = e->as.call.receiver;
                 const TypeRef *rt = recv->resolved_type;
+                /* Arguments may resize the list that holds recv: run them first. */
+                bool args_call = false;
+                for (size_t i = 0; i < e->as.call.arg_count; i++) {
+                    if (contains_call(e->as.call.args[i])) args_call = true;
+                }
+                if (args_call) {
+                    fputc('(', out);
+                    for (size_t i = 0; i < e->as.call.arg_count; i++) {
+                        const Expr *a = e->as.call.args[i];
+                        if (is_literal(a)) continue;
+                        hoist(g, a, a->resolved_type, a->resolved_type->kind != TY_PIPE);
+                    }
+                }
                 if (rt->kind == TY_LIST) {
                     if (str_eq(e->as.call.method_name, e->as.call.method_len, "len", 3)) {
                         fputs("ars_list_len(", out);
@@ -853,6 +1020,17 @@ static void emit_expr(Codegen *g, const Expr *e) {
                 else if (str_eq(nm, nl, "file_exists", 11)) rt_fn = "ars_file_exists";
                 else if (str_eq(nm, nl, "remove_file", 11)) rt_fn = "ars_file_remove";
                 if (rt_fn) {
+                    OrderCheck oc = {0};
+                    for (size_t i = 0; i < e->as.call.arg_count; i++) {
+                        order_add(&oc, e->as.call.args[i], NULL);
+                    }
+                    if (order_matters(&oc)) {
+                        fputc('(', out);
+                        for (size_t i = 0; i < e->as.call.arg_count; i++) {
+                            const Expr *a = e->as.call.args[i];
+                            if (!is_literal(a)) hoist(g, a, a->resolved_type, false);
+                        }
+                    }
                     fprintf(out, "%s(", rt_fn);
                     for (size_t i = 0; i < e->as.call.arg_count; i++) {
                         if (i > 0) fputs(", ", out);
@@ -862,18 +1040,22 @@ static void emit_expr(Codegen *g, const Expr *e) {
                     break;
                 }
             }
-            fprintf(out, "ars_fn_%.*s(", (int)callee->as.ident.len, callee->as.ident.name);
             const FnDecl *cfn = find_fn(g->prog, callee->as.ident.name, callee->as.ident.len);
+            OrderCheck oc = {0};
+            for (size_t i = 0; cfn && i < e->as.call.arg_count; i++) {
+                order_add(&oc, e->as.call.args[i], cfn->params[i].type);
+            }
+            if (order_matters(&oc)) {
+                fputc('(', out);
+                for (size_t i = 0; i < e->as.call.arg_count; i++) {
+                    const TypeRef *pt = cfn->params[i].type;
+                    if (!is_literal(e->as.call.args[i])) hoist(g, e->as.call.args[i], pt, param_moves(pt));
+                }
+            }
+            fprintf(out, "ars_fn_%.*s(", (int)callee->as.ident.len, callee->as.ident.name);
             for (size_t i = 0; i < e->as.call.arg_count; i++) {
                 if (i > 0) fputs(", ", out);
-                if (cfn && i < cfn->param_count &&
-                    cfn->params[i].type->borrow == BORROW_NONE &&
-                    (cfn->params[i].type->kind == TY_LIST ||
-                     cfn->params[i].type->kind == TY_ARENA ||
-                     cfn->params[i].type->kind == TY_FILE ||
-                     cfn->params[i].type->kind == TY_MAP ||
-                     cfn->params[i].type->kind == TY_SOCK ||
-                     cfn->params[i].type->kind == TY_STRUCT)) {
+                if (cfn && i < cfn->param_count && param_moves(cfn->params[i].type)) {
                     emit_move_expr(g, e->as.call.args[i], cfn->params[i].type);
                 } else {
                     emit_expr(g, e->as.call.args[i]);
@@ -883,6 +1065,7 @@ static void emit_expr(Codegen *g, const Expr *e) {
             break;
         }
     }
+    end_hoists(g, mark);
 }
 
 static void emit_spawn_helpers_stmt(Codegen *g, const Stmt *s);
@@ -1040,10 +1223,17 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
                 emit_indent(g);
                 fprintf(out, "*_ars_dst_%d = _ars_asg_%d;\n", tmp, tmp);
             } else {
+                size_t mark = g->hoist_count;
                 emit_indent(g);
+                /* The value may resize the list that holds the target: run it first. */
+                if (tgt->kind != EXPR_IDENT && contains_call(s->as.assign.value)) {
+                    fputc('(', out);
+                    hoist(g, s->as.assign.value, tt, true);
+                }
                 emit_expr(g, tgt);
                 fputs(" = ", out);
                 emit_move_expr(g, s->as.assign.value, tt);
+                end_hoists(g, mark);
                 fputs(";\n", out);
             }
             break;
@@ -1467,7 +1657,24 @@ bool emit_c11(const Program *prog, FILE *out) {
                 g.depth = 0;
             }
         }
+        char *body = NULL, *decls = NULL;
+        size_t body_len = 0, decls_len = 0;
+        g.out = open_memstream(&body, &body_len);
+        g.decls = open_memstream(&decls, &decls_len);
+        if (!g.out || !g.decls) {
+            fprintf(stderr, "arsenal: out of memory\n");
+            exit(1);
+        }
         emit_block(&g, fn->body);
+        if (fclose(g.out) != 0 || fclose(g.decls) != 0) {
+            fprintf(stderr, "arsenal: out of memory\n");
+            exit(1);
+        }
+        g.out = out;
+        fwrite(decls, 1, decls_len, out);
+        fwrite(body, 1, body_len, out);
+        free(decls);
+        free(body);
         fputs("}\n\n", out);
     }
 
@@ -1495,5 +1702,6 @@ bool emit_c11(const Program *prog, FILE *out) {
     free(g.gen_pools);
     free(g.res_types);
     free(g.loop_depths);
+    free(g.hoists);
     return !ferror(out);
 }

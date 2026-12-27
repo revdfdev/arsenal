@@ -70,6 +70,8 @@ expect_run tests/ok_struct_owns_pipe.ars "5"
 expect_run tests/ok_struct_cleanup.ars $'2\n6\n3\n4\nitems\n4\n0\n2\n9\nno store'
 expect_run tests/ok_struct_closes_files.ars "300"
 expect_run tests/ok_struct_into_container.ars $'1\ntrue\n3\n4'
+expect_run tests/ok_eval_order.ars $'2\n7\n7\n7\n1\n2\n7\n5'
+expect_run tests/ok_eval_order_refs.ars $'2\n2\na-ba\ntrue\n3\ntrue\n18\n4\n7\nab'
 expect_run tests/ok_pipe_shared_field.ars $'5\n6'
 expect_run tests/ok_copy_plain_struct.ars $'2\na'
 expect_run tests/ok_gen_list_ref.ars $'2\n22'
