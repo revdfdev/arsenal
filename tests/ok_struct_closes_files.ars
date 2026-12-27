@@ -1,0 +1,19 @@
+struct Log {
+    f: file
+}
+
+fn main() {
+    let path = "tests/.tmp/ars_struct_closes_files.txt"
+    write_file(path, "x")
+    var i = 0
+    for i < 300 {
+        let f = open_file(path, "r") else err {
+            print(err)
+            return
+        }
+        let log = Log { f: f }
+        i = i + 1
+    }
+    print(i)
+    remove_file(path)
+}

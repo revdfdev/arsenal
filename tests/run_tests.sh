@@ -2,6 +2,7 @@
 set -euo pipefail
 
 BIN="./arsenal"
+ulimit -Sn 256 # so a leaked file descriptor fails quickly
 PASS=0
 FAIL=0
 
@@ -66,6 +67,9 @@ expect_run tests/ok_list.ars $'3\n25\n65'
 expect_run tests/ok_move_list.ars $'20\n15\n123'
 expect_run tests/ok_struct_owns_list.ars "42"
 expect_run tests/ok_struct_owns_pipe.ars "5"
+expect_run tests/ok_struct_cleanup.ars $'2\n6\n3\n4\nitems\n4\n0\n2\n9\nno store'
+expect_run tests/ok_struct_closes_files.ars "300"
+expect_run tests/ok_struct_into_container.ars $'1\ntrue\n3\n4'
 expect_run tests/ok_pipe_shared_field.ars $'5\n6'
 expect_run tests/ok_copy_plain_struct.ars $'2\na'
 expect_run tests/ok_gen_list_ref.ars $'2\n22'

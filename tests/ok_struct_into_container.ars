@@ -1,0 +1,31 @@
+struct Box {
+    xs: []int
+}
+
+fn make_box(n: int) -> Box {
+    var xs = []int()
+    xs.push(n)
+    return Box { xs: xs }
+}
+
+fn fill(boxes: write []Box, m: write map[str]Box, p: pipe Box) {
+    let a = make_box(1)
+    boxes.push(a)
+    let b = make_box(2)
+    m.set("b", b)
+    let c = make_box(3)
+    p.send(c)
+}
+
+fn main() {
+    var boxes = []Box()
+    var m = map[str]Box()
+    let p = pipe(Box, 2)
+    fill(write boxes, write m, p)
+    print(boxes[0].xs[0])
+    print(m.has("b"))
+    let c = p.take()
+    print(c.xs[0])
+    boxes[0] = make_box(4)
+    print(boxes[0].xs[0])
+}

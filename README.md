@@ -6,7 +6,7 @@ Arsenal is an experimental, statically typed systems programming language and co
 
 > If an Arsenal program compiles, it never uses freed or out-of-bounds memory. Mistakes are caught by the compiler or stop the program with a clear error. No garbage collector, no lifetime annotations.
 
-**`v0.1` does not keep this promise yet.** Values held inside structs are never freed, and some moves in branches and loops are tracked wrongly. The known failing cases are in [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise), and fixing them comes before any new feature ([ROADMAP.md](ROADMAP.md)).
+**`v0.1` does not keep this promise yet.** Structs stored in lists, maps, and pipes are never freed, and some moves in branches and loops are tracked wrongly. The known failing cases are in [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise), and fixing them comes before any new feature ([ROADMAP.md](ROADMAP.md)).
 
 > **Status:** Active `v0.1` prototype — not a release, announcement, or production-ready language. Semantics, runtime internals, and APIs are incomplete and subject to change.
 
@@ -134,7 +134,7 @@ Passing a directory compiles all regular `*.ars` files inside it (sorted alphabe
 ## Current Limitations
 
 Known gaps in `v0.1` (full details in [BOUNDARIES.md](BOUNDARIES.md) and [SECURITY.md](SECURITY.md)):
-- Owned values inside structs are never freed, and some moves in branches and loops are tracked wrongly.
+- Owned values in structs stored in lists, maps, and pipes are never freed, and some moves in branches and loops are tracked wrongly.
 - Some types pass the checker but fail in the C compiler (for example `[][]int` and `pipe([]int)`).
 - Finished threads are only reclaimed at exit.
 - Concatenated and file/socket-read strings are retained in a process-scoped pool (`g_strs_head`) until exit; scoped string buffers are planned before long-running server use.

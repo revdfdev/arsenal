@@ -30,16 +30,16 @@
 
 ## Verification Status
 
-- `make clean && make test` → **46/46 passed** (`-Wall -Wextra -Werror -Wpedantic` + hardening flags).
+- `make clean && make test` → **49/49 passed** (`-Wall -Wextra -Werror -Wpedantic` + hardening flags).
 - **ASan + LSan + UBSan** (`-fsanitize=address,undefined`) → passed across positive tests, `err_gen_stale`, `ok_file_handle`, `ok_map`, `ok_tcp`, `ok_error_union`, `ok_sec_fixes`, 12 KB multi-`realloc` `read_file`, and malformed compiler inputs.
 - **TSan** (`-fsanitize=thread`) → passed on concurrent `pipe`/`spawn` and `ok_tcp` with zero data races.
 
-- **Not covered by the runs above:** separate ASan probes of structs that hold lists still find leaks (open concern 1).
+- **Not covered by the runs above:** LSan still finds leaks for structs stored in lists and maps (open concern 1).
 
 ## Known Open Concerns
 
-1. **High — `CWE-401` owned values inside structs:**
-   Values held inside structs are never freed or closed. A long-running program can run out of memory or file descriptors. Cases are listed in [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise).
+1. **High — `CWE-401` owned values in structs inside containers:**
+   What a struct owns is not freed or closed while the struct is stored in a list, map, or pipe. A long-running program can run out of memory or file descriptors. Cases are listed in [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise).
 2. **Medium — `CWE-400` finished threads are not reclaimed until exit:**
    `ars_spawn` threads are only joined by `ars_runtime_join_all`. 3,000 short spawns held about 24 GB of address space (27 MB resident), so a server that spawns per connection will eventually fail.
 3. **Medium — `CWE-400` unbounded string pool (`g_strs_head`):**

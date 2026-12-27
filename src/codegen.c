@@ -6,7 +6,7 @@
 typedef struct ScopeItem {
     const char *name;
     size_t len;
-    TypeKind kind;
+    const TypeRef *type;
     bool is_gen_slot;
     int gen_pool_id;
     int depth;
@@ -232,7 +232,7 @@ static void collect_gen_pools_stmt(Codegen *g, Stmt *s) {
     }
 }
 
-static void push_local(Codegen *g, const char *name, size_t len, TypeKind kind,
+static void push_local(Codegen *g, const char *name, size_t len, const TypeRef *type,
                        bool is_gen_slot, int gen_pool_id) {
     if (g->local_count == g->local_cap) {
         g->local_cap = g->local_cap ? g->local_cap * 2 : 16;
@@ -240,7 +240,7 @@ static void push_local(Codegen *g, const char *name, size_t len, TypeKind kind,
     }
     g->locals[g->local_count].name = name;
     g->locals[g->local_count].len = len;
-    g->locals[g->local_count].kind = kind;
+    g->locals[g->local_count].type = type;
     g->locals[g->local_count].is_gen_slot = is_gen_slot;
     g->locals[g->local_count].gen_pool_id = gen_pool_id;
     g->locals[g->local_count].depth = g->depth;
@@ -259,6 +259,49 @@ static void push_defer(Codegen *g, const Expr *call) {
 
 static void emit_expr(Codegen *g, const Expr *e);
 
+/* Runtime function that frees or closes a value of this type, given its
+ * address. NULL if the type owns nothing or is a struct. */
+static const char *drop_fn(const TypeRef *t) {
+    if (t->borrow != BORROW_NONE) return NULL;
+    switch (t->kind) {
+        case TY_LIST:  return "ars_list_free";
+        case TY_MAP:   return "ars_map_free";
+        case TY_FILE:  return "ars_file_close";
+        case TY_SOCK:  return "ars_sock_close";
+        case TY_ARENA: return "ars_arena_free";
+        case TY_PIPE:  return "ars_drop_pipe";
+        default:       return NULL;
+    }
+}
+
+/* Runtime function that moves a value of this type out of a variable. */
+static const char *move_fn(const TypeRef *t) {
+    switch (t->kind) {
+        case TY_LIST:  return "ars_list_move";
+        case TY_MAP:   return "ars_map_move";
+        case TY_FILE:  return "ars_file_move";
+        case TY_SOCK:  return "ars_sock_move";
+        case TY_ARENA: return "ars_arena_move";
+        default:       return NULL;
+    }
+}
+
+/* Emits "name(" for the call that cleans up a value of this type. */
+static bool emit_drop_open(Codegen *g, const TypeRef *t) {
+    const char *fn = drop_fn(t);
+    if (fn) {
+        emit_indent(g);
+        fprintf(g->out, "%s(", fn);
+        return true;
+    }
+    if (t->kind == TY_STRUCT && t->borrow == BORROW_NONE) {
+        emit_indent(g);
+        fprintf(g->out, "ars_drop_s_%.*s(", (int)t->name_len, t->name);
+        return true;
+    }
+    return false;
+}
+
 static void emit_cleanup_since(Codegen *g, int min_depth,
                                const char *skip_name, size_t skip_len) {
     for (size_t i = g->defer_count; i > 0; i--) {
@@ -270,53 +313,22 @@ static void emit_cleanup_since(Codegen *g, int min_depth,
     for (size_t i = g->local_count; i > 0; i--) {
         ScopeItem *it = &g->locals[i - 1];
         if (it->depth < min_depth) break;
-        if (skip_name && (it->kind == TY_LIST || it->kind == TY_ARENA || it->kind == TY_FILE || it->kind == TY_MAP || it->kind == TY_SOCK) &&
-            str_eq(it->name, it->len, skip_name, skip_len)) {
+        if (skip_name && str_eq(it->name, it->len, skip_name, skip_len)) {
             continue;
         }
-        if (it->is_gen_slot) {
-            if (it->kind == TY_ARENA) {
-                emit_indent(g);
-                fprintf(g->out, "ars_arena_free((ArsArena *)ars_gen_deref(ars_v_%.*s));\n",
-                        (int)it->len, it->name);
-            } else if (it->kind == TY_LIST) {
-                emit_indent(g);
-                fprintf(g->out, "ars_list_free((ArsList *)ars_gen_deref(ars_v_%.*s));\n",
-                        (int)it->len, it->name);
-            } else if (it->kind == TY_FILE) {
-                emit_indent(g);
-                fprintf(g->out, "ars_file_close((ArsFile *)ars_gen_deref(ars_v_%.*s));\n",
-                        (int)it->len, it->name);
-            } else if (it->kind == TY_SOCK) {
-                emit_indent(g);
-                fprintf(g->out, "ars_sock_close((ArsSock *)ars_gen_deref(ars_v_%.*s));\n",
-                        (int)it->len, it->name);
-            } else if (it->kind == TY_MAP) {
-                emit_indent(g);
-                fprintf(g->out, "ars_map_free((ArsMap *)ars_gen_deref(ars_v_%.*s));\n",
-                        (int)it->len, it->name);
+        if (emit_drop_open(g, it->type)) {
+            if (it->is_gen_slot) {
+                fputc('(', g->out);
+                emit_type_base(g->out, it->type);
+                fprintf(g->out, " *)ars_gen_deref(ars_v_%.*s));\n", (int)it->len, it->name);
+            } else {
+                fprintf(g->out, "&ars_v_%.*s);\n", (int)it->len, it->name);
             }
+        }
+        if (it->is_gen_slot) {
             emit_indent(g);
             fprintf(g->out, "ars_gen_free(&_ars_gp_%d, ars_v_%.*s);\n",
                     it->gen_pool_id, (int)it->len, it->name);
-        } else if (it->kind == TY_ARENA) {
-            emit_indent(g);
-            fprintf(g->out, "ars_arena_free(&ars_v_%.*s);\n", (int)it->len, it->name);
-        } else if (it->kind == TY_LIST) {
-            emit_indent(g);
-            fprintf(g->out, "ars_list_free(&ars_v_%.*s);\n", (int)it->len, it->name);
-        } else if (it->kind == TY_FILE) {
-            emit_indent(g);
-            fprintf(g->out, "ars_file_close(&ars_v_%.*s);\n", (int)it->len, it->name);
-        } else if (it->kind == TY_SOCK) {
-            emit_indent(g);
-            fprintf(g->out, "ars_sock_close(&ars_v_%.*s);\n", (int)it->len, it->name);
-        } else if (it->kind == TY_MAP) {
-            emit_indent(g);
-            fprintf(g->out, "ars_map_free(&ars_v_%.*s);\n", (int)it->len, it->name);
-        } else if (it->kind == TY_PIPE) {
-            emit_indent(g);
-            fprintf(g->out, "ars_pipe_release(ars_v_%.*s);\n", (int)it->len, it->name);
         }
     }
 }
@@ -332,6 +344,51 @@ static void pop_scope(Codegen *g, bool emit_code) {
         g->local_count--;
     }
     g->depth--;
+}
+
+/* For each struct: ars_drop_s_X frees what its fields own, and ars_move_s_X
+ * copies it out and empties those fields in the source. */
+static void emit_struct_helpers(Codegen *g) {
+    FILE *out = g->out;
+    fputs("static inline void ars_drop_pipe(ArsPipe **p) { ars_pipe_release(*p); *p = NULL; }\n", out);
+    for (size_t i = 0; i < g->prog->struct_count; i++) {
+        const StructDecl *sd = g->prog->structs[i];
+        int nl = (int)sd->name_len;
+        fprintf(out, "static inline void ars_drop_s_%.*s(ars_s_%.*s *s);\n"
+                     "static inline ars_s_%.*s ars_move_s_%.*s(ars_s_%.*s *s);\n",
+                nl, sd->name, nl, sd->name, nl, sd->name, nl, sd->name, nl, sd->name);
+    }
+    for (size_t i = 0; i < g->prog->struct_count; i++) {
+        const StructDecl *sd = g->prog->structs[i];
+        int nl = (int)sd->name_len;
+        fprintf(out, "static inline void ars_drop_s_%.*s(ars_s_%.*s *s) {\n    (void)s;\n",
+                nl, sd->name, nl, sd->name);
+        g->indent = 1;
+        for (size_t f = 0; f < sd->field_count; f++) {
+            const Field *fd = &sd->fields[f];
+            if (emit_drop_open(g, fd->type)) {
+                fprintf(out, "&s->%.*s);\n", (int)fd->name_len, fd->name);
+            }
+        }
+        fprintf(out, "}\nstatic inline ars_s_%.*s ars_move_s_%.*s(ars_s_%.*s *s) {\n    ars_s_%.*s v = *s;\n",
+                nl, sd->name, nl, sd->name, nl, sd->name, nl, sd->name);
+        for (size_t f = 0; f < sd->field_count; f++) {
+            const Field *fd = &sd->fields[f];
+            int fl = (int)fd->name_len;
+            if (fd->type->borrow != BORROW_NONE) continue;
+            if (fd->type->kind == TY_PIPE) {
+                fprintf(out, "    s->%.*s = NULL;\n", fl, fd->name);
+            } else if (fd->type->kind == TY_STRUCT) {
+                fprintf(out, "    v.%.*s = ars_move_s_%.*s(&s->%.*s);\n", fl, fd->name,
+                        (int)fd->type->name_len, fd->type->name, fl, fd->name);
+            } else if (move_fn(fd->type)) {
+                fprintf(out, "    v.%.*s = %s(&s->%.*s);\n", fl, fd->name,
+                        move_fn(fd->type), fl, fd->name);
+            }
+        }
+        fputs("    return v;\n}\n", out);
+    }
+    g->indent = 0;
 }
 
 static void emit_pipe_helpers(Codegen *g) {
@@ -420,21 +477,16 @@ static void emit_list_ptr(Codegen *g, const Expr *recv) {
 static void emit_move_expr(Codegen *g, const Expr *e, const TypeRef *ty) {
     FILE *out = g->out;
     if (e->kind == EXPR_IDENT && ty && ty->borrow == BORROW_NONE &&
-        (ty->kind == TY_LIST || ty->kind == TY_ARENA || ty->kind == TY_FILE || ty->kind == TY_MAP || ty->kind == TY_SOCK)) {
-        const char *mv = (ty->kind == TY_LIST) ? "ars_list_move("
-                       : (ty->kind == TY_FILE) ? "ars_file_move("
-                       : (ty->kind == TY_SOCK) ? "ars_sock_move("
-                       : (ty->kind == TY_MAP)  ? "ars_map_move("
-                                               : "ars_arena_move(";
-        const char *cast = (ty->kind == TY_LIST) ? "(ArsList *)ars_gen_deref("
-                         : (ty->kind == TY_FILE) ? "(ArsFile *)ars_gen_deref("
-                         : (ty->kind == TY_SOCK) ? "(ArsSock *)ars_gen_deref("
-                         : (ty->kind == TY_MAP)  ? "(ArsMap *)ars_gen_deref("
-                                                 : "(ArsArena *)ars_gen_deref(";
-        fputs(mv, out);
+        (move_fn(ty) || ty->kind == TY_STRUCT)) {
+        if (ty->kind == TY_STRUCT) {
+            fprintf(out, "ars_move_s_%.*s(", (int)ty->name_len, ty->name);
+        } else {
+            fprintf(out, "%s(", move_fn(ty));
+        }
         if (e->as.ident.is_gen_slot) {
-            fputs(cast, out);
-            fprintf(out, "ars_v_%.*s)", (int)e->as.ident.len, e->as.ident.name);
+            fputc('(', out);
+            emit_type_base(out, ty);
+            fprintf(out, " *)ars_gen_deref(ars_v_%.*s)", (int)e->as.ident.len, e->as.ident.name);
         } else {
             fprintf(out, "&ars_v_%.*s", (int)e->as.ident.len, e->as.ident.name);
         }
@@ -633,7 +685,7 @@ static void emit_expr(Codegen *g, const Expr *e) {
                         fprintf(out, "ars_push_%s(", pkey);
                         emit_list_ptr(g, recv);
                         fputs(", ", out);
-                        emit_expr(g, e->as.call.args[0]);
+                        emit_move_expr(g, e->as.call.args[0], rt->elem);
                         fputc(')', out);
                     }
                     break;
@@ -676,7 +728,7 @@ static void emit_expr(Codegen *g, const Expr *e) {
                     }
                     for (size_t i = 0; i < e->as.call.arg_count; i++) {
                         fputs(", ", out);
-                        emit_expr(g, e->as.call.args[i]);
+                        emit_move_expr(g, e->as.call.args[i], e->as.call.args[i]->resolved_type);
                     }
                     fputc(')', out);
                     break;
@@ -746,7 +798,11 @@ static void emit_expr(Codegen *g, const Expr *e) {
                     fprintf(out, "ars_send_%s(", key);
                     emit_expr(g, recv);
                     fputs(", ", out);
-                    emit_expr(g, e->as.call.args[0]);
+                    if (rt->elem->kind == TY_PIPE) {
+                        emit_expr(g, e->as.call.args[0]); /* ars_send_pipe retains it */
+                    } else {
+                        emit_move_expr(g, e->as.call.args[0], rt->elem);
+                    }
                     fputc(')', out);
                 } else if (str_eq(e->as.call.method_name, e->as.call.method_len, "take", 4)) {
                     fprintf(out, "ars_take_%s(", key);
@@ -816,7 +872,8 @@ static void emit_expr(Codegen *g, const Expr *e) {
                      cfn->params[i].type->kind == TY_ARENA ||
                      cfn->params[i].type->kind == TY_FILE ||
                      cfn->params[i].type->kind == TY_MAP ||
-                     cfn->params[i].type->kind == TY_SOCK)) {
+                     cfn->params[i].type->kind == TY_SOCK ||
+                     cfn->params[i].type->kind == TY_STRUCT)) {
                     emit_move_expr(g, e->as.call.args[i], cfn->params[i].type);
                 } else {
                     emit_expr(g, e->as.call.args[i]);
@@ -928,13 +985,13 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
                     emit_type_base(out, ty);
                     fprintf(out, " *)ars_gen_deref(ars_v_%.*s)) = _ars_res_%d.as.ok;\n",
                             (int)s->as.var_decl.name_len, s->as.var_decl.name, rid);
-                    push_local(g, s->as.var_decl.name, s->as.var_decl.name_len, ty->kind, true, pid);
+                    push_local(g, s->as.var_decl.name, s->as.var_decl.name_len, ty, true, pid);
                 } else {
                     emit_type_ok(out, ty);
                     fprintf(out, " ars_v_%.*s = _ars_res_%d.as.ok;\n",
                             (int)s->as.var_decl.name_len, s->as.var_decl.name, rid);
                     push_local(g, s->as.var_decl.name, s->as.var_decl.name_len,
-                               ty->borrow == BORROW_NONE ? ty->kind : TY_VOID, false, 0);
+                               ty, false, 0);
                 }
                 break;
             }
@@ -950,14 +1007,14 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
                         (int)s->as.var_decl.name_len, s->as.var_decl.name);
                 emit_move_expr(g, s->as.var_decl.init, ty);
                 fputs(";\n", out);
-                push_local(g, s->as.var_decl.name, s->as.var_decl.name_len, ty->kind, true, pid);
+                push_local(g, s->as.var_decl.name, s->as.var_decl.name_len, ty, true, pid);
             } else {
                 emit_type(out, ty);
                 fprintf(out, " ars_v_%.*s = ", (int)s->as.var_decl.name_len, s->as.var_decl.name);
                 emit_move_expr(g, s->as.var_decl.init, ty);
                 fputs(";\n", out);
                 push_local(g, s->as.var_decl.name, s->as.var_decl.name_len,
-                           ty->borrow == BORROW_NONE ? ty->kind : TY_VOID, false, 0);
+                           ty, false, 0);
             }
             break;
         }
@@ -965,8 +1022,8 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
         case STMT_ASSIGN: {
             const Expr *tgt = s->as.assign.target;
             const TypeRef *tt = tgt->resolved_type;
-                if (tgt->kind == EXPR_IDENT && tt && tt->borrow == BORROW_NONE &&
-                (tt->kind == TY_LIST || tt->kind == TY_ARENA || tt->kind == TY_FILE || tt->kind == TY_MAP)) {
+            if (tt && tt->borrow == BORROW_NONE && (drop_fn(tt) || tt->kind == TY_STRUCT)) {
+                /* Build the new value first, then free the old one in place. */
                 int tmp = ++g->tmp_id;
                 emit_indent(g);
                 emit_type(out, tt);
@@ -974,22 +1031,14 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
                 emit_move_expr(g, s->as.assign.value, tt);
                 fputs(";\n", out);
                 emit_indent(g);
-                fputs(tt->kind == TY_LIST ? "ars_list_free("
-                      : tt->kind == TY_FILE ? "ars_file_close("
-                      : tt->kind == TY_MAP ? "ars_map_free("
-                      : "ars_arena_free(", out);
-                if (tgt->as.ident.is_gen_slot) {
-                    fputs(tt->kind == TY_LIST ? "(ArsList *)ars_gen_deref("
-                          : tt->kind == TY_FILE ? "(ArsFile *)ars_gen_deref("
-                          : tt->kind == TY_MAP ? "(ArsMap *)ars_gen_deref("
-                          : "(ArsArena *)ars_gen_deref(", out);
-                    fprintf(out, "ars_v_%.*s));\n", (int)tgt->as.ident.len, tgt->as.ident.name);
-                } else {
-                    fprintf(out, "&ars_v_%.*s);\n", (int)tgt->as.ident.len, tgt->as.ident.name);
-                }
-                emit_indent(g);
+                emit_type(out, tt);
+                fprintf(out, " *_ars_dst_%d = &(", tmp);
                 emit_expr(g, tgt);
-                fprintf(out, " = _ars_asg_%d;\n", tmp);
+                fputs(");\n", out);
+                emit_drop_open(g, tt);
+                fprintf(out, "_ars_dst_%d);\n", tmp);
+                emit_indent(g);
+                fprintf(out, "*_ars_dst_%d = _ars_asg_%d;\n", tmp, tmp);
             } else {
                 emit_indent(g);
                 emit_expr(g, tgt);
@@ -1330,6 +1379,7 @@ bool emit_c11(const Program *prog, FILE *out) {
         fputs("};\n\n", out);
     }
 
+    emit_struct_helpers(&g);
     emit_pipe_helpers(&g);
 
     /* Collect gen pools needed across program (zero emitted if unused). */
@@ -1411,9 +1461,9 @@ bool emit_c11(const Program *prog, FILE *out) {
             if (pm->type->borrow == BORROW_NONE &&
                 (pm->type->kind == TY_LIST || pm->type->kind == TY_ARENA ||
                  pm->type->kind == TY_FILE || pm->type->kind == TY_MAP ||
-                 pm->type->kind == TY_SOCK)) {
+                 pm->type->kind == TY_SOCK || pm->type->kind == TY_STRUCT)) {
                 g.depth = 1;
-                push_local(&g, pm->name, pm->name_len, pm->type->kind, false, 0);
+                push_local(&g, pm->name, pm->name_len, pm->type, false, 0);
                 g.depth = 0;
             }
         }
