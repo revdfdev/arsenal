@@ -1,0 +1,164 @@
+fn consume(numbers: []int) {
+    print(numbers.len())
+}
+
+fn main() {
+    var count = 0
+    var numbers1 = []int()
+    var numbers2 = []int()
+    var numbers3 = []int()
+    var numbers4 = []int()
+    var numbers5 = []int()
+    var numbers6 = []int()
+    var numbers7 = []int()
+    var numbers8 = []int()
+    var numbers9 = []int()
+    var numbers10 = []int()
+    var numbers11 = []int()
+    var numbers12 = []int()
+    var numbers13 = []int()
+    var numbers14 = []int()
+    var numbers15 = []int()
+    var numbers16 = []int()
+    var numbers17 = []int()
+    var numbers18 = []int()
+    var numbers19 = []int()
+    var numbers20 = []int()
+    var numbers21 = []int()
+    var numbers22 = []int()
+    var numbers23 = []int()
+    var numbers24 = []int()
+    var numbers25 = []int()
+    var numbers26 = []int()
+    numbers1 = []int()
+    for count < 1 {
+        numbers1 = []int()
+        numbers2 = []int()
+        for count < 1 {
+            numbers2 = []int()
+            numbers3 = []int()
+            for count < 1 {
+                numbers3 = []int()
+                numbers4 = []int()
+                for count < 1 {
+                    numbers4 = []int()
+                    numbers5 = []int()
+                    for count < 1 {
+                        numbers5 = []int()
+                        numbers6 = []int()
+                        for count < 1 {
+                            numbers6 = []int()
+                            numbers7 = []int()
+                            for count < 1 {
+                                numbers7 = []int()
+                                numbers8 = []int()
+                                for count < 1 {
+                                    numbers8 = []int()
+                                    numbers9 = []int()
+                                    for count < 1 {
+                                        numbers9 = []int()
+                                        numbers10 = []int()
+                                        for count < 1 {
+                                            numbers10 = []int()
+                                            numbers11 = []int()
+                                            for count < 1 {
+                                                numbers11 = []int()
+                                                numbers12 = []int()
+                                                for count < 1 {
+                                                    numbers12 = []int()
+                                                    numbers13 = []int()
+                                                    for count < 1 {
+                                                        numbers13 = []int()
+                                                        numbers14 = []int()
+                                                        for count < 1 {
+                                                            numbers14 = []int()
+                                                            numbers15 = []int()
+                                                            for count < 1 {
+                                                                numbers15 = []int()
+                                                                numbers16 = []int()
+                                                                for count < 1 {
+                                                                    numbers16 = []int()
+                                                                    numbers17 = []int()
+                                                                    for count < 1 {
+                                                                        numbers17 = []int()
+                                                                        numbers18 = []int()
+                                                                        for count < 1 {
+                                                                            numbers18 = []int()
+                                                                            numbers19 = []int()
+                                                                            for count < 1 {
+                                                                                numbers19 = []int()
+                                                                                numbers20 = []int()
+                                                                                for count < 1 {
+                                                                                    numbers20 = []int()
+                                                                                    numbers21 = []int()
+                                                                                    for count < 1 {
+                                                                                        numbers21 = []int()
+                                                                                        numbers22 = []int()
+                                                                                        for count < 1 {
+                                                                                            numbers22 = []int()
+                                                                                            numbers23 = []int()
+                                                                                            for count < 1 {
+                                                                                                numbers23 = []int()
+                                                                                                numbers24 = []int()
+                                                                                                for count < 1 {
+                                                                                                    numbers24 = []int()
+                                                                                                    numbers25 = []int()
+                                                                                                    for count < 1 {
+                                                                                                        numbers25 = []int()
+                                                                                                        numbers26 = []int()
+                                                                                                        for count < 1 {
+                                                                                                            numbers26 = []int()
+                                                                                                            count = count + 1
+                                                                                                            consume(numbers26)
+                                                                                                        }
+                                                                                                        consume(numbers25)
+                                                                                                    }
+                                                                                                    consume(numbers24)
+                                                                                                }
+                                                                                                consume(numbers23)
+                                                                                            }
+                                                                                            consume(numbers22)
+                                                                                        }
+                                                                                        consume(numbers21)
+                                                                                    }
+                                                                                    consume(numbers20)
+                                                                                }
+                                                                                consume(numbers19)
+                                                                            }
+                                                                            consume(numbers18)
+                                                                        }
+                                                                        consume(numbers17)
+                                                                    }
+                                                                    consume(numbers16)
+                                                                }
+                                                                consume(numbers15)
+                                                            }
+                                                            consume(numbers14)
+                                                        }
+                                                        consume(numbers13)
+                                                    }
+                                                    consume(numbers12)
+                                                }
+                                                consume(numbers11)
+                                            }
+                                            consume(numbers10)
+                                        }
+                                        consume(numbers9)
+                                    }
+                                    consume(numbers8)
+                                }
+                                consume(numbers7)
+                            }
+                            consume(numbers6)
+                        }
+                        consume(numbers5)
+                    }
+                    consume(numbers4)
+                }
+                consume(numbers3)
+            }
+            consume(numbers2)
+        }
+        consume(numbers1)
+    }
+}

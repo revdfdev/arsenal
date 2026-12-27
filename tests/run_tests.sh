@@ -42,6 +42,19 @@ expect_err() {
     fi
 }
 
+# Checking must stay fast when loops are nested deeply.
+expect_fast_check() {
+    local file="$1"
+    local out
+    if out=$(timeout 5 "$BIN" check "$file" 2>&1); then
+        echo "PASS fast check $file"
+        PASS=$((PASS + 1))
+    else
+        echo "FAIL fast check $file: failed or took over 5 seconds: $out"
+        FAIL=$((FAIL + 1))
+    fi
+}
+
 expect_run_err() {
     local file="$1"
     local substr="$2"
@@ -74,6 +87,8 @@ expect_run tests/ok_container_cleanup.ars "300"
 expect_run tests/ok_closed_pipe_struct.ars $'true\n0\ntrue'
 expect_run tests/ok_eval_order.ars $'2\n7\n7\n7\n1\n2\n7\n5'
 expect_run tests/ok_eval_order_refs.ars $'2\n2\na-ba\ntrue\n3\ntrue\n18\n4\n7\nab'
+expect_fast_check tests/ok_nested_loops.ars
+expect_run tests/ok_move_paths.ars $'3\n12\n1\n21\n5\n1\n1\n1\n1\n1'
 expect_run tests/ok_pipe_shared_field.ars $'5\n6'
 expect_run tests/ok_copy_plain_struct.ars $'2\na'
 expect_run tests/ok_gen_list_ref.ars $'2\n22'
@@ -91,6 +106,14 @@ expect_run tests/ok_loops.ars $'12\n4'
 expect_run tests/ok_tcp.ars $'true\npong'
 
 expect_err tests/err_use_after_move.ars "use of moved variable"
+expect_err tests/err_move_in_loop.ars "'numbers' was moved at line 10 in an earlier round of the loop"
+expect_err tests/err_move_before_continue.ars "in an earlier round of the loop"
+expect_err tests/err_move_in_one_branch.ars "use of moved variable 'numbers'"
+expect_err tests/err_move_before_break.ars "use of moved variable 'numbers'"
+expect_err tests/err_missing_return.ars "function 'size' can end without returning a value"
+expect_err tests/err_missing_return_loop.ars "can end without returning a value"
+expect_err tests/err_missing_return_after_loop.ars "function 'find' can end without returning a value"
+expect_err tests/err_missing_return_second.ars "function 'second' can end without returning a value"
 expect_err tests/err_move_field.ars "cannot move 'numbers' out of a struct"
 expect_err tests/err_return_field.ars "cannot move 'numbers' out of a struct"
 expect_err tests/err_move_element.ars "out of a list"

@@ -1,0 +1,9 @@
+fn size(number: int) -> int {
+    if number > 0 {
+        return 1
+    }
+}
+
+fn main() {
+    print(size(0))
+}

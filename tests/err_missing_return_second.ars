@@ -1,0 +1,11 @@
+fn first() -> int {
+    return 1
+}
+
+fn second(number: int) -> int {
+    print(number)
+}
+
+fn main() {
+    print(first() + second(1))
+}

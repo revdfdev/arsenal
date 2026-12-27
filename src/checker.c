@@ -16,6 +16,19 @@ typedef struct VarEntry {
     int scope_depth;
 } VarEntry;
 
+/* Which variables may have been moved where several paths meet, such as after
+ * an 'if' or at the start of the next round of a loop. */
+typedef struct MoveState {
+    int *move_lines;    /* one per variable, 0 = not moved */
+    size_t count;
+    bool reachable;     /* at least one path gets here */
+} MoveState;
+
+typedef struct LoopPaths {
+    MoveState next_round;   /* 'continue' and the end of the body */
+    MoveState after;        /* 'break' and a false condition */
+} LoopPaths;
+
 typedef struct Checker {
     Program *prog;
     CheckError *err;
@@ -24,6 +37,9 @@ typedef struct Checker {
     size_t var_cap;
     int scope_depth;
     int loop_depth;
+    LoopPaths *loop;        /* innermost loop */
+    bool in_next_round;     /* checking a loop body again after its own moves */
+    bool path_ended;        /* after 'return', 'break', 'continue' or an endless loop */
     FnDecl *cur_fn;
     int next_spawn_id;
 } Checker;
@@ -193,6 +209,41 @@ static void declare_var(Checker *c, const char *name, size_t len, TypeRef *ty,
     v->is_gen_slot = false;
     v->move_line = 0;
     v->scope_depth = c->scope_depth;
+}
+
+static MoveState new_move_state(const Checker *c) {
+    MoveState state = {0};
+    state.count = c->var_count;
+    state.move_lines = xcalloc(state.count + 1, sizeof(int));
+    return state;
+}
+
+/* Adds the current path to a state: moved on any path counts as moved. */
+static void record_moves(const Checker *c, MoveState *state) {
+    if (c->path_ended) return;
+    state->reachable = true;
+    for (size_t i = 0; i < state->count; i++) {
+        if (c->vars[i].is_moved && state->move_lines[i] == 0) {
+            state->move_lines[i] = c->vars[i].move_line;
+        }
+    }
+}
+
+/* Continues checking from a recorded state. */
+static void resume_from(Checker *c, const MoveState *state) {
+    c->path_ended = !state->reachable;
+    for (size_t i = 0; i < state->count; i++) {
+        c->vars[i].is_moved = state->move_lines[i] != 0;
+        c->vars[i].move_line = state->move_lines[i];
+    }
+}
+
+static void fail_moved(Checker *c, const VarEntry *variable, int line, int col) {
+    fail_at(c, line, col,
+            c->in_next_round
+                ? "'%.*s' was moved at line %d in an earlier round of the loop"
+                : "use of moved variable '%.*s' (moved at line %d)",
+            (int)variable->len, variable->name, variable->move_line);
 }
 
 static bool type_contains_borrow_rec(const Checker *c, const TypeRef *t,
@@ -464,9 +515,7 @@ static TypeRef *check_expr(Checker *c, Expr *e, bool consume_move) {
                 return NULL;
             }
             if (v->is_moved) {
-                fail_at(c, e->line, e->col,
-                        "use of moved variable '%.*s' (moved at line %d)",
-                        (int)v->len, v->name, v->move_line);
+                fail_moved(c, v, e->line, e->col);
                 return NULL;
             }
             TypeRef *res = clone_type(v->type);
@@ -491,9 +540,7 @@ static TypeRef *check_expr(Checker *c, Expr *e, bool consume_move) {
                 return NULL;
             }
             if (v->is_moved) {
-                fail_at(c, e->line, e->col,
-                        "cannot borrow moved variable '%.*s' (moved at line %d)",
-                        (int)v->len, v->name, v->move_line);
+                fail_moved(c, v, e->line, e->col);
                 return NULL;
             }
             if (e->as.borrow.kind == BORROW_MUT) {
@@ -1163,6 +1210,57 @@ static bool block_always_returns(const Block *b) {
 
 static void check_block(Checker *c, Block *b);
 
+/* One round of a loop: the condition, then the body. */
+static void check_loop_round(Checker *c, Stmt *s) {
+    Expr *condition = s->as.while_stmt.cond;
+    TypeRef *condition_type = check_expr(c, condition, false);
+    if (!condition_type) return;
+    if (condition_type->kind != TY_BOOL || condition_type->borrow != BORROW_NONE) {
+        fail_at(c, condition->line, condition->col, "'while' condition must be a 'bool'");
+        return;
+    }
+    bool endless = condition->kind == EXPR_BOOL && condition->as.bool_val;
+    if (!endless) record_moves(c, &c->loop->after);
+    check_block(c, s->as.while_stmt.body);
+    record_moves(c, &c->loop->next_round);
+}
+
+static void check_loop(Checker *c, Stmt *s) {
+    LoopPaths paths = { .next_round = new_move_state(c), .after = new_move_state(c) };
+    LoopPaths *outer_loop = c->loop;
+    bool outer_next_round = c->in_next_round;
+    MoveState entry = new_move_state(c);
+    record_moves(c, &entry);
+
+    c->loop = &paths;
+    c->loop_depth++;
+    check_loop_round(c, s);
+
+    /* A move in the body matters to the next round, so check it once more.
+     * When an outer loop is already in its second check, the first one covered
+     * this loop's own moves. Repeating it would double the work per level. */
+    bool moved_in_body = false;
+    for (size_t i = 0; i < entry.count; i++) {
+        if (entry.move_lines[i] == 0 && paths.next_round.move_lines[i] != 0) moved_in_body = true;
+    }
+    if (moved_in_body && !outer_next_round && !c->err->has_error) {
+        MoveState next_round = paths.next_round;
+        paths.next_round = new_move_state(c);
+        resume_from(c, &next_round);
+        c->in_next_round = true;
+        check_loop_round(c, s);
+        free(next_round.move_lines);
+    }
+
+    c->loop_depth--;
+    c->loop = outer_loop;
+    c->in_next_round = outer_next_round;
+    resume_from(c, &paths.after);
+    free(entry.move_lines);
+    free(paths.next_round.move_lines);
+    free(paths.after.move_lines);
+}
+
 static void check_stmt(Checker *c, Stmt *s) {
     if (!s || c->err->has_error) return;
 
@@ -1181,6 +1279,8 @@ static void check_stmt(Checker *c, Stmt *s) {
                             "fallible expression requires 'else <err> { ... }'");
                     return;
                 }
+                MoveState on_success = new_move_state(c);
+                record_moves(c, &on_success);
                 push_scope(c);
                 TypeRef *et = make_simple_type(TY_STR);
                 declare_var(c, s->as.var_decl.err_name, s->as.var_decl.err_name_len,
@@ -1188,6 +1288,8 @@ static void check_stmt(Checker *c, Stmt *s) {
                 free_type_copy(et);
                 check_block(c, s->as.var_decl.err_block);
                 pop_scope(c);
+                resume_from(c, &on_success); /* the handler always returns */
+                free(on_success.move_lines);
                 if (c->err->has_error) return;
                 if (!block_always_returns(s->as.var_decl.err_block)) {
                     fail_at(c, s->line, s->col,
@@ -1353,6 +1455,7 @@ static void check_stmt(Checker *c, Stmt *s) {
                 if (s->as.ret.value) {
                     fail_at(c, s->line, s->col, "void function cannot return a value");
                 }
+                c->path_ended = true;
                 return;
             }
             if (!s->as.ret.value) {
@@ -1382,6 +1485,7 @@ static void check_stmt(Checker *c, Stmt *s) {
                     s->as.ret.value->as.borrow.emit_gen_ref = true;
                 }
             }
+            c->path_ended = true;
             break;
         }
 
@@ -1393,37 +1497,43 @@ static void check_stmt(Checker *c, Stmt *s) {
                         "'if' condition must be a 'bool'");
                 return;
             }
+            MoveState before = new_move_state(c);
+            MoveState after = new_move_state(c);
+            record_moves(c, &before);
             check_block(c, s->as.if_stmt.then_block);
+            record_moves(c, &after);
+            resume_from(c, &before);
             if (s->as.if_stmt.else_block) {
                 check_block(c, s->as.if_stmt.else_block);
             }
+            record_moves(c, &after);
+            resume_from(c, &after);
+            free(before.move_lines);
+            free(after.move_lines);
             break;
         }
 
         case STMT_WHILE: {
-            TypeRef *ct = check_expr(c, s->as.while_stmt.cond, false);
-            if (!ct) return;
-            if (ct->kind != TY_BOOL || ct->borrow != BORROW_NONE) {
-                fail_at(c, s->as.while_stmt.cond->line, s->as.while_stmt.cond->col,
-                        "'while' condition must be a 'bool'");
-                return;
-            }
-            c->loop_depth++;
-            check_block(c, s->as.while_stmt.body);
-            c->loop_depth--;
+            check_loop(c, s);
             break;
         }
 
         case STMT_BREAK:
             if (c->loop_depth == 0) {
                 fail_at(c, s->line, s->col, "'break' cannot be used outside a loop");
+                return;
             }
+            record_moves(c, &c->loop->after);
+            c->path_ended = true;
             break;
 
         case STMT_CONTINUE:
             if (c->loop_depth == 0) {
                 fail_at(c, s->line, s->col, "'continue' cannot be used outside a loop");
+                return;
             }
+            record_moves(c, &c->loop->next_round);
+            c->path_ended = true;
             break;
 
         case STMT_DEFER: {
@@ -1807,6 +1917,7 @@ bool check_program(Program *prog, CheckError *err) {
     for (size_t i = 0; i < prog->fn_count && !err->has_error; i++) {
         FnDecl *fn = prog->fns[i];
         c.cur_fn = fn;
+        c.path_ended = false;
         push_scope(&c);
         for (size_t p = 0; p < fn->param_count; p++) {
             Param *param = &fn->params[p];
@@ -1816,6 +1927,10 @@ bool check_program(Program *prog, CheckError *err) {
         }
         check_block(&c, fn->body);
         pop_scope(&c);
+        if (fn->ret_type->kind != TY_VOID && !c.path_ended) {
+            fail_at(&c, fn->line, fn->col, "function '%.*s' can end without returning a value",
+                    (int)fn->name_len, fn->name);
+        }
     }
 
 done:

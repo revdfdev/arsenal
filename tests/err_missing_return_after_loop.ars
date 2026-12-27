@@ -1,0 +1,10 @@
+fn find(limit: int) -> int {
+    var count = 0
+    for count < limit {
+        return count
+    }
+}
+
+fn main() {
+    print(find(0))
+}

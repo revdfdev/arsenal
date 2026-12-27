@@ -1,0 +1,15 @@
+fn consume(numbers: []int) {
+    print(numbers.len())
+}
+
+fn main() {
+    var numbers = []int()
+    for {
+        if numbers.len() == 0 {
+            consume(numbers)
+            break
+        }
+        numbers.push(1)
+    }
+    print(numbers.len())
+}

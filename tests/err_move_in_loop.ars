@@ -1,0 +1,13 @@
+fn consume(numbers: []int) {
+    print(numbers.len())
+}
+
+fn main() {
+    var numbers = []int()
+    numbers.push(1)
+    var round = 0
+    for round < 2 {
+        consume(numbers)
+        round = round + 1
+    }
+}

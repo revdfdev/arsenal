@@ -1,0 +1,89 @@
+struct Box {
+    numbers: []int
+}
+
+fn consume(numbers: []int) -> int {
+    return numbers.len()
+}
+
+fn make_numbers() -> []int {
+    var numbers = []int()
+    numbers.push(1)
+    return numbers
+}
+
+fn move_in_both(first: bool) -> int {
+    let numbers = make_numbers()
+    if first {
+        return consume(numbers)
+    } else {
+        return consume(numbers) + 1
+    }
+}
+
+fn move_then_return(early: bool) -> int {
+    let numbers = make_numbers()
+    if early {
+        return consume(numbers)
+    }
+    return numbers.len() + 10
+}
+
+fn box_either(first: bool) -> Box {
+    let numbers = make_numbers()
+    var box = Box { numbers: []int() }
+    if first {
+        box = Box { numbers: numbers }
+    } else {
+        box.numbers = numbers
+    }
+    return box
+}
+
+fn move_in_handler(path: str) -> int {
+    let numbers = make_numbers()
+    let content = open_file(path, "r") else err {
+        return consume(numbers) + 20
+    }
+    return numbers.len()
+}
+
+fn count_up(limit: int) -> int {
+    var count = 0
+    for {
+        count = count + 1
+        if count == limit {
+            return count
+        }
+    }
+}
+
+fn main() {
+    print(move_in_both(true) + move_in_both(false))
+    print(move_then_return(true) + move_then_return(false))
+    let box = box_either(true)
+    print(box.numbers.len())
+    print(move_in_handler("tests/.tmp/missing_file.txt"))
+    print(count_up(5))
+
+    var numbers = make_numbers()
+    var round = 0
+    for round < 3 {
+        numbers = make_numbers()
+        print(consume(numbers))
+        round = round + 1
+    }
+
+    let once = make_numbers()
+    for {
+        print(consume(once))
+        break
+    }
+
+    var refilled = make_numbers()
+    if round == 3 {
+        round = consume(refilled)
+        refilled = make_numbers()
+    }
+    print(refilled.len())
+}

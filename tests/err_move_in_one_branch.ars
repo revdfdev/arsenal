@@ -1,0 +1,18 @@
+fn consume(numbers: []int) {
+    print(numbers.len())
+}
+
+fn pick(first: bool) {
+    var numbers = []int()
+    numbers.push(1)
+    if first {
+        consume(numbers)
+    } else {
+        numbers = []int()
+    }
+    print(numbers.len())
+}
+
+fn main() {
+    pick(true)
+}

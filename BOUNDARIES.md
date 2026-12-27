@@ -14,15 +14,7 @@ No double free or use-after-free is known at the moment. The tests do not cover 
 
 No leak is known in the tests either, apart from strings and finished threads, which are kept until exit. One case is not freed: reading a plain field straight from a returned struct that owns something, such as `make().n`.
 
-Mistakes the compiler should catch but does not:
-
-| Program | Result |
-| :--- | :--- |
-| Move a list inside a loop body | Accepted; later passes see an empty list |
-| Move in `if`, reassign in `else`, then use | Accepted; the list is empty |
-| Non-void function that can end without returning | Accepted; undefined behaviour in the generated C |
-
-The reverse also happens: moving the same value in both `if` and `else` is valid but rejected.
+A moved variable can still be seen through a `defer` or a stored reference. After `defer show(read numbers)` or `let reference = read numbers`, moving `numbers` compiles, and the call or reference then sees an empty list. A deferred `file.write` on a moved file is lost without an error. No freed memory is used.
 
 These types and calls pass the checker, then fail in the C compiler: `[][]int`, `pipe([]int)`, passing a stored `write` reference to a `write` parameter, and a program with no `main`.
 
@@ -40,7 +32,7 @@ These types and calls pass the checker, then fail in the C compiler: `[][]int`, 
 ## Compile-Time Guarantees (`src/checker.c`, `src/parser.c`)
 
 - Static typing for all bindings, fields, parameters, return values, and builtins.
-- Move tracking on `struct`, `arena`, `[]T`, `map[K]V`, `file`, and `sock`; use-after-move of a plain variable is rejected in straight-line code. Moving an owned value out of a struct field, list element, or map value is rejected: use it in place (`b.xs[0]`) or borrow the whole struct (`read b`). Pipes are shared, so they can be taken out. A struct that owns something can be stored in a map but not read back with `get` yet. Branches and loops are not tracked correctly yet.
+- Move tracking on `struct`, `arena`, `[]T`, `map[K]V`, `file`, and `sock`; using a moved variable directly is rejected on every path: straight-line code, `if`/`else` branches, and later rounds of a loop. `defer` and stored references are not covered yet (see above). Moving an owned value out of a struct field, list element, or map value is rejected: use it in place (`b.xs[0]`) or borrow the whole struct (`read b`). Pipes are shared, so they can be taken out. A struct that owns something can be stored in a map but not read back with `get` yet. A non-void function must return on every path.
 - Call-site aliasing rules: rejects two `write` borrows or mixed `write` + `read` borrows of the same variable in one call.
 - Immutability rules: rejects assigning to `let`, mutating through `read`, calling `list.push`, `map.set`/`del`, or `file.write` on `let` or `read`.
 - Concurrency isolation: rejects passing `read`/`write` references directly or nested inside `struct`/`[]T`/`map` into `spawn` or `pipe`. Rejects passing `arena` or `file` into `spawn`.
