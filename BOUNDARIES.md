@@ -13,6 +13,8 @@ This is the only promise Arsenal makes. A feature that weakens it does not go in
 These cases are known. The tests do not cover everything, so there may be more.
 
 - **Wrong answer:** `==` and `!=` on `read` or `write` references, except references to `str`, compare addresses and not values. Two `read int` parameters that are both 1 are not equal. With a saved reference, the C compiler rejects it.
+- **Read-only values can be changed:** the check for `push`, `map.set`, and `file.write` only looks at plain variables. They are accepted through a `read` reference that comes from a function or a struct field, and on a value inside a `let` struct.
+- **Accepted by `check`, rejected by the C compiler:** `let n = read box.field`, and comparing the results of two functions that return nothing.
 
 ## Frozen Syntax Decisions
 
