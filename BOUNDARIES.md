@@ -12,7 +12,7 @@ This is the only promise Arsenal makes. A feature that weakens it does not go in
 
 These cases are known. The tests do not cover everything, so there may be more.
 
-- **Accepted by `check`, rejected by the C compiler:** `let n = read box.field`, and comparing the results of two functions that return nothing.
+- **Accepted by `check`, rejected by the C compiler:** comparing the results of two functions that return nothing.
 
 ## Frozen Syntax Decisions
 
@@ -31,6 +31,7 @@ These cases are known. The tests do not cover everything, so there may be more.
 - Move tracking on `struct`, `arena`, `[]T`, `map[K]V`, `file`, and `sock`; using a moved variable directly is rejected on every path: straight-line code, `if`/`else` branches, and later rounds of a loop. The same goes for a `defer` that runs after the move and for a saved reference used after it; a reference that is not used again, or a variable that is refilled first, is fine. Moving an owned value out of a struct field, list element, or map value is rejected: use it in place (`b.xs[0]`) or borrow the whole struct (`read b`). Pipes are shared, so they can be taken out. A struct that owns something can be stored in a map but not read back with `get` yet. A non-void function must return on every path.
 - Saved references are tracked through variables, structs, and calls. The checker is careful where it cannot know: a reference returned by a function may refer to anything lent to that function, and assigning a reference field keeps what the field referred to before (build a new struct to replace it). So a few safe programs are rejected.
 - Call-site aliasing rules: rejects two `write` borrows or mixed `write` + `read` borrows of the same variable in one call.
+- `read box.field` borrows `box` and reads the field through it, so the result is a copy of the field, not a reference to it. A reference always refers to a whole variable.
 - Equality: `==` and `!=` compare values, never addresses. `read` and `write` references to `int`, `bool`, and `str` compare what they refer to, in any mix and against plain values. Two pipes are equal when they are the same pipe. Comparing structs, arenas, lists, maps, files, or sockets is rejected, and so is comparing different types. No operator tells whether two references refer to the same variable.
 - Immutability rules: rejects assigning to `let`, mutating through `read`, calling `list.push`, `map.set`/`del`, or `file.write` on `let` or `read`. The same goes for a value reached through a struct field, a list element, or a function result. The nearest reference decides: a `write` reference stored in a struct can be used even when the struct is `let` or lent with `read`.
 - Concurrency isolation: rejects passing `read`/`write` references directly or nested inside `struct`/`[]T`/`map` into `spawn` or `pipe`. Rejects passing `arena` or `file` into `spawn` or `pipe`, also inside a list: they stay in the task that made them.

@@ -1354,7 +1354,11 @@ static void emit_expression(Codegen *g, const Expr *e) {
                 fprintf(out, "))->%.*s", (int)e->as.field.len, e->as.field.name);
             } else {
                 bool is_ptr = (obj->resolved_type && obj->resolved_type->borrow != BORROW_NONE);
+                /* In C, &(x)->field means the address of the field. */
+                bool is_address = obj->kind == EXPR_BORROW;
+                if (is_address) fputc('(', out);
                 emit_expr(g, obj);
+                if (is_address) fputc(')', out);
                 fputs(is_ptr ? "->" : ".", out);
                 fprintf(out, "%.*s", (int)e->as.field.len, e->as.field.name);
             }

@@ -1,0 +1,49 @@
+struct Size { width: int }
+struct Box { count: int, name: str, size: Size, items: []int, queue: pipe int }
+struct Label { text: read str }
+
+fn count_of(box: read Box) -> int {
+    return read box.count
+}
+
+fn make_box() -> Box {
+    var items = []int()
+    items.push(6)
+    return Box { count: 1, name: "a" + "b", size: Size { width: 7 }, items: items, queue: pipe(int, 1) }
+}
+
+fn main() {
+    var box = make_box()
+    let count = read box.count
+    let name = read box.name
+    let width = read box.size.width
+    let size = read box.size
+    let queue = read box.queue
+    box.count = 2
+    box.name = "changed"
+    print(count)
+    print(name)
+    print(width)
+    print(size.width)
+    print(read box.count)
+    print((read box).name + "!")
+    print(read box.items.len())
+    print(read box.items[0])
+    print(count_of(read box))
+    let changed = write box.count
+    print(changed)
+    write box.items.push(8)
+    print(box.items.len())
+    queue.send(5)
+    print(box.queue.take())
+    let saved = read box
+    let through = read saved.count
+    box.count = 3
+    print(through)
+    print(saved.count)
+    print(read box.count == 3)
+    let word = "word"
+    let label = Label { text: read word }
+    let text = read label.text
+    print(text)
+}

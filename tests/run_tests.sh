@@ -162,6 +162,7 @@ expect_run tests/ok_reference_equality.ars $'true\nfalse\ntrue\nfalse\ntrue\ntru
 expect_run tests/ok_pipe_equality.ars $'true\nfalse\ntrue\ntrue\nfalse\ntrue\nfalse\ntrue'
 expect_run tests/ok_change_through_paths.ars $'2\n5\ntrue\n4\n3\n9'
 expect_run tests/ok_methods_on_results.ars $'2\n5\n0\n2\n4\n2\n5\n2\n2\n1\ntrue\nfalse\n1\n0\n30\nannie!\nann\n3\nannann\nann\n9\n9\n9\n9\nfalse\ntrue\n9\n2\n2\nfalse\nyes\n2'
+expect_run tests/ok_read_field.ars $'1\nab\n7\n7\n2\nchanged!\n1\n6\n2\n2\n2\n5\n2\n3\ntrue\nword'
 expect_run_limited tests/ok_results_stay_small.ars 2400000 40000
 expect_run tests/ok_handle_references.ars $'true\nline\ntrue'
 expect_run tests/ok_error_union.ars $'5\ndivide by zero\n5'
