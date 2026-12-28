@@ -7,13 +7,14 @@
 ### Compiler & Codegen
 - **No shell invocation (`CWE-78`):** `src/main.c` invokes the C compiler and compiled binaries directly with `fork` + `execvp` (no `system()` / `popen()`).
 - **No banned unsafe libc calls:** zero uses of `system`, `popen`, `strcpy`, `strcat`, `sprintf`, `gets`, or `scanf` in `src/` or `runtime/`.
-- **Target code escaping (`CWE-94`):** `EXPR_STR` escapes `?` (`\?`), `\r`, and `\0` to prevent C11 trigraph injection (e.g., `??/`).
-- **Parser recursion cap (`CWE-674`):** `ARS_MAX_PARSE_DEPTH = 256` prevents stack overflow on deeply nested input.
+- **Target code escaping (`CWE-94`):** the parser rejects text escapes that C does not accept, and the generator escapes `?` (`\?`), `\r`, and `\0` in text to prevent C11 trigraph injection (e.g., `??/`).
+- **Parser limits (`CWE-674`):** nesting is limited to 256 levels, one expression to a height of 10,000, and one `if` to 3,000 `else if` branches, so long or deeply nested input gives an error instead of overflowing the stack.
+- **Runtime location (`CWE-427`):** the runtime is taken only from the folder next to the compiler's own file, never from the current folder.
 - **Directory compilation (`CWE-59`):** `load_dir_program` uses `lstat` and ignores dotfiles and symlinks.
 - **Temp files (`CWE-377`):** `arsenal build` uses `mkstemp` (`0600`); `arsenal run` compiles into a private `0700` `mkdtemp` directory and removes it after exit.
 - **Binary hardening flags:** both `Makefile` and `src/main.c`'s `build_binary` pass:
   `-std=c11 -O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIE -pie -Wl,-z,relro,-z,now -Wl,-z,noexecstack`
-  (plus `-fwrapv` on generated code for defined signed wrapping).
+  (plus, on generated code, `-fwrapv` for defined signed wrapping and `-fstack-clash-protection` so a large stack frame cannot skip the guard page).
   Verified on `./arsenal`: PIE, Full RELRO (`BIND_NOW`), and stack canary (`__stack_chk_fail`).
 
 ### Runtime & Type/Borrow Safety
@@ -31,17 +32,18 @@
 
 ## Verification Status
 
-- `make clean && make test` → **66/66 passed** (`-Wall -Wextra -Werror -Wpedantic` + hardening flags).
-- **ASan + LSan + UBSan** (`-fsanitize=address,undefined`) → passed across positive tests, `err_gen_stale`, `ok_file_handle`, `ok_map`, `ok_tcp`, `ok_error_union`, `ok_sec_fixes`, 12 KB multi-`realloc` `read_file`, and malformed compiler inputs.
-- **TSan** (`-fsanitize=thread`) → passed on concurrent `pipe`/`spawn` and `ok_tcp` with zero data races.
+- `make test` runs the test programs (`-Wall -Wextra -Werror -Wpedantic` + hardening flags).
+- `make sanitize` runs the compiler on every test program, and every working program it builds, under **ASan + LSan + UBSan**. Programs that start tasks also run under **TSan**. `ok_nested_loops` is left out and long loops are shortened, because they are slow there.
+- `make fuzz` feeds scrambled test programs and random bytes to an ASan + UBSan build of the compiler. It fails if the compiler crashes or hangs, or accepts a program that is not valid C.
 
+All three passed on 2026-12-29.
 
 ## Known Open Concerns
 
 1. **Low — `ars_random_seed` fallback:**
    If both `getrandom()` and `/dev/urandom` fail, falls back to address + counter mixing (non-cryptographic).
-2. **Low — No fuzzing harness yet:**
-   Only targeted malformed inputs have been tested under ASan/UBSan. Extended AFL++/libFuzzer runs against `lexer.c`, `parser.c`, and `checker.c` have not been performed.
+2. **Low — Fuzzing is not coverage-guided:**
+   `make fuzz` changes programs at random. AFL++/libFuzzer runs, which search for unvisited code, have not been performed.
 3. **Low — `ars_file_exists` uses `fopen("rb")`:**
    Returns `false` on permission-denied files as well as missing files.
 4. **Low — No TLS, rate limiting, or concurrency cap on `spawn`:**
