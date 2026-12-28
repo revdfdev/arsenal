@@ -1,0 +1,42 @@
+fn write_log(log: write file) -> bool {
+    return log.write("line")
+}
+
+fn read_log(log: read file) -> str {
+    let text = log.read_all() else err {
+        return err
+    }
+    return text
+}
+
+fn send_text(connection: read sock) -> bool {
+    return connection.write("x")
+}
+
+fn try_socket() -> bool {
+    let listener = tcp_listen("127.0.0.1", 19878) else err {
+        print(err)
+        return false
+    }
+    let connection = tcp_connect("127.0.0.1", 19878) else err {
+        print(err)
+        return false
+    }
+    let saved = read connection
+    return send_text(read connection) && saved.write("y")
+}
+
+fn main() {
+    var log = open_file("tests/.tmp/handle_reference.txt", "w") else err {
+        print(err)
+        return
+    }
+    print(write_log(write log))
+    log.close()
+    let same_log = open_file("tests/.tmp/handle_reference.txt", "r") else err {
+        print(err)
+        return
+    }
+    print(read_log(read same_log))
+    print(try_socket())
+}

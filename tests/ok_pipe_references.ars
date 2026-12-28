@@ -1,0 +1,126 @@
+struct Holder { queue: read pipe int }
+struct Owner { queue: pipe int }
+
+fn put(queue: read pipe int, value: int) {
+    queue.send(value)
+}
+
+fn put_mutable(queue: write pipe int, value: int) {
+    queue.send(value)
+}
+
+fn get(queue: read pipe int) -> int {
+    return queue.take()
+}
+
+fn finish(queue: read pipe int) {
+    queue.close()
+}
+
+fn put_again(queue: read pipe int, value: int) {
+    put(queue, value)
+    put(read queue, value + 1)
+}
+
+fn same(queue: read pipe int) -> read pipe int {
+    return read queue
+}
+
+fn through_owner(owner: read Owner) -> int {
+    owner.queue.send(8)
+    return owner.queue.take()
+}
+
+fn produce(queue: pipe int, count: int) {
+    let saved = read queue
+    var sent = 0
+    for sent < count {
+        put(read queue, 1)
+        saved.send(1)
+        sent = sent + 1
+    }
+}
+
+fn count_all(count: int) -> int {
+    let queue = pipe(int, 3)
+    spawn produce(queue, count)
+    spawn produce(queue, count)
+    let saved = read queue
+    var sum = 0
+    var taken = 0
+    for taken < count * 2 {
+        sum = sum + saved.take() + get(read queue)
+        taken = taken + 1
+    }
+    return sum
+}
+
+fn lists() {
+    let rows = pipe([]int, 1)
+    let saved = read rows
+    var row = []int()
+    row.push(9)
+    saved.send(row)
+    let received = saved.take()
+    print(received[0])
+    saved.close()
+    var empty = saved.take()
+    empty.push(10)
+    print(empty[0])
+}
+
+fn words() {
+    let queue = pipe(str, 1)
+    let saved = read queue
+    saved.send("a" + "b")
+    print(saved.take())
+    saved.close()
+    saved.send("lost" + "!")
+}
+
+fn pipes() {
+    let outer = pipe(pipe int, 1)
+    let inner = pipe(int, 1)
+    let saved = read outer
+    saved.send(inner)
+    let received = saved.take()
+    received.send(11)
+    print(inner.take())
+}
+
+fn main() {
+    var queue = pipe(int, 4)
+    put(read queue, 1)
+    put_mutable(write queue, 2)
+    print(get(read queue) + get(read queue))
+
+    let saved = read queue
+    saved.send(3)
+    print(saved.take())
+    put(saved, 4)
+    print(get(saved))
+    put_again(read queue, 5)
+    print(queue.take() + queue.take())
+
+    let holder = Holder { queue: read queue }
+    holder.queue.send(6)
+    print(holder.queue.take())
+    same(read queue).send(7)
+    print(same(saved).take())
+    let owner = Owner { queue: queue }
+    print(through_owner(read owner))
+
+    print(count_all(5000))
+    lists()
+    words()
+    pipes()
+
+    queue.send(12)
+    finish(read queue)
+    finish(saved)
+    saved.close()
+    saved.send(13)
+    print(saved.take())
+    print(saved.take())
+    print(queue.take())
+}

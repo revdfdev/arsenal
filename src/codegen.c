@@ -117,6 +117,14 @@ static void emit_type_base(FILE *out, const TypeRef *t) {
     }
 }
 
+/* The C type of a plain pointer to a value of this type. A pipe is a pointer
+ * already, so 'read' makes that pointer const and not the pipe. */
+static void emit_pointer_type(FILE *out, const TypeRef *t, bool read_only) {
+    if (read_only && t->kind != TY_PIPE) fputs("const ", out);
+    emit_type_base(out, t);
+    fputs(read_only && t->kind == TY_PIPE ? "const *" : " *", out);
+}
+
 static void emit_type_key(char *buf, size_t cap, const TypeRef *t) {
     if (t->borrow != BORROW_NONE && t->is_gen) {
         snprintf(buf, cap, "gen_ref");
@@ -157,13 +165,8 @@ static void emit_type(FILE *out, const TypeRef *t) {
     }
     if (t->borrow != BORROW_NONE && t->is_gen) {
         fputs("ArsGenRef", out);
-    } else if (t->borrow == BORROW_VIEW) {
-        fputs("const ", out);
-        emit_type_base(out, t);
-        fputs(" *", out);
-    } else if (t->borrow == BORROW_MUT) {
-        emit_type_base(out, t);
-        fputs(" *", out);
+    } else if (t->borrow != BORROW_NONE) {
+        emit_pointer_type(out, t, t->borrow == BORROW_VIEW);
     } else {
         emit_type_base(out, t);
     }
@@ -844,6 +847,26 @@ static bool gives_saved_reference(const Expr *e) {
     return e->kind == EXPR_BORROW ? e->as.borrow.emit_gen_ref : e->resolved_type->is_gen;
 }
 
+/* The pipe itself, from a pipe or any reference to one. */
+static void emit_pipe(Codegen *g, const Expr *e) {
+    const TypeRef *type = e->resolved_type;
+    if (type->borrow == BORROW_NONE) {
+        emit_expr(g, e);
+        return;
+    }
+    fputs("(*", g->out);
+    if (gives_saved_reference(e)) {
+        fputc('(', g->out);
+        emit_pointer_type(g->out, type, type->borrow == BORROW_VIEW);
+        fputs(")ars_gen_deref(", g->out);
+        emit_expr(g, e);
+        fputc(')', g->out);
+    } else {
+        emit_expr(g, e);
+    }
+    fputc(')', g->out);
+}
+
 static void emit_move_expr(Codegen *g, const Expr *e, const TypeRef *ty) {
     FILE *out = g->out;
     if (find_hoist(g, e)) {
@@ -851,9 +874,9 @@ static void emit_move_expr(Codegen *g, const Expr *e, const TypeRef *ty) {
         return;
     }
     if (ty && ty->borrow != BORROW_NONE && !ty->is_gen && gives_saved_reference(e)) {
-        fputs(ty->borrow == BORROW_VIEW ? "((const " : "((", out);
-        emit_type_base(out, ty);
-        fputs(" *)ars_gen_deref(", out);
+        fputs("((", out);
+        emit_pointer_type(out, ty, ty->borrow == BORROW_VIEW);
+        fputs(")ars_gen_deref(", out);
         emit_expr(g, e);
         fputs("))", out);
         return;
@@ -1067,9 +1090,8 @@ static void emit_expr(Codegen *g, const Expr *e) {
             } else if (e->as.borrow.target_is_gen_slot || e->as.borrow.target_is_gen_param) {
                 /* Non-escaping call site borrowing a gen-backed var/param: check once & pass raw ptr. */
                 fputs("((", out);
-                if (e->as.borrow.kind == BORROW_VIEW) fputs("const ", out);
-                emit_type_base(out, t->resolved_type);
-                fputs(" *)ars_gen_deref(", out);
+                emit_pointer_type(out, t->resolved_type, e->as.borrow.kind == BORROW_VIEW);
+                fputs(")ars_gen_deref(", out);
                 emit_variable(g, t);
                 fputs("))", out);
             } else if (t->resolved_type && t->resolved_type->borrow != BORROW_NONE) {
@@ -1350,6 +1372,8 @@ static void emit_expr(Codegen *g, const Expr *e) {
                             emit_expr(g, recv);
                             fputc(')', out);
                         } else if (rt->borrow != BORROW_NONE) {
+                            /* Using a handle does not change which one it is. */
+                            if (rt->borrow == BORROW_VIEW) fputs("(ArsSock *)", out);
                             emit_expr(g, recv);
                         } else {
                             fputs("&(", out);
@@ -1379,6 +1403,8 @@ static void emit_expr(Codegen *g, const Expr *e) {
                             emit_expr(g, recv);
                             fputc(')', out);
                         } else if (rt->borrow != BORROW_NONE) {
+                            /* Using a handle does not change which one it is. */
+                            if (rt->borrow == BORROW_VIEW) fputs("(ArsFile *)", out);
                             emit_expr(g, recv);
                         } else {
                             fputs("&(", out);
@@ -1398,7 +1424,7 @@ static void emit_expr(Codegen *g, const Expr *e) {
                 element_key(g, key, sizeof(key), rt->elem);
                 if (str_eq(e->as.call.method_name, e->as.call.method_len, "send", 4)) {
                     fprintf(out, "ars_send_%s(", key);
-                    emit_expr(g, recv);
+                    emit_pipe(g, recv);
                     fputs(", ", out);
                     if (rt->elem->kind == TY_PIPE) {
                         emit_expr(g, e->as.call.args[0]); /* ars_send_pipe retains it */
@@ -1408,7 +1434,7 @@ static void emit_expr(Codegen *g, const Expr *e) {
                     fputc(')', out);
                 } else if (str_eq(e->as.call.method_name, e->as.call.method_len, "take", 4)) {
                     fprintf(out, "ars_take_%s(", key);
-                    emit_expr(g, recv);
+                    emit_pipe(g, recv);
                     /* What a closed pipe gives: an empty value of the right type. */
                     if (rt->elem->kind == TY_LIST) {
                         fputs(", ", out);
@@ -1420,7 +1446,7 @@ static void emit_expr(Codegen *g, const Expr *e) {
                     fputc(')', out);
                 } else if (str_eq(e->as.call.method_name, e->as.call.method_len, "close", 5)) {
                     fputs("ars_pipe_close(", out);
-                    emit_expr(g, recv);
+                    emit_pipe(g, recv);
                     fputc(')', out);
                 }
                 break;

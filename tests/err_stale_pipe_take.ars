@@ -1,0 +1,9 @@
+fn dangling() -> read pipe int {
+    let queue = pipe(int, 1)
+    return read queue
+}
+
+fn main() {
+    let reference = dangling()
+    print(reference.take())
+}

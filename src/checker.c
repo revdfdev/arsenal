@@ -2161,6 +2161,7 @@ static void esc_mark_expr(EscapeCtx *ec, Expr *e, bool escapes) {
                     break;
                 }
             }
+            if (callee && callee->kind == EXPR_FIELD) esc_mark_expr(ec, callee->as.field.object, false);
             for (size_t i = 0; i < e->as.call.arg_count; i++) {
                 esc_mark_expr(ec, e->as.call.args[i], false);
             }
