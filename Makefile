@@ -18,7 +18,7 @@ HEADERS := \
 
 BIN := arsenal
 
-.PHONY: all clean test
+.PHONY: all clean test sanitize
 
 all: $(BIN)
 
@@ -27,6 +27,9 @@ $(BIN): $(SRCS) $(HEADERS)
 
 test: $(BIN)
 	./tests/run_tests.sh
+
+sanitize: $(BIN)
+	./tests/sanitize.sh
 
 clean:
 	rm -f $(BIN)

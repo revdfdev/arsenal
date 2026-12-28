@@ -44,6 +44,7 @@ Tested on Linux (`x86-64`) with a C11 compiler (`cc`/`gcc`) and POSIX threads (`
 ```sh
 make
 make test
+make sanitize  # the test programs under memory and thread checks
 ```
 
 ## Your First Arsenal Program
