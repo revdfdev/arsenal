@@ -162,6 +162,7 @@ expect_run tests/ok_reference_equality.ars $'true\nfalse\ntrue\nfalse\ntrue\ntru
 expect_run tests/ok_pipe_equality.ars $'true\nfalse\ntrue\ntrue\nfalse\ntrue\nfalse\ntrue'
 expect_run tests/ok_change_through_paths.ars $'2\n5\ntrue\n4\n3\n9'
 expect_run tests/ok_methods_on_results.ars $'2\n5\n0\n2\n4\n2\n5\n2\n2\n1\ntrue\nfalse\n1\n0\n30\nannie!\nann\n3\nannann\nann\n9\n9\n9\n9\nfalse\ntrue\n9\n2\n2\nfalse\nyes\n2'
+expect_run tests/ok_text_escapes.ars $'tab\there\nquote " and \\ and ABé\n7'
 expect_run tests/ok_declarations.ars $'7\nd!\n1\ntrue\nd!\n0\n1\n4\n10\n-9223372036854775808\n-9223372036854775807'
 expect_run tests/ok_read_field.ars $'1\nab\n7\n7\n2\nchanged!\n1\n6\n2\n2\n2\n5\n2\n3\ntrue\nword'
 expect_run_limited tests/ok_results_stay_small.ars 2400000 40000
@@ -237,6 +238,9 @@ expect_err tests/err_nothing_field.ars "'void' is only for a function that retur
 expect_err tests/err_nothing_input.ars "'void' is only for a function that returns nothing"
 expect_err tests/err_nothing_list.ars "'void' is only for a function that returns nothing"
 expect_err tests/err_nothing_reference.ars "'void' is only for a function that returns nothing"
+expect_err tests/err_bad_escape.ars "invalid escape '\\q' in text"
+expect_err tests/err_bad_hex_escape.ars "invalid escape '\\x' in text"
+expect_err tests/err_bad_unicode_escape.ars "invalid escape '\\u' in text"
 expect_err tests/err_number_too_big.ars "integer literal out of range"
 expect_err tests/err_number_too_big_minus.ars "integer literal out of range"
 expect_err tests/err_compare_nothing.ars "cannot compare the result of a function that returns nothing"

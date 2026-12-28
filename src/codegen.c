@@ -1252,7 +1252,11 @@ static void emit_expression(Codegen *g, const Expr *e) {
             fputs("ARS_LIT(\"", out);
             for (size_t i = 0; i < e->as.str_val.len; i++) {
                 unsigned char ch = (unsigned char)e->as.str_val.ptr[i];
-                if (ch == '?') {
+                if (ch == '\\') {
+                    /* The parser checked this escape: copy both characters. */
+                    fputc('\\', out);
+                    fputc(e->as.str_val.ptr[++i], out);
+                } else if (ch == '?') {
                     fputs("\\?", out); /* prevent C11 trigraph expansion (e.g. ??/) */
                 } else if (ch == '\r') {
                     fputs("\\r", out);

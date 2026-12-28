@@ -199,6 +199,57 @@ static TypeRef *parse_type_inner(Parser *p) {
 
 static Expr *parse_expr(Parser *p);
 
+/* Reads up to 'max' digits in this base and moves 'text' past them. */
+static unsigned long read_digits(const char **text, const char *end, int base, int max, int *count) {
+    unsigned long value = 0;
+    for (*count = 0; *text < end && *count < max; (*text)++, (*count)++) {
+        char c = **text;
+        int digit = c >= '0' && c <= '9' ? c - '0'
+                  : c >= 'a' && c <= 'f' ? c - 'a' + 10
+                  : c >= 'A' && c <= 'F' ? c - 'A' + 10 : 16;
+        if (digit >= base) break;
+        value = value * (unsigned long)base + (unsigned long)digit;
+    }
+    return value;
+}
+
+/* Escapes go to the C compiler as they are, so only those C knows are accepted.
+ * 'text' is just after the backslash. */
+static bool is_valid_escape(const char *text, const char *end) {
+    char kind = *text;
+    int count = 0;
+    if (memchr("abfnrtv\\\"'?", kind, 11)) return true;
+    if (kind >= '0' && kind <= '7') return read_digits(&text, end, 8, 3, &count) <= 0xff;
+    text++;
+    if (kind == 'x') {
+        /* C takes every hex digit that follows. */
+        unsigned long value = read_digits(&text, end, 16, 1, &count);
+        if (count == 0) return false;
+        while (count > 0 && value <= 0xff) {
+            unsigned long digit = read_digits(&text, end, 16, 1, &count);
+            if (count > 0) value = value * 16 + digit;
+        }
+        return value <= 0xff;
+    }
+    if (kind != 'u' && kind != 'U') return false;
+    int needed = kind == 'u' ? 4 : 8;
+    unsigned long value = read_digits(&text, end, 16, needed, &count);
+    return count == needed && value >= 0xa0 && value <= 0x10ffff && (value < 0xd800 || value > 0xdfff);
+}
+
+static bool check_escapes(Parser *p, Token t) {
+    const char *end = t.start + t.len - 1; /* the closing quote */
+    for (const char *text = t.start + 1; text < end; text++) {
+        if (*text != '\\') continue;
+        text++;
+        if (!is_valid_escape(text, end)) {
+            fail_at(p, t.line, t.col, "invalid escape '\\%c' in text", *text);
+            return false;
+        }
+    }
+    return true;
+}
+
 static Expr *parse_primary(Parser *p) {
     if (p->err->has_error) return NULL;
 
@@ -261,6 +312,7 @@ static Expr *parse_primary(Parser *p) {
     }
 
     if (match(p, TOK_STRING)) {
+        if (!check_escapes(p, t)) return NULL;
         Expr *e = new_expr(EXPR_STR, t.line, t.col);
         /* store raw inner slice (quotes stripped) */
         e->as.str_val.ptr = t.start + 1;
