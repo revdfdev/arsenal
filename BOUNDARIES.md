@@ -12,7 +12,7 @@ This is the only promise Arsenal makes. A feature that weakens it does not go in
 
 These cases are known. The tests do not cover everything, so there may be more.
 
-- None at the moment.
+- **Wrong answer:** `==` and `!=` on `read` or `write` references, except references to `str`, compare addresses and not values. Two `read int` parameters that are both 1 are not equal. With a saved reference, the C compiler rejects it.
 
 ## Frozen Syntax Decisions
 
