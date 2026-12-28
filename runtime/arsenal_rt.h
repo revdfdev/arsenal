@@ -169,6 +169,7 @@ void ars_pipe_close(ArsPipe *p);
 
 /* --- Task spawning (joined automatically on exit) --- */
 typedef void (*ars_task_fn)(void *arg);
+void *ars_task_inputs(size_t size);
 void ars_spawn(ars_task_fn fn, void *arg);
 void ars_runtime_join_all(void);
 void ars_runtime_cleanup(void);

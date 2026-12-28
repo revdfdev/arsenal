@@ -799,6 +799,13 @@ static void *ars_task_thread(void *raw) {
     return NULL;
 }
 
+/* Room for the values a task starts with. The task frees it. */
+void *ars_task_inputs(size_t size) {
+    void *inputs = calloc(1, size);
+    if (!inputs) ars_fatal("out of memory");
+    return inputs;
+}
+
 void ars_spawn(ars_task_fn fn, void *arg) {
     if (!fn) ars_fatal("spawn called with null function");
     ArsTask *task = malloc(sizeof(ArsTask));

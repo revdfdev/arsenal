@@ -2148,7 +2148,7 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
             int id = s->as.spawn_stmt.spawn_id;
             int tmp = ++g->tmp_id;
             emit_indent(g);
-            fprintf(out, "ars_spawn_ctx_%d *_ars_sc_%d = (ars_spawn_ctx_%d *)calloc(1, sizeof(ars_spawn_ctx_%d));\n",
+            fprintf(out, "ars_spawn_ctx_%d *_ars_sc_%d = (ars_spawn_ctx_%d *)ars_task_inputs(sizeof(ars_spawn_ctx_%d));\n",
                     id, tmp, id, id);
             for (size_t i = 0; i < fn->param_count; i++) {
                 emit_indent(g);
