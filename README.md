@@ -45,6 +45,7 @@ Tested on Linux (`x86-64`) with a C11 compiler (`cc`/`gcc`) and POSIX threads (`
 make
 make test
 make sanitize  # the test programs under memory and thread checks
+make fuzz      # broken programs; needs Python 3
 ```
 
 ## Your First Arsenal Program

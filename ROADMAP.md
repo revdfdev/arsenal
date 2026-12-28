@@ -49,7 +49,7 @@ These tests cover each feature on its own. What is known to fail is listed in [B
 
 - **First:** move checks from run time to compile time where the compiler can prove them. Saved references and `defer` that outlive a move are done. The run-time check stays for the rest.
 - Retry `EINTR` in `ars_sock_read` (matching `ars_sock_write`).
-- Add a fuzzing harness (AFL++ / libFuzzer) for `lexer.c`, `parser.c`, and `checker.c`.
+- Run coverage-guided fuzzing (AFL++ / libFuzzer) on `lexer.c`, `parser.c`, and `checker.c`; `make fuzz` only changes programs at random.
 
 ## 3. Then: Prove It with an HTTP/1.1 Server
 

@@ -18,7 +18,7 @@ HEADERS := \
 
 BIN := arsenal
 
-.PHONY: all clean test sanitize
+.PHONY: all clean test sanitize fuzz
 
 all: $(BIN)
 
@@ -30,6 +30,9 @@ test: $(BIN)
 
 sanitize: $(BIN)
 	./tests/sanitize.sh
+
+fuzz: $(BIN)
+	python3 tests/fuzz.py
 
 clean:
 	rm -f $(BIN)
