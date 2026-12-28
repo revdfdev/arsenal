@@ -2072,7 +2072,7 @@ bool emit_c11(const Program *prog, FILE *out) {
     for (size_t i = 0; i < prog->fn_count; i++) {
         const FnDecl *fn = prog->fns[i];
         g.cur_fn = fn;
-        if (str_eq(fn->name, fn->name_len, "main", 4)) {
+        if (str_eq(fn->name, fn->name_len, "main", 4) && fn->param_count == 0) {
             has_main = true;
         }
         g.indent = 1;

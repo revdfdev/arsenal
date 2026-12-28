@@ -25,6 +25,8 @@ These tests cover each feature on its own. What is known to fail is listed in [B
 | Evaluation order | Arguments, struct fields, and operands run left to right; an assigned value runs before its target | `ok_eval_order`, `ok_eval_order_refs`, ASan |
 | Moving owned values out | Rejected for struct fields, list elements, and map values; pipes are shared and retained | `err_move_field`, `err_return_field`, `err_move_element`, `err_map_get_owned`, `ok_owned_in_place`, `ok_pipe_shared_field`, ASan |
 | Returning owned values | A returned map, file, socket, or pipe is no longer freed by the function that returns it | `ok_return_owned` (map, file, pipe), ASan |
+| Nested containers | Lists hold lists, maps, files, sockets, and pipes; pipes carry lists, maps, and sockets | `ok_list_of_lists`, `ok_list_closes_files`, `ok_pipe_of_lists`, ASan, TSan |
+| Passing saved references | Saved references work as arguments, to by-value parameters, and inside `else err` | `ok_pass_saved_reference`, `ok_save_input_reference`, `ok_reference_in_handler`, ASan |
 | Loop control | `for { ... }`, `for cond { ... }`, `break`, `continue` with loop-depth cleanup | `ok_loops`, `err_break_outside_loop` |
 | Thread reuse | A finished thread takes the next `spawn`; at most 64 wait idle, the rest exit | `ok_many_tasks`, `ok_threads_save_refs`, ASan, TSan |
 | Secure TCP sockets (`sock`) | `tcp_listen`, `tcp_connect`, `.accept` (5s timeouts), `.read(1..65536)`, `.write` (`MSG_NOSIGNAL`), `.close` | `ok_tcp`, ASan/LSan/UBSan, TSan |
@@ -33,7 +35,7 @@ These tests cover each feature on its own. What is known to fail is listed in [B
 
 > If an Arsenal program compiles, it never uses freed or out-of-bounds memory. Mistakes are caught by the compiler or stop the program with a clear error. No garbage collector, no lifetime annotations.
 
-- Reject in the checker, or support, everything that currently fails in the C compiler: `[][]T`, `pipe([]T)`, passing a stored `write` reference to a `write` parameter, and a missing `main`.
+- Fix the known cases in [BOUNDARIES.md](BOUNDARIES.md): lists in structs taken from a closed pipe, pipe methods through a reference, and the slot left behind when a referenced list is returned.
 
 **Done when:** every case under "Where `v0.1` Breaks the Promise" in [BOUNDARIES.md](BOUNDARIES.md) is a passing test, and `make test` runs clean under ASan, LSan, and UBSan.
 

@@ -10,11 +10,11 @@ This is the only promise Arsenal makes. A feature that weakens it does not go in
 
 ## Where `v0.1` Breaks the Promise
 
-No double free or use-after-free is known at the moment. The tests do not cover every case.
+These cases are known. The tests do not cover everything, so there may be more.
 
-No leak is known in the tests either.
-
-These types and calls pass the checker, then fail in the C compiler: `[][]int`, `pipe([]int)`, passing a stored `write` reference to a `write` parameter, saving a reference to a parameter that was passed by value, saving a reference inside an `else err` block, and a program with no `main`.
+- **Memory:** a struct with a list, taken from a closed and empty pipe, has a list that is not set up. Pushing to it writes out of bounds.
+- **Memory:** `send`, `take`, and `close` through a `read` or `write` reference to a pipe use the wrong pointer. With a saved reference, the C compiler rejects it.
+- **Leak:** a function that saves a reference to a list and then returns that list leaves a small slot behind on every call, until the program ends.
 
 ## Frozen Syntax Decisions
 
@@ -34,8 +34,9 @@ These types and calls pass the checker, then fail in the C compiler: `[][]int`, 
 - Saved references are tracked through variables, structs, and calls. The checker is careful where it cannot know: a reference returned by a function may refer to anything lent to that function, and assigning a reference field keeps what the field referred to before (build a new struct to replace it). So a few safe programs are rejected.
 - Call-site aliasing rules: rejects two `write` borrows or mixed `write` + `read` borrows of the same variable in one call.
 - Immutability rules: rejects assigning to `let`, mutating through `read`, calling `list.push`, `map.set`/`del`, or `file.write` on `let` or `read`.
-- Concurrency isolation: rejects passing `read`/`write` references directly or nested inside `struct`/`[]T`/`map` into `spawn` or `pipe`. Rejects passing `arena` or `file` into `spawn`.
+- Concurrency isolation: rejects passing `read`/`write` references directly or nested inside `struct`/`[]T`/`map` into `spawn` or `pipe`. Rejects passing `arena` or `file` into `spawn` or `pipe`, also inside a list: they stay in the task that made them.
 - Error handling enforcement: rejects using a `T!` value in `let`/`var` (without `else`), expressions, `print`, `STMT_EXPR`, or returning it from a non-fallible function; rejects `fail(...)` outside `-> T!`.
+- Programs: `build` and `run` need a `main` function without inputs. `check` and `emit` accept code without one, so a file or folder can hold only helpers.
 - Structural safety: rejects by-value recursive struct cycles (reference cycles via `read`/`write` are allowed); rejects `break`/`continue` outside loops; caps parser nesting depth at `256`.
 
 ## Runtime Guarantees (`runtime/arsenal_rt.{h,c}`)

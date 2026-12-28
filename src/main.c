@@ -251,6 +251,20 @@ static Program *load_and_check(const char *path) {
     return prog;
 }
 
+/* Only a program that will run needs 'main'. Other code can still be checked
+ * and turned into C. */
+static bool can_start(const Program *prog, const char *path) {
+    for (size_t i = 0; i < prog->fn_count; i++) {
+        const FnDecl *fn = prog->fns[i];
+        if (fn->name_len != 4 || memcmp(fn->name, "main", 4) != 0) continue;
+        if (fn->param_count == 0) return true;
+        fprintf(stderr, "%s:%d:%d: error: 'main' cannot take inputs\n", path, fn->line, fn->col);
+        return false;
+    }
+    fprintf(stderr, "%s: error: a program needs a 'main' function\n", path);
+    return false;
+}
+
 static int build_binary(const char *argv0, const Program *prog, const char *out_path) {
     char rt_dir[512];
     if (!get_runtime_dir(argv0, rt_dir, sizeof(rt_dir))) {
@@ -353,12 +367,16 @@ int main(int argc, char **argv) {
             free_program(prog);
             return 1;
         }
-        int rc = build_binary(argv[0], prog, argv[4]);
+        int rc = can_start(prog, path) ? build_binary(argv[0], prog, argv[4]) : 1;
         free_program(prog);
         return rc;
     }
 
     if (strcmp(cmd, "run") == 0) {
+        if (!can_start(prog, path)) {
+            free_program(prog);
+            return 1;
+        }
         char tmp_dir[] = "/tmp/arsenal_run_XXXXXX";
         if (!mkdtemp(tmp_dir)) {
             fprintf(stderr, "arsenal: cannot create temp directory: %s\n", strerror(errno));

@@ -92,6 +92,33 @@ expect_run_err() {
     fi
 }
 
+# Code without a usable 'main' can be checked and turned into C, but it is not a
+# program that can be built or run.
+expect_no_program() {
+    local file="$1"
+    local substr="$2"
+    local output="tests/.tmp/no_program"
+    local out
+    mkdir -p tests/.tmp
+    rm -f "$output"
+    if ! out=$("$BIN" check "$file" 2>&1); then
+        echo "FAIL no program $file: check failed: $out"
+        FAIL=$((FAIL + 1))
+    elif ! out=$("$BIN" emit "$file" | cc -std=c11 -fsyntax-only -Iruntime -x c - 2>&1); then
+        echo "FAIL no program $file: emitted C does not compile: $out"
+        FAIL=$((FAIL + 1))
+    elif out=$("$BIN" build "$file" -o "$output" 2>&1) || [ -e "$output" ] || ! grep -qF "$substr" <<<"$out"; then
+        echo "FAIL no program $file: build should fail with '$substr', got '$out'"
+        FAIL=$((FAIL + 1))
+    elif out=$("$BIN" run "$file" 2>&1) || ! grep -qF "$substr" <<<"$out"; then
+        echo "FAIL no program $file: run should fail with '$substr', got '$out'"
+        FAIL=$((FAIL + 1))
+    else
+        echo "PASS no program $file"
+        PASS=$((PASS + 1))
+    fi
+}
+
 expect_run tests/ok_borrow.ars $'42\ndone'
 expect_run tests/ok_pipe_spawn.ars $'7\n4096'
 expect_run tests/ok_gen_ref.ars $'10\n10\n10'
@@ -137,6 +164,10 @@ expect_run tests/ok_threads_save_refs.ars "0"
 expect_run_limited tests/ok_many_tasks.ars $'5000\n200\n7' 8000000
 expect_run_limited tests/ok_string_memory.ars $'1000000\n300000\nab!\nchanged!\nc!\ntrue\nv2\noldestoldest\nnewer\nabc?\nmn.\ntoo long: abcd/too long: abcd' 40000
 expect_run tests/ok_tcp.ars $'true\npong'
+
+expect_no_program tests/ok_no_main.ars "tests/ok_no_main.ars: error: a program needs a 'main' function"
+expect_no_program tests/pkg_library "tests/pkg_library: error: a program needs a 'main' function"
+expect_no_program tests/err_main_inputs.ars "tests/err_main_inputs.ars:1:1: error: 'main' cannot take inputs"
 
 expect_err tests/err_use_after_move.ars "use of moved variable"
 expect_err tests/err_move_in_loop.ars "'numbers' was moved at line 10 in an earlier round of the loop"

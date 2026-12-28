@@ -1,0 +1,4 @@
+fn helper(numbers: []int) -> int {
+    let reference = read numbers
+    return reference.len()
+}

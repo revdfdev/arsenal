@@ -6,7 +6,7 @@ Arsenal is an experimental, statically typed systems programming language and co
 
 > If an Arsenal program compiles, it never uses freed or out-of-bounds memory. Mistakes are caught by the compiler or stop the program with a clear error. No garbage collector, no lifetime annotations.
 
-**`v0.1` does not keep this promise yet.** Some programs pass the checker and then fail in the C compiler. The known failing cases are in [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise), and fixing them comes before any new feature ([ROADMAP.md](ROADMAP.md)).
+**`v0.1` does not keep this promise yet.** The known failing cases are in [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise), and fixing them comes before any new feature ([ROADMAP.md](ROADMAP.md)).
 
 > **Status:** Active `v0.1` prototype — not a release, announcement, or production-ready language. Semantics, runtime internals, and APIs are incomplete and subject to change.
 
@@ -76,9 +76,9 @@ Run it:
 Other CLI modes:
 
 ```sh
-./arsenal check main.ars         # parse and type/borrow check only
+./arsenal check main.ars         # parse and type/borrow check only (no main needed)
 ./arsenal emit  main.ars         # print generated ISO C11 to stdout
-./arsenal build main.ars -o app  # compile native binary
+./arsenal build main.ars -o app  # compile native binary (needs a main without inputs)
 ```
 
 Passing a directory compiles all regular `*.ars` files inside it (sorted alphabetically; symlinks and dotfiles ignored) as one unit:

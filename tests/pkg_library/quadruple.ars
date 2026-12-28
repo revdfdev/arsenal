@@ -1,0 +1,3 @@
+fn quadruple(value: int) -> int {
+    return double(double(value))
+}
