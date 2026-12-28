@@ -101,6 +101,29 @@ static bool str_eq(const char *a, size_t alen, const char *b, size_t blen) {
     return alen == blen && memcmp(a, b, alen) == 0;
 }
 
+/* Field names go into the C code as they are, unless they could be a C keyword
+ * or a macro there: every macro of the headers has a capital or a leading '_',
+ * except errno. The new name must not meet a field that is really called that. */
+static const char *field_prefix(const char *name, size_t len) {
+    static const char *const taken[] = {
+        "auto", "case", "char", "const", "default", "do", "double", "enum", "errno", "extern",
+        "float", "goto", "inline", "long", "register", "restrict", "short", "signed", "sizeof",
+        "static", "switch", "typedef", "union", "unsigned", "volatile", "asm", "typeof"
+    };
+    if (name[0] == '_' || (len > 4 && memcmp(name, "ars_", 4) == 0)) return "ars_f_";
+    for (size_t i = 0; i < len; i++) {
+        if (name[i] >= 'A' && name[i] <= 'Z') return "ars_f_";
+    }
+    for (size_t i = 0; i < sizeof(taken) / sizeof(taken[0]); i++) {
+        if (str_eq(name, len, taken[i], strlen(taken[i]))) return "ars_f_";
+    }
+    return "";
+}
+
+static void emit_field_name(FILE *out, const char *name, size_t len) {
+    fprintf(out, "%s%.*s", field_prefix(name, len), (int)len, name);
+}
+
 static void emit_indent(Codegen *g) {
     for (int i = 0; i < g->indent; i++) {
         fputs("    ", g->out);
@@ -542,7 +565,8 @@ static void emit_struct_helpers(Codegen *g) {
         for (size_t field_index = 0; field_index < struct_decl->field_count; field_index++) {
             const Field *field = &struct_decl->fields[field_index];
             if (emit_drop_open(g, field->type)) {
-                fprintf(out, "&s->%.*s);\n", (int)field->name_len, field->name);
+                fprintf(out, "&s->%s%.*s);\n", field_prefix(field->name, field->name_len),
+                        (int)field->name_len, field->name);
             }
         }
         fprintf(out, "}\nstatic inline ars_s_%.*s ars_move_s_%.*s(ars_s_%.*s *s) {\n    ars_s_%.*s v = *s;\n",
@@ -551,15 +575,16 @@ static void emit_struct_helpers(Codegen *g) {
         for (size_t field_index = 0; field_index < struct_decl->field_count; field_index++) {
             const Field *field = &struct_decl->fields[field_index];
             int field_len = (int)field->name_len;
+            const char *prefix = field_prefix(field->name, field->name_len);
             if (field->type->borrow != BORROW_NONE) continue;
             if (field->type->kind == TY_PIPE || field->type->kind == TY_STR) {
-                fprintf(out, "    s->%.*s = NULL;\n", field_len, field->name);
+                fprintf(out, "    s->%s%.*s = NULL;\n", prefix, field_len, field->name);
             } else if (field->type->kind == TY_STRUCT) {
-                fprintf(out, "    v.%.*s = ars_move_s_%.*s(&s->%.*s);\n", field_len, field->name,
-                        (int)field->type->name_len, field->type->name, field_len, field->name);
+                fprintf(out, "    v.%s%.*s = ars_move_s_%.*s(&s->%s%.*s);\n", prefix, field_len, field->name,
+                        (int)field->type->name_len, field->type->name, prefix, field_len, field->name);
             } else if (move_function(field->type)) {
-                fprintf(out, "    v.%.*s = %s(&s->%.*s);\n", field_len, field->name,
-                        move_function(field->type), field_len, field->name);
+                fprintf(out, "    v.%s%.*s = %s(&s->%s%.*s);\n", prefix, field_len, field->name,
+                        move_function(field->type), prefix, field_len, field->name);
             }
         }
         fprintf(out, "    return v;\n}\nstatic inline ars_s_%.*s ars_copy_s_%.*s(ars_s_%.*s v) {\n",
@@ -567,12 +592,13 @@ static void emit_struct_helpers(Codegen *g) {
         for (size_t field_index = 0; field_index < struct_decl->field_count; field_index++) {
             const Field *field = &struct_decl->fields[field_index];
             int field_len = (int)field->name_len;
+            const char *prefix = field_prefix(field->name, field->name_len);
             if (!holds_strings(g->prog, field->type)) continue;
             if (field->type->kind == TY_STR) {
-                fprintf(out, "    ars_str_retain(v.%.*s);\n", field_len, field->name);
+                fprintf(out, "    ars_str_retain(v.%s%.*s);\n", prefix, field_len, field->name);
             } else {
-                fprintf(out, "    v.%.*s = ars_copy_s_%.*s(v.%.*s);\n", field_len, field->name,
-                        (int)field->type->name_len, field->type->name, field_len, field->name);
+                fprintf(out, "    v.%s%.*s = ars_copy_s_%.*s(v.%s%.*s);\n", prefix, field_len, field->name,
+                        (int)field->type->name_len, field->type->name, prefix, field_len, field->name);
             }
         }
         fputs("    return v;\n}\n", out);
@@ -633,7 +659,9 @@ static void emit_empty_struct_helpers(Codegen *g) {
         for (size_t field_index = 0; field_index < struct_decl->field_count; field_index++) {
             const Field *field = &struct_decl->fields[field_index];
             if (!holds_container(g->prog, field->type)) continue;
-            fprintf(g->out, "    v.%.*s = ", (int)field->name_len, field->name);
+            fputs("    v.", g->out);
+            emit_field_name(g->out, field->name, field->name_len);
+            fputs(" = ", g->out);
             if (field->type->kind == TY_LIST) {
                 emit_empty_list(g, field->type->elem);
             } else if (field->type->kind == TY_MAP) {
@@ -1213,7 +1241,9 @@ static void emit_expression(Codegen *g, const Expr *e) {
     size_t hoist_start = g->hoist_count;
     switch (e->kind) {
         case EXPR_INT:
-            fprintf(out, "%lldLL", (long long)e->as.int_val);
+            /* C has no literal for the smallest number. */
+            if (e->as.int_val == INT64_MIN) fputs("(-9223372036854775807LL - 1)", out);
+            else fprintf(out, "%lldLL", (long long)e->as.int_val);
             break;
         case EXPR_BOOL:
             fputs(e->as.bool_val ? "true" : "false", out);
@@ -1342,8 +1372,8 @@ static void emit_expression(Codegen *g, const Expr *e) {
                 } else if (holds_strings(g->prog, field_type)) {
                     fprintf(out, "ars_copy_s_%.*s", (int)field_type->name_len, field_type->name);
                 }
-                fprintf(out, "(_ars_t%d.%.*s), ars_drop_s_%.*s(&_ars_t%d), _ars_t%d)", object_id,
-                        (int)e->as.field.len, e->as.field.name,
+                fprintf(out, "(_ars_t%d.%s%.*s), ars_drop_s_%.*s(&_ars_t%d), _ars_t%d)", object_id,
+                        field_prefix(e->as.field.name, e->as.field.len), (int)e->as.field.len, e->as.field.name,
                         (int)struct_type->name_len, struct_type->name, object_id, field_id);
             } else if (obj->resolved_type && obj->resolved_type->borrow != BORROW_NONE && obj->resolved_type->is_gen) {
                 fputs("((", out);
@@ -1351,7 +1381,8 @@ static void emit_expression(Codegen *g, const Expr *e) {
                 emit_type_base(out, obj->resolved_type);
                 fputs(" *)ars_gen_deref(", out);
                 emit_expr(g, obj);
-                fprintf(out, "))->%.*s", (int)e->as.field.len, e->as.field.name);
+                fputs("))->", out);
+                emit_field_name(out, e->as.field.name, e->as.field.len);
             } else {
                 bool is_ptr = (obj->resolved_type && obj->resolved_type->borrow != BORROW_NONE);
                 /* In C, &(x)->field means the address of the field. */
@@ -1360,7 +1391,7 @@ static void emit_expression(Codegen *g, const Expr *e) {
                 emit_expr(g, obj);
                 if (is_address) fputc(')', out);
                 fputs(is_ptr ? "->" : ".", out);
-                fprintf(out, "%.*s", (int)e->as.field.len, e->as.field.name);
+                emit_field_name(out, e->as.field.name, e->as.field.len);
             }
             break;
         }
@@ -1415,10 +1446,13 @@ static void emit_expression(Codegen *g, const Expr *e) {
                 }
             }
             fprintf(out, "(ars_s_%.*s){", (int)e->as.struct_lit.name_len, e->as.struct_lit.name);
+            if (e->as.struct_lit.init_count == 0) fputc('0', out);
             for (size_t i = 0; i < e->as.struct_lit.init_count; i++) {
                 if (i > 0) fputs(", ", out);
                 const FieldInit *fi = &e->as.struct_lit.inits[i];
-                fprintf(out, ".%.*s = ", (int)fi->name_len, fi->name);
+                fputc('.', out);
+                emit_field_name(out, fi->name, fi->name_len);
+                fputs(" = ", out);
                 emit_move_expr(g, fi->value, fi->value->resolved_type);
             }
             fputc('}', out);
@@ -2290,8 +2324,11 @@ bool emit_c11(const Program *prog, FILE *out) {
         for (size_t f = 0; f < sd->field_count; f++) {
             fputs("    ", out);
             emit_type(out, sd->fields[f].type);
-            fprintf(out, " %.*s;\n", (int)sd->fields[f].name_len, sd->fields[f].name);
+            fputc(' ', out);
+            emit_field_name(out, sd->fields[f].name, sd->fields[f].name_len);
+            fputs(";\n", out);
         }
+        if (sd->field_count == 0) fputs("    char ars_empty; /* C structs need a field */\n", out);
         fputs("};\n\n", out);
     }
 

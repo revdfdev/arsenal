@@ -624,6 +624,10 @@ static bool validate_pipe_element(Checker *c, const TypeRef *elem, int line, int
 static bool validate_type_ref(Checker *c, const TypeRef *t, bool allow_borrow,
                               int line, int col) {
     if (!t) return false;
+    if (t->kind == TY_VOID) {
+        fail_at(c, line, col, "'void' is only for a function that returns nothing");
+        return false;
+    }
     if (!allow_borrow && t->borrow != BORROW_NONE) {
         fail_at(c, line, col, "borrow types ('read'/'write') cannot be stored here");
         return false;
@@ -2280,7 +2284,9 @@ static void mark_escaping_borrows(Program *prog) {
     free(ec.bindings);
 }
 
-static bool struct_has_value_cycle(Checker *c, size_t idx, unsigned char *state) {
+/* Adds each struct to 'ordered' after the structs it contains: C needs them first. */
+static bool struct_has_value_cycle(Checker *c, size_t idx, unsigned char *state,
+                                   StructDecl **ordered, size_t *ordered_count) {
     if (state[idx] == 1) return true;
     if (state[idx] == 2) return false;
     state[idx] = 1;
@@ -2291,13 +2297,14 @@ static bool struct_has_value_cycle(Checker *c, size_t idx, unsigned char *state)
             for (size_t j = 0; j < c->prog->struct_count; j++) {
                 if (str_eq(c->prog->structs[j]->name, c->prog->structs[j]->name_len,
                            ft->name, ft->name_len)) {
-                    if (struct_has_value_cycle(c, j, state)) return true;
+                    if (struct_has_value_cycle(c, j, state, ordered, ordered_count)) return true;
                     break;
                 }
             }
         }
     }
     state[idx] = 2;
+    ordered[(*ordered_count)++] = sd;
     return false;
 }
 
@@ -2320,6 +2327,14 @@ bool check_program(Program *prog, CheckError *err) {
             }
         }
         for (size_t f = 0; f < sd->field_count; f++) {
+            for (size_t earlier = 0; earlier < f; earlier++) {
+                if (!str_eq(sd->fields[f].name, sd->fields[f].name_len,
+                            sd->fields[earlier].name, sd->fields[earlier].name_len)) continue;
+                fail_at(&c, sd->fields[f].line, sd->fields[f].col,
+                        "field '%.*s' already declared in this struct",
+                        (int)sd->fields[f].name_len, sd->fields[f].name);
+                goto done;
+            }
             if (!validate_type_ref(&c, sd->fields[f].type, true,
                                    sd->fields[f].line, sd->fields[f].col)) {
                 goto done;
@@ -2333,17 +2348,22 @@ bool check_program(Program *prog, CheckError *err) {
     /* 1b. Reject by-value recursive struct cycles (read/write ref cycles are allowed). */
     if (prog->struct_count > 0) {
         unsigned char *state = xcalloc(prog->struct_count, 1);
+        StructDecl **ordered = xcalloc(prog->struct_count, sizeof(StructDecl *));
+        size_t ordered_count = 0;
         for (size_t i = 0; i < prog->struct_count; i++) {
-            if (struct_has_value_cycle(&c, i, state)) {
+            if (state[i] == 0 && struct_has_value_cycle(&c, i, state, ordered, &ordered_count)) {
                 StructDecl *sd = prog->structs[i];
                 fail_at(&c, sd->line, sd->col,
                         "recursive struct '%.*s' cannot contain itself by value (use 'read'/'write')",
                         (int)sd->name_len, sd->name);
                 free(state);
+                free(ordered);
                 goto done;
             }
         }
+        memcpy(prog->structs, ordered, prog->struct_count * sizeof(StructDecl *));
         free(state);
+        free(ordered);
     }
 
     /* 2. Validate function signatures (returned borrows become generational refs) */
@@ -2363,7 +2383,7 @@ bool check_program(Program *prog, CheckError *err) {
                 goto done;
             }
         }
-        if (fn->ret_type->kind != TY_VOID &&
+        if ((fn->ret_type->kind != TY_VOID || fn->ret_type->borrow != BORROW_NONE) &&
             !validate_type_ref(&c, fn->ret_type, true, fn->line, fn->col)) {
             goto done;
         }

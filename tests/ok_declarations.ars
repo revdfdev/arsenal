@@ -1,0 +1,38 @@
+struct Outer { inner: Inner, items: []Inner, label: str }
+struct Inner { char: int, double: str, errno: int, NULL: []int, _Bool: bool }
+struct Nothing { }
+struct Holder { nothing: Nothing, count: int }
+
+fn make(value: int) -> Inner {
+    var numbers = []int()
+    numbers.push(value)
+    return Inner { char: value, double: "d" + "!", errno: 2, NULL: numbers, _Bool: true }
+}
+
+fn register(inner: read Inner) -> int {
+    return inner.char + inner.errno
+}
+
+fn main() {
+    var outer = Outer { inner: make(1), items: []Inner(), label: "x" }
+    outer.items.push(make(5))
+    var alone = make(6)
+    alone.char = 7
+    print(alone.char)
+    print(outer.items[0].double)
+    print(outer.items[0].NULL.len())
+    print(outer.items[0]._Bool)
+    print(make(3).double)
+    let queue = pipe(Outer, 1)
+    queue.close()
+    print(queue.take().inner.NULL.len())
+    var nothings = []Nothing()
+    nothings.push(Nothing { })
+    print(nothings.len())
+    let holder = Holder { nothing: Nothing { }, count: 4 }
+    print(holder.count)
+    let while_ = make(8)
+    print(register(read while_))
+    print(-9223372036854775808)
+    print(-9223372036854775808 + 1)
+}

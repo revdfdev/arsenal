@@ -1,0 +1,6 @@
+fn show() -> read void {
+    return
+}
+
+fn main() {
+}

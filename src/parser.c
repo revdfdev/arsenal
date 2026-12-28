@@ -448,6 +448,15 @@ static Expr *parse_postfix(Parser *p) {
 static Expr *parse_unary(Parser *p) {
     Token t = p->cur;
     if (match(p, TOK_MINUS)) {
+        /* The smallest number: without its sign it is too big. */
+        const char smallest[] = "9223372036854775808";
+        if (check(p, TOK_INT) && p->cur.len == strlen(smallest) &&
+            memcmp(p->cur.start, smallest, p->cur.len) == 0) {
+            advance_tok(p);
+            Expr *number = new_expr(EXPR_INT, t.line, t.col);
+            number->as.int_val = INT64_MIN;
+            return number;
+        }
         if (!enter_prefix(p)) return NULL;
         Expr *op = parse_unary(p);
         p->prefixes--;

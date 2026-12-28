@@ -1,0 +1,5 @@
+fn show(x: void) {
+}
+
+fn main() {
+}
