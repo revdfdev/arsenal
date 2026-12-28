@@ -16,18 +16,42 @@ typedef struct VarEntry {
     int scope_depth;
 } VarEntry;
 
-/* Which variables may have been moved where several paths meet, such as after
- * an 'if' or at the start of the next round of a loop. */
+/* A variable that may hold a 'read'/'write' reference to another one. */
+typedef struct Link {
+    size_t variable;    /* positions in Checker.vars */
+    size_t refers_to;
+} Link;
+
+/* What may have happened where several paths meet, such as after an 'if' or at
+ * the start of the next round of a loop. */
 typedef struct MoveState {
     int *move_lines;    /* one per variable, 0 = not moved */
     size_t count;
+    Link *links;
+    size_t link_count;
     bool reachable;     /* at least one path gets here */
 } MoveState;
 
 typedef struct LoopPaths {
     MoveState next_round;   /* 'continue' and the end of the body */
     MoveState after;        /* 'break' and a false condition */
+    int scope_depth;        /* where the loop itself is */
 } LoopPaths;
+
+/* A loop that was already checked, so an outer loop need not repeat it. */
+typedef struct CheckedLoop {
+    const Stmt *loop;
+    MoveState start;        /* every state a round was checked from */
+    MoveState after;
+    struct CheckedLoop *next;
+} CheckedLoop;
+
+typedef struct DeferredCall {
+    Expr *call;
+    int *own_moves;         /* line where the call itself moves each variable, 0 = it does not */
+    size_t var_count;       /* variables declared before the 'defer' */
+    int scope_depth;
+} DeferredCall;
 
 typedef struct Checker {
     Program *prog;
@@ -38,6 +62,15 @@ typedef struct Checker {
     int scope_depth;
     int loop_depth;
     LoopPaths *loop;        /* innermost loop */
+    CheckedLoop *checked_loops;
+    Link *links;
+    size_t link_count;
+    size_t link_cap;
+    DeferredCall *defers;
+    size_t defer_count;
+    size_t defer_cap;
+    const DeferredCall *running_defer;  /* checking a deferred call where it runs */
+    const Expr *plain_read;     /* struct variable read only for a field without references */
     bool in_next_round;     /* checking a loop body again after its own moves */
     bool path_ended;        /* after 'return', 'break', 'continue' or an endless loop */
     FnDecl *cur_fn;
@@ -148,6 +181,19 @@ bool type_owns(const Program *prog, const TypeRef *type) {
     return false;
 }
 
+/* Moving a struct of plain numbers copies it, so the source keeps its value. */
+static bool is_emptied_by_move(const Checker *c, const TypeRef *type) {
+    if (type_owns(c->prog, type)) return true;
+    if (type->borrow != BORROW_NONE || type->kind != TY_STRUCT) return false;
+    const StructDecl *struct_decl = find_struct(c, type->name, type->name_len);
+    for (size_t i = 0; struct_decl && i < struct_decl->field_count; i++) {
+        const TypeRef *field_type = struct_decl->fields[i].type;
+        if (field_type->kind == TY_STR && field_type->borrow == BORROW_NONE) return true;
+        if (is_emptied_by_move(c, field_type)) return true;
+    }
+    return false;
+}
+
 static FnDecl *find_fn(const Checker *c, const char *name, size_t len) {
     for (size_t i = 0; i < c->prog->fn_count; i++) {
         FnDecl *f = c->prog->fns[i];
@@ -166,7 +212,8 @@ static Field *find_field(const StructDecl *sd, const char *name, size_t len) {
 }
 
 static VarEntry *find_var(Checker *c, const char *name, size_t len) {
-    for (size_t i = c->var_count; i > 0; i--) {
+    size_t visible = c->running_defer ? c->running_defer->var_count : c->var_count;
+    for (size_t i = visible; i > 0; i--) {
         VarEntry *v = &c->vars[i - 1];
         if (str_eq(v->name, v->len, name, len)) return v;
     }
@@ -182,6 +229,12 @@ static void pop_scope(Checker *c) {
         free_type_copy(c->vars[c->var_count - 1].type);
         c->var_count--;
     }
+    size_t kept = 0;
+    for (size_t i = 0; i < c->link_count; i++) {
+        Link link = c->links[i];
+        if (link.variable < c->var_count && link.refers_to < c->var_count) c->links[kept++] = link;
+    }
+    c->link_count = kept;
     c->scope_depth--;
 }
 
@@ -218,15 +271,63 @@ static MoveState new_move_state(const Checker *c) {
     return state;
 }
 
-/* Adds the current path to a state: moved on any path counts as moved. */
-static void record_moves(const Checker *c, MoveState *state) {
-    if (c->path_ended) return;
-    state->reachable = true;
-    for (size_t i = 0; i < state->count; i++) {
-        if (c->vars[i].is_moved && state->move_lines[i] == 0) {
-            state->move_lines[i] = c->vars[i].move_line;
-        }
+static void free_move_state(MoveState *state) {
+    free(state->move_lines);
+    free(state->links);
+}
+
+static MoveState current_state(const Checker *c) {
+    MoveState state = new_move_state(c);
+    state.reachable = !c->path_ended;
+    for (size_t i = 0; i < state.count; i++) {
+        if (c->vars[i].is_moved) state.move_lines[i] = c->vars[i].move_line;
     }
+    state.link_count = c->link_count;
+    state.links = xcalloc(state.link_count + 1, sizeof(Link));
+    if (c->link_count) memcpy(state.links, c->links, c->link_count * sizeof(Link));
+    return state;
+}
+
+static bool has_link(const Link *links, size_t count, Link link) {
+    for (size_t i = 0; i < count; i++) {
+        if (links[i].variable == link.variable && links[i].refers_to == link.refers_to) return true;
+    }
+    return false;
+}
+
+/* Adds one state to another: moved on any path counts as moved. Returns true
+ * if that added anything. The latest line is kept, so a move after a refill is
+ * not mistaken for the one before it. */
+static bool merge_state(MoveState *into, const MoveState *from) {
+    if (!from->reachable) return false;
+    bool grew = !into->reachable;
+    into->reachable = true;
+    for (size_t i = 0; i < into->count; i++) {
+        if (from->move_lines[i] != 0 && into->move_lines[i] == 0) grew = true;
+        if (from->move_lines[i] > into->move_lines[i]) into->move_lines[i] = from->move_lines[i];
+    }
+    if (from->link_count == 0) return grew;
+    if (from->link_count == into->link_count &&
+        memcmp(from->links, into->links, from->link_count * sizeof(Link)) == 0) {
+        return grew;
+    }
+    into->links = xrealloc(into->links, (into->link_count + from->link_count) * sizeof(Link));
+    size_t known = into->link_count;
+    for (size_t i = 0; i < from->link_count; i++) {
+        Link link = from->links[i];
+        if (link.variable >= into->count || link.refers_to >= into->count) continue;
+        if (has_link(into->links, known, link)) continue;
+        into->links[into->link_count++] = link;
+        grew = true;
+    }
+    return grew;
+}
+
+/* Adds the current path to a state. */
+static void record_moves(const Checker *c, MoveState *state) {
+    MoveState current = current_state(c);
+    merge_state(state, &current);
+    free_move_state(&current);
 }
 
 /* Continues checking from a recorded state. */
@@ -236,27 +337,41 @@ static void resume_from(Checker *c, const MoveState *state) {
         c->vars[i].is_moved = state->move_lines[i] != 0;
         c->vars[i].move_line = state->move_lines[i];
     }
+    if (state->link_count > c->link_cap) {
+        c->link_cap = state->link_count;
+        c->links = xrealloc(c->links, c->link_cap * sizeof(Link));
+    }
+    if (state->link_count) memcpy(c->links, state->links, state->link_count * sizeof(Link));
+    c->link_count = state->link_count;
 }
 
 static void fail_moved(Checker *c, const VarEntry *variable, int line, int col) {
-    fail_at(c, line, col,
-            c->in_next_round
-                ? "'%.*s' was moved at line %d in an earlier round of the loop"
-                : "use of moved variable '%.*s' (moved at line %d)",
-            (int)variable->len, variable->name, variable->move_line);
+    const char *message = "use of moved variable '%.*s' (moved at line %d)";
+    if (c->running_defer) {
+        message = "'%.*s' was moved at line %d, before this 'defer' runs";
+    } else if (c->in_next_round) {
+        message = "'%.*s' was moved at line %d in an earlier round of the loop";
+    }
+    fail_at(c, line, col, message, (int)variable->len, variable->name, variable->move_line);
 }
 
-static bool type_contains_borrow_rec(const Checker *c, const TypeRef *t,
+/* A deferred call may still read a moved struct that kept its value. */
+static bool is_gone(const Checker *c, const VarEntry *variable) {
+    return variable->is_moved &&
+           (!c->running_defer || is_emptied_by_move(c, variable->type));
+}
+
+static bool type_contains_borrow_rec(const Checker *c, const TypeRef *t, bool only_write,
                                      const StructDecl **visited, size_t *vis_count,
                                      size_t vis_cap) {
     if (!t) return false;
-    if (t->borrow != BORROW_NONE) return true;
+    if (t->borrow == BORROW_MUT || (t->borrow != BORROW_NONE && !only_write)) return true;
     if (t->kind == TY_LIST || t->kind == TY_PIPE) {
-        return type_contains_borrow_rec(c, t->elem, visited, vis_count, vis_cap);
+        return type_contains_borrow_rec(c, t->elem, only_write, visited, vis_count, vis_cap);
     }
     if (t->kind == TY_MAP) {
-        return type_contains_borrow_rec(c, t->key, visited, vis_count, vis_cap) ||
-               type_contains_borrow_rec(c, t->elem, visited, vis_count, vis_cap);
+        return type_contains_borrow_rec(c, t->key, only_write, visited, vis_count, vis_cap) ||
+               type_contains_borrow_rec(c, t->elem, only_write, visited, vis_count, vis_cap);
     }
     if (t->kind == TY_STRUCT) {
         StructDecl *sd = find_struct(c, t->name, t->name_len);
@@ -268,7 +383,8 @@ static bool type_contains_borrow_rec(const Checker *c, const TypeRef *t,
             visited[(*vis_count)++] = sd;
         }
         for (size_t i = 0; i < sd->field_count; i++) {
-            if (type_contains_borrow_rec(c, sd->fields[i].type, visited, vis_count, vis_cap)) {
+            if (type_contains_borrow_rec(c, sd->fields[i].type, only_write, visited,
+                                         vis_count, vis_cap)) {
                 return true;
             }
         }
@@ -279,7 +395,212 @@ static bool type_contains_borrow_rec(const Checker *c, const TypeRef *t,
 static bool type_contains_borrow(const Checker *c, const TypeRef *t) {
     const StructDecl *stack_vis[64];
     size_t vis_count = 0;
-    return type_contains_borrow_rec(c, t, stack_vis, &vis_count, 64);
+    return type_contains_borrow_rec(c, t, false, stack_vis, &vis_count, 64);
+}
+
+static bool type_contains_write(const Checker *c, const TypeRef *t) {
+    const StructDecl *stack_vis[64];
+    size_t vis_count = 0;
+    return type_contains_borrow_rec(c, t, true, stack_vis, &vis_count, 64);
+}
+
+/* --- What references refer to. A set has one bool per variable. --- */
+
+static bool *new_variable_set(const Checker *c) {
+    return xcalloc(c->var_count + 1, sizeof(bool));
+}
+
+static void add_referents(const Checker *c, const VarEntry *variable, bool *set) {
+    size_t position = (size_t)(variable - c->vars);
+    for (size_t i = 0; i < c->link_count; i++) {
+        if (c->links[i].variable == position) set[c->links[i].refers_to] = true;
+    }
+}
+
+/* Adds everything the variables in the set lead to. */
+static void follow_links(const Checker *c, bool *set) {
+    bool changed = true;
+    while (changed) {
+        changed = false;
+        for (size_t i = 0; i < c->link_count; i++) {
+            if (set[c->links[i].variable] && !set[c->links[i].refers_to]) {
+                set[c->links[i].refers_to] = true;
+                changed = true;
+            }
+        }
+    }
+}
+
+/* The variables that the references in a checked expression may refer to. */
+static void add_sources(Checker *c, const Expr *e, bool *set) {
+    if (!type_contains_borrow(c, e->resolved_type)) return;
+    switch (e->kind) {
+        case EXPR_IDENT:
+            add_referents(c, find_var(c, e->as.ident.name, e->as.ident.len), set);
+            break;
+        case EXPR_BORROW: {
+            const Expr *target = e->as.borrow.target;
+            const VarEntry *variable = find_var(c, target->as.ident.name, target->as.ident.len);
+            if (variable->type->borrow != BORROW_NONE) add_referents(c, variable, set);
+            else set[variable - c->vars] = true;
+            break;
+        }
+        case EXPR_STRUCT_LIT:
+            for (size_t i = 0; i < e->as.struct_lit.init_count; i++) {
+                add_sources(c, e->as.struct_lit.inits[i].value, set);
+            }
+            break;
+        case EXPR_FIELD:
+        case EXPR_INDEX: {
+            const Expr *object = e->kind == EXPR_FIELD ? e->as.field.object : e->as.index.object;
+            add_sources(c, object, set);
+            if (object->resolved_type->borrow != BORROW_NONE) follow_links(c, set);
+            break;
+        }
+        case EXPR_CALL:
+            /* The result may refer to anything that was lent to the call. */
+            if (e->as.call.is_method) add_sources(c, e->as.call.receiver, set);
+            for (size_t i = 0; i < e->as.call.arg_count; i++) {
+                add_sources(c, e->as.call.args[i], set);
+            }
+            follow_links(c, set);
+            break;
+        default:
+            break;
+    }
+}
+
+/* The variables that change when something is stored through an expression. */
+static void add_places(Checker *c, const Expr *e, bool *set) {
+    if (e->kind == EXPR_BORROW) e = e->as.borrow.target;
+    if (e->kind == EXPR_IDENT) {
+        const VarEntry *variable = find_var(c, e->as.ident.name, e->as.ident.len);
+        set[variable - c->vars] = true;
+        if (variable->type->borrow != BORROW_NONE) add_referents(c, variable, set);
+        return;
+    }
+    if (e->kind == EXPR_FIELD) add_places(c, e->as.field.object, set);
+    if (e->kind == EXPR_INDEX) add_places(c, e->as.index.object, set);
+    add_sources(c, e, set);
+}
+
+static void add_link(Checker *c, size_t variable, size_t refers_to) {
+    Link link = { .variable = variable, .refers_to = refers_to };
+    if (variable == refers_to || has_link(c->links, c->link_count, link)) return;
+    if (c->link_count == c->link_cap) {
+        c->link_cap = c->link_cap ? c->link_cap * 2 : 16;
+        c->links = xrealloc(c->links, c->link_cap * sizeof(Link));
+    }
+    c->links[c->link_count++] = link;
+}
+
+static void link_all(Checker *c, const bool *places, const bool *sources) {
+    for (size_t place = 0; place < c->var_count; place++) {
+        if (!places[place] || !type_contains_borrow(c, c->vars[place].type)) continue;
+        for (size_t source = 0; source < c->var_count; source++) {
+            if (sources[source]) add_link(c, place, source);
+        }
+    }
+}
+
+/* Records that a value was stored through 'object'. */
+static void link_stored_value(Checker *c, const Expr *object, const Expr *value) {
+    if (!type_contains_borrow(c, value->resolved_type)) return;
+    bool *places = new_variable_set(c);
+    bool *sources = new_variable_set(c);
+    add_places(c, object, places);
+    add_sources(c, value, sources);
+    link_all(c, places, sources);
+    free(places);
+    free(sources);
+}
+
+/* Fails if anything the set leads to was emptied by a move. 'holder' is the
+ * variable with the reference, or NULL if the reference has no name. */
+static bool check_not_emptied(Checker *c, const VarEntry *holder, bool *set, int line, int col) {
+    follow_links(c, set);
+    for (size_t i = 0; i < c->var_count; i++) {
+        const VarEntry *source = &c->vars[i];
+        if (!set[i] || !source->is_moved || !is_emptied_by_move(c, source->type)) continue;
+        const char *when = c->running_defer ? ", before this 'defer' runs" : "";
+        if (holder) {
+            fail_at(c, line, col, "'%.*s' refers to '%.*s', which was moved at line %d%s",
+                    (int)holder->len, holder->name, (int)source->len, source->name,
+                    source->move_line, when);
+        } else {
+            fail_at(c, line, col, "this refers to '%.*s', which was moved at line %d%s",
+                    (int)source->len, source->name, source->move_line, when);
+        }
+        return false;
+    }
+    return true;
+}
+
+static bool check_referents(Checker *c, const VarEntry *holder, int line, int col) {
+    if (c->link_count == 0) return true;
+    bool *set = new_variable_set(c);
+    add_referents(c, holder, set);
+    bool ok = check_not_emptied(c, holder, set, line, col);
+    free(set);
+    return ok;
+}
+
+/* Checks a place again after the value or arguments for it were evaluated,
+ * because those may have moved it. */
+static bool check_still_there(Checker *c, const Expr *e) {
+    if (e->kind == EXPR_IDENT) {
+        const VarEntry *variable = find_var(c, e->as.ident.name, e->as.ident.len);
+        if (is_gone(c, variable)) {
+            fail_moved(c, variable, e->line, e->col);
+            return false;
+        }
+        return variable->type->borrow == BORROW_NONE ||
+               check_referents(c, variable, e->line, e->col);
+    }
+    if (e->resolved_type->borrow != BORROW_NONE) {
+        bool *set = new_variable_set(c);
+        add_sources(c, e, set);
+        bool ok = check_not_emptied(c, NULL, set, e->line, e->col);
+        free(set);
+        if (!ok) return false;
+    }
+    if (e->kind == EXPR_FIELD) return check_still_there(c, e->as.field.object);
+    if (e->kind == EXPR_INDEX) return check_still_there(c, e->as.index.object);
+    return true;
+}
+
+/* After the arguments: a later one may have moved what an earlier one refers
+ * to, and the call may store a reference through a 'write' one. */
+static bool check_call_references(Checker *c, const Expr *call) {
+    if (call->as.call.is_method) {
+        if (call->as.call.arg_count == 0) return true;
+        const Expr *receiver = call->as.call.receiver;
+        if (!check_still_there(c, receiver)) return false;
+        const Expr *stored = call->as.call.args[call->as.call.arg_count - 1];
+        link_stored_value(c, receiver, stored);
+        return true;
+    }
+    bool has_reference = false;
+    for (size_t i = 0; i < call->as.call.arg_count; i++) {
+        if (type_contains_borrow(c, call->as.call.args[i]->resolved_type)) has_reference = true;
+    }
+    if (!has_reference) return true;
+
+    bool *sources = new_variable_set(c);
+    bool *places = new_variable_set(c);
+    for (size_t i = 0; i < call->as.call.arg_count; i++) {
+        const Expr *argument = call->as.call.args[i];
+        add_sources(c, argument, sources);
+        if (type_contains_write(c, argument->resolved_type)) add_places(c, argument, places);
+    }
+    bool ok = check_not_emptied(c, NULL, sources, call->line, call->col);
+    if (ok) {
+        follow_links(c, places);
+        link_all(c, places, sources);
+    }
+    free(sources);
+    free(places);
+    return ok;
 }
 
 static bool validate_type_ref(Checker *c, const TypeRef *t, bool allow_borrow,
@@ -412,7 +733,27 @@ static bool check_call_aliasing(Checker *c, Expr **args, size_t arg_count) {
     return ok;
 }
 
+/* Is this a field without references, read from a struct variable? Then it does
+ * not matter what the other fields refer to. */
+static bool reads_plain_field(Checker *c, const Expr *e) {
+    const Expr *object = e->as.field.object;
+    if (object->kind != EXPR_IDENT) return false;
+    const VarEntry *variable = find_var(c, object->as.ident.name, object->as.ident.len);
+    if (!variable || variable->type->kind != TY_STRUCT || variable->type->borrow != BORROW_NONE) return false;
+    const StructDecl *struct_decl = find_struct(c, variable->type->name, variable->type->name_len);
+    const Field *field = struct_decl ? find_field(struct_decl, e->as.field.name, e->as.field.len) : NULL;
+    return field && !type_contains_borrow(c, field->type);
+}
+
+static TypeRef *check_expr_kind(Checker *c, Expr *e, bool consume_move);
+
 static TypeRef *check_expr(Checker *c, Expr *e, bool consume_move) {
+    TypeRef *type = check_expr_kind(c, e, consume_move);
+    if (type && e->kind == EXPR_CALL && !check_call_references(c, e)) return NULL;
+    return type;
+}
+
+static TypeRef *check_expr_kind(Checker *c, Expr *e, bool consume_move) {
     if (!e || c->err->has_error) return NULL;
 
     switch (e->kind) {
@@ -514,10 +855,11 @@ static TypeRef *check_expr(Checker *c, Expr *e, bool consume_move) {
                         (int)e->as.ident.len, e->as.ident.name);
                 return NULL;
             }
-            if (v->is_moved) {
+            if (is_gone(c, v)) {
                 fail_moved(c, v, e->line, e->col);
                 return NULL;
             }
+            if (e != c->plain_read && !check_referents(c, v, e->line, e->col)) return NULL;
             TypeRef *res = clone_type(v->type);
             if (consume_move && is_move_type(v->type)) {
                 v->is_moved = true;
@@ -539,10 +881,11 @@ static TypeRef *check_expr(Checker *c, Expr *e, bool consume_move) {
                         (int)target->as.ident.len, target->as.ident.name);
                 return NULL;
             }
-            if (v->is_moved) {
+            if (is_gone(c, v)) {
                 fail_moved(c, v, e->line, e->col);
                 return NULL;
             }
+            if (!check_referents(c, v, e->line, e->col)) return NULL;
             if (e->as.borrow.kind == BORROW_MUT) {
                 if (v->type->borrow == BORROW_VIEW) {
                     fail_at(c, e->line, e->col,
@@ -654,6 +997,7 @@ static TypeRef *check_expr(Checker *c, Expr *e, bool consume_move) {
         }
 
         case EXPR_FIELD: {
+            if (reads_plain_field(c, e)) c->plain_read = e->as.field.object;
             TypeRef *ot = check_expr(c, e->as.field.object, false);
             if (!ot) return NULL;
             if (ot->can_fail) {
@@ -1225,40 +1569,74 @@ static void check_loop_round(Checker *c, Stmt *s) {
     record_moves(c, &c->loop->next_round);
 }
 
+static CheckedLoop *find_checked_loop(const Checker *c, const Stmt *loop) {
+    if (!c->loop) return NULL; /* only an outer loop repeats one */
+    for (CheckedLoop *checked = c->checked_loops; checked; checked = checked->next) {
+        if (checked->loop == loop) return checked;
+    }
+    return NULL;
+}
+
+/* Checks the body again until a round adds no new moves or references. */
 static void check_loop(Checker *c, Stmt *s) {
-    LoopPaths paths = { .next_round = new_move_state(c), .after = new_move_state(c) };
+    CheckedLoop *checked = find_checked_loop(c, s);
+    if (checked) {
+        MoveState entry = current_state(c);
+        bool grew = merge_state(&checked->start, &entry);
+        free_move_state(&entry);
+        if (!grew) {
+            resume_from(c, &checked->after);
+            return;
+        }
+        resume_from(c, &checked->start);
+    } else {
+        checked = xcalloc(1, sizeof(CheckedLoop));
+        checked->loop = s;
+        checked->start = current_state(c);
+        checked->after = new_move_state(c);
+        checked->next = c->checked_loops;
+        c->checked_loops = checked;
+    }
+
+    LoopPaths paths = {
+        .next_round = new_move_state(c), .after = checked->after, .scope_depth = c->scope_depth
+    };
     LoopPaths *outer_loop = c->loop;
     bool outer_next_round = c->in_next_round;
-    MoveState entry = new_move_state(c);
-    record_moves(c, &entry);
-
     c->loop = &paths;
     c->loop_depth++;
     check_loop_round(c, s);
-
-    /* A move in the body matters to the next round, so check it once more.
-     * When an outer loop is already in its second check, the first one covered
-     * this loop's own moves. Repeating it would double the work per level. */
-    bool moved_in_body = false;
-    for (size_t i = 0; i < entry.count; i++) {
-        if (entry.move_lines[i] == 0 && paths.next_round.move_lines[i] != 0) moved_in_body = true;
-    }
-    if (moved_in_body && !outer_next_round && !c->err->has_error) {
-        MoveState next_round = paths.next_round;
-        paths.next_round = new_move_state(c);
-        resume_from(c, &next_round);
+    while (!c->err->has_error && merge_state(&checked->start, &paths.next_round)) {
+        resume_from(c, &checked->start);
         c->in_next_round = true;
         check_loop_round(c, s);
-        free(next_round.move_lines);
     }
-
     c->loop_depth--;
     c->loop = outer_loop;
     c->in_next_round = outer_next_round;
-    resume_from(c, &paths.after);
-    free(entry.move_lines);
-    free(paths.next_round.move_lines);
-    free(paths.after.move_lines);
+    checked->after = paths.after;
+    resume_from(c, &checked->after);
+    free_move_state(&paths.next_round);
+}
+
+/* Checks a call again where it runs, with the moves made since the 'defer'. */
+static void check_deferred_call(Checker *c, const DeferredCall *deferred) {
+    for (size_t i = 0; i < deferred->var_count; i++) {
+        VarEntry *variable = &c->vars[i];
+        if (variable->is_moved && variable->move_line == deferred->own_moves[i]) variable->is_moved = false;
+    }
+    c->running_defer = deferred;
+    check_expr(c, deferred->call, false);
+    c->running_defer = NULL;
+}
+
+/* Checks the calls that run when the current path leaves the scopes from
+ * 'min_depth' inward, last one first. */
+static void check_leaving(Checker *c, int min_depth) {
+    if (c->path_ended) return;
+    for (size_t i = c->defer_count; i > 0 && c->defers[i - 1].scope_depth >= min_depth; i--) {
+        check_deferred_call(c, &c->defers[i - 1]);
+    }
 }
 
 static void check_stmt(Checker *c, Stmt *s) {
@@ -1289,7 +1667,7 @@ static void check_stmt(Checker *c, Stmt *s) {
                 check_block(c, s->as.var_decl.err_block);
                 pop_scope(c);
                 resume_from(c, &on_success); /* the handler always returns */
-                free(on_success.move_lines);
+                free_move_state(&on_success);
                 if (c->err->has_error) return;
                 if (!block_always_returns(s->as.var_decl.err_block)) {
                     fail_at(c, s->line, s->col,
@@ -1325,10 +1703,17 @@ static void check_stmt(Checker *c, Stmt *s) {
                     return;
                 }
             }
+            bool *sources = new_variable_set(c);
+            size_t source_count = c->var_count;
+            add_sources(c, s->as.var_decl.init, sources);
             declare_var(c, s->as.var_decl.name, s->as.var_decl.name_len,
                         s->as.var_decl.type ? s->as.var_decl.type : init_t,
                         s->as.var_decl.is_mut, s->line, s->col);
             c->vars[c->var_count - 1].is_gen_slot = s->as.var_decl.is_gen_slot;
+            for (size_t i = 0; i < source_count && !c->err->has_error; i++) {
+                if (sources[i]) add_link(c, c->var_count - 1, i);
+            }
+            free(sources);
             break;
         }
 
@@ -1360,6 +1745,18 @@ static void check_stmt(Checker *c, Stmt *s) {
                     }
                 }
                 v->is_moved = false;
+                bool *sources = new_variable_set(c);
+                size_t position = (size_t)(v - c->vars);
+                add_sources(c, s->as.assign.value, sources);
+                size_t kept = 0;
+                for (size_t i = 0; i < c->link_count; i++) {
+                    if (c->links[i].variable != position) c->links[kept++] = c->links[i];
+                }
+                c->link_count = kept;
+                for (size_t i = 0; i < c->var_count; i++) {
+                    if (sources[i]) add_link(c, position, i);
+                }
+                free(sources);
                 free_type_copy(target->resolved_type);
                 target->resolved_type = clone_type(v->type);
                 target->as.ident.is_gen_slot = v->is_gen_slot;
@@ -1401,6 +1798,8 @@ static void check_stmt(Checker *c, Stmt *s) {
                         s->as.assign.value->as.borrow.emit_gen_ref = true;
                     }
                 }
+                if (!check_still_there(c, obj)) return;
+                link_stored_value(c, obj, s->as.assign.value);
             } else if (target->kind == EXPR_INDEX) {
                 Expr *obj = target->as.index.object;
                 if (obj->kind == EXPR_IDENT) {
@@ -1435,6 +1834,8 @@ static void check_stmt(Checker *c, Stmt *s) {
                     fail_at(c, s->line, s->col, "list element assignment type mismatch");
                     return;
                 }
+                if (!check_still_there(c, obj)) return;
+                link_stored_value(c, obj, s->as.assign.value);
             } else {
                 fail_at(c, target->line, target->col, "invalid assignment target");
             }
@@ -1455,6 +1856,7 @@ static void check_stmt(Checker *c, Stmt *s) {
                 if (s->as.ret.value) {
                     fail_at(c, s->line, s->col, "void function cannot return a value");
                 }
+                check_leaving(c, 0);
                 c->path_ended = true;
                 return;
             }
@@ -1485,6 +1887,7 @@ static void check_stmt(Checker *c, Stmt *s) {
                     s->as.ret.value->as.borrow.emit_gen_ref = true;
                 }
             }
+            check_leaving(c, 0);
             c->path_ended = true;
             break;
         }
@@ -1508,8 +1911,8 @@ static void check_stmt(Checker *c, Stmt *s) {
             }
             record_moves(c, &after);
             resume_from(c, &after);
-            free(before.move_lines);
-            free(after.move_lines);
+            free_move_state(&before);
+            free_move_state(&after);
             break;
         }
 
@@ -1523,6 +1926,7 @@ static void check_stmt(Checker *c, Stmt *s) {
                 fail_at(c, s->line, s->col, "'break' cannot be used outside a loop");
                 return;
             }
+            check_leaving(c, c->loop->scope_depth + 1);
             record_moves(c, &c->loop->after);
             c->path_ended = true;
             break;
@@ -1532,6 +1936,7 @@ static void check_stmt(Checker *c, Stmt *s) {
                 fail_at(c, s->line, s->col, "'continue' cannot be used outside a loop");
                 return;
             }
+            check_leaving(c, c->loop->scope_depth + 1);
             record_moves(c, &c->loop->next_round);
             c->path_ended = true;
             break;
@@ -1541,7 +1946,22 @@ static void check_stmt(Checker *c, Stmt *s) {
                 fail_at(c, s->line, s->col, "'defer' expects a function or method call");
                 return;
             }
+            MoveState before = current_state(c);
             check_expr(c, s->as.defer_stmt.call, false);
+            int *own_moves = before.move_lines;
+            for (size_t i = 0; i < c->var_count; i++) {
+                bool moved_here = c->vars[i].is_moved && own_moves[i] == 0;
+                own_moves[i] = moved_here ? c->vars[i].move_line : 0;
+            }
+            free(before.links);
+            if (c->defer_count == c->defer_cap) {
+                c->defer_cap = c->defer_cap ? c->defer_cap * 2 : 8;
+                c->defers = xrealloc(c->defers, c->defer_cap * sizeof(DeferredCall));
+            }
+            c->defers[c->defer_count++] = (DeferredCall){
+                .call = s->as.defer_stmt.call, .own_moves = own_moves,
+                .var_count = c->var_count, .scope_depth = c->scope_depth
+            };
             break;
         }
 
@@ -1585,6 +2005,10 @@ static void check_block(Checker *c, Block *b) {
     push_scope(c);
     for (size_t i = 0; i < b->count && !c->err->has_error; i++) {
         check_stmt(c, b->stmts[i]);
+    }
+    check_leaving(c, c->scope_depth);
+    while (c->defer_count > 0 && c->defers[c->defer_count - 1].scope_depth == c->scope_depth) {
+        free(c->defers[--c->defer_count].own_moves);
     }
     pop_scope(c);
 }
@@ -1931,6 +2355,13 @@ bool check_program(Program *prog, CheckError *err) {
             fail_at(&c, fn->line, fn->col, "function '%.*s' can end without returning a value",
                     (int)fn->name_len, fn->name);
         }
+        while (c.checked_loops) {
+            CheckedLoop *checked = c.checked_loops;
+            c.checked_loops = checked->next;
+            free_move_state(&checked->start);
+            free_move_state(&checked->after);
+            free(checked);
+        }
     }
 
 done:
@@ -1938,5 +2369,7 @@ done:
         free_type_copy(c.vars[--c.var_count].type);
     }
     free(c.vars);
+    free(c.links);
+    free(c.defers);
     return !err->has_error;
 }

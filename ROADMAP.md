@@ -39,7 +39,7 @@ These tests cover each feature on its own. What is known to fail is listed in [B
 
 ## 2. Next: Keep It in Long-Running Programs
 
-- **First:** move checks from run time to compile time where the compiler can prove them, starting with saved references and `defer` that outlive a move. The run-time check stays for the rest.
+- **First:** move checks from run time to compile time where the compiler can prove them. Saved references and `defer` that outlive a move are done. The run-time check stays for the rest.
 - Retry `EINTR` in `ars_sock_read` (matching `ars_sock_write`).
 - Add a fuzzing harness (AFL++ / libFuzzer) for `lexer.c`, `parser.c`, and `checker.c`.
 

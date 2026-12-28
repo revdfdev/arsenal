@@ -1,0 +1,12 @@
+struct Person { name: str }
+
+fn greet(person: Person) {
+    print(person.name)
+}
+
+fn main() {
+    let person = Person { name: "Asha" }
+    let reference = read person
+    greet(person)
+    print(reference.name)
+}

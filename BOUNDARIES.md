@@ -14,8 +14,6 @@ No double free or use-after-free is known at the moment. The tests do not cover 
 
 No leak is known in the tests either.
 
-A moved variable can still be seen through a `defer` or a stored reference. After `defer show(read numbers)` or `let reference = read numbers`, moving `numbers` compiles, and the call or reference then sees an empty list. A deferred `file.write` on a moved file is lost without an error. No freed memory is used.
-
 These types and calls pass the checker, then fail in the C compiler: `[][]int`, `pipe([]int)`, passing a stored `write` reference to a `write` parameter, and a program with no `main`.
 
 ## Frozen Syntax Decisions
@@ -32,7 +30,8 @@ These types and calls pass the checker, then fail in the C compiler: `[][]int`, 
 ## Compile-Time Guarantees (`src/checker.c`, `src/parser.c`)
 
 - Static typing for all bindings, fields, parameters, return values, and builtins.
-- Move tracking on `struct`, `arena`, `[]T`, `map[K]V`, `file`, and `sock`; using a moved variable directly is rejected on every path: straight-line code, `if`/`else` branches, and later rounds of a loop. `defer` and stored references are not covered yet (see above). Moving an owned value out of a struct field, list element, or map value is rejected: use it in place (`b.xs[0]`) or borrow the whole struct (`read b`). Pipes are shared, so they can be taken out. A struct that owns something can be stored in a map but not read back with `get` yet. A non-void function must return on every path.
+- Move tracking on `struct`, `arena`, `[]T`, `map[K]V`, `file`, and `sock`; using a moved variable directly is rejected on every path: straight-line code, `if`/`else` branches, and later rounds of a loop. The same goes for a `defer` that runs after the move and for a saved reference used after it; a reference that is not used again, or a variable that is refilled first, is fine. Moving an owned value out of a struct field, list element, or map value is rejected: use it in place (`b.xs[0]`) or borrow the whole struct (`read b`). Pipes are shared, so they can be taken out. A struct that owns something can be stored in a map but not read back with `get` yet. A non-void function must return on every path.
+- Saved references are tracked through variables, structs, and calls. The checker is careful where it cannot know: a reference returned by a function may refer to anything lent to that function, and assigning a reference field keeps what the field referred to before (build a new struct to replace it). So a few safe programs are rejected.
 - Call-site aliasing rules: rejects two `write` borrows or mixed `write` + `read` borrows of the same variable in one call.
 - Immutability rules: rejects assigning to `let`, mutating through `read`, calling `list.push`, `map.set`/`del`, or `file.write` on `let` or `read`.
 - Concurrency isolation: rejects passing `read`/`write` references directly or nested inside `struct`/`[]T`/`map` into `spawn` or `pipe`. Rejects passing `arena` or `file` into `spawn`.

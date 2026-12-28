@@ -1,0 +1,12 @@
+fn keep(log: file) {
+    print("kept")
+}
+
+fn main() {
+    var log = open_file("tests/.tmp/moved_file.txt", "w") else err {
+        print(err)
+        return
+    }
+    defer log.write("last line")
+    keep(log)
+}

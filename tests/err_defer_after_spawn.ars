@@ -1,0 +1,23 @@
+fn make_numbers() -> []int {
+    var numbers = []int()
+    numbers.push(1)
+    return numbers
+}
+
+fn consume(numbers: []int) -> int {
+    return numbers.len()
+}
+
+fn show(numbers: read []int) {
+    print(numbers.len())
+}
+
+fn work(numbers: []int) {
+    print(numbers.len())
+}
+
+fn main() {
+    let numbers = make_numbers()
+    defer show(read numbers)
+    spawn work(numbers)
+}

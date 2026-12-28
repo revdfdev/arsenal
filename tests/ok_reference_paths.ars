@@ -1,0 +1,90 @@
+fn make_numbers() -> []int {
+    var numbers = []int()
+    numbers.push(1)
+    return numbers
+}
+
+fn consume(numbers: []int) -> int {
+    return numbers.len()
+}
+
+fn show(numbers: read []int) {
+    print(numbers.len())
+}
+
+struct Point { size: int, height: int }
+struct Holder { reference: read []int, count: int }
+
+fn move_point(point: Point) {
+    print(point.size)
+}
+
+fn show_point(point: read Point) {
+    print(point.height)
+}
+
+fn move_in_one_path(early: bool) -> int {
+    let numbers = make_numbers()
+    let reference = read numbers
+    if early {
+        return consume(numbers)
+    }
+    return reference.len() + 10
+}
+
+fn refill_before_defer() {
+    var numbers = make_numbers()
+    defer show(read numbers)
+    print(consume(numbers))
+    numbers = make_numbers()
+    numbers.push(2)
+}
+
+fn deferred_move() {
+    let numbers = make_numbers()
+    defer print(consume(numbers))
+    print("before")
+}
+
+fn plain_struct() {
+    let point = Point { size: 7, height: 8 }
+    let reference = read point
+    defer show_point(read point)
+    move_point(point)
+    print(reference.height)
+}
+
+fn main() {
+    let numbers = make_numbers()
+    let unused_later = read numbers
+    print(unused_later.len())
+    print(consume(numbers))
+
+    print(move_in_one_path(true) + move_in_one_path(false))
+    refill_before_defer()
+    deferred_move()
+    plain_struct()
+
+    let first = make_numbers()
+    var second = make_numbers()
+    second.push(2)
+    var reference = read first
+    print(reference.len())
+    reference = read second
+    print(consume(first))
+    print(reference.len())
+
+    let third = make_numbers()
+    let holder = Holder { reference: read third, count: 9 }
+    print(consume(third))
+    print(holder.count)
+
+    var round = 0
+    for round < 2 {
+        let fresh = make_numbers()
+        let fresh_reference = read fresh
+        print(fresh_reference.len())
+        print(consume(fresh))
+        round = round + 1
+    }
+}

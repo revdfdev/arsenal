@@ -1,0 +1,28 @@
+fn make_numbers() -> []int {
+    var numbers = []int()
+    numbers.push(1)
+    return numbers
+}
+
+fn consume(numbers: []int) -> int {
+    return numbers.len()
+}
+
+fn show(numbers: read []int) {
+    print(numbers.len())
+}
+
+struct Holder { reference: read []int }
+
+fn point_at(holder: write Holder, numbers: read []int) {
+    holder.reference = read numbers
+}
+
+fn main() {
+    let numbers = make_numbers()
+    let other = make_numbers()
+    var holder = Holder { reference: read other }
+    point_at(write holder, read numbers)
+    print(consume(numbers))
+    print(holder.reference.len())
+}

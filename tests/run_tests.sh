@@ -108,6 +108,7 @@ expect_run tests/ok_eval_order.ars $'2\n7\n7\n7\n1\n2\n7\n5'
 expect_run tests/ok_eval_order_refs.ars $'2\n2\na-ba\ntrue\n3\ntrue\n18\n4\n7\nab'
 expect_fast_check tests/ok_nested_loops.ars
 expect_run tests/ok_move_paths.ars $'3\n12\n1\n21\n5\n1\n1\n1\n1\n1'
+expect_run tests/ok_reference_paths.ars $'1\n1\n12\n1\n2\nbefore\n1\n7\n8\n8\n1\n1\n2\n1\n9\n1\n1\n1\n1'
 expect_run tests/ok_pipe_shared_field.ars $'5\n6'
 expect_run tests/ok_copy_plain_struct.ars $'2\na'
 expect_run tests/ok_gen_list_ref.ars $'2\n22'
@@ -132,6 +133,21 @@ expect_err tests/err_move_in_loop.ars "'numbers' was moved at line 10 in an earl
 expect_err tests/err_move_before_continue.ars "in an earlier round of the loop"
 expect_err tests/err_move_in_one_branch.ars "use of moved variable 'numbers'"
 expect_err tests/err_move_before_break.ars "use of moved variable 'numbers'"
+expect_err tests/err_defer_after_move.ars "'numbers' was moved at line 18, before this 'defer' runs"
+expect_err tests/err_defer_after_return.ars "before this 'defer' runs"
+expect_err tests/err_defer_after_spawn.ars "before this 'defer' runs"
+expect_err tests/err_defer_before_break.ars "before this 'defer' runs"
+expect_err tests/err_defer_saved_reference.ars "before this 'defer' runs"
+expect_err tests/err_defer_write_moved_file.ars "'log' was moved at line 11, before this 'defer' runs"
+expect_err tests/err_reference_after_move.ars "'reference' refers to 'numbers', which was moved at line 18"
+expect_err tests/err_reference_in_struct.ars "'holder' refers to 'numbers', which was moved at line"
+expect_err tests/err_reference_from_function.ars "refers to 'numbers', which was moved at line"
+expect_err tests/err_reference_in_branch.ars "refers to 'numbers', which was moved at line"
+expect_err tests/err_reference_next_round.ars "'first' refers to 'numbers', which was moved at line"
+expect_err tests/err_reference_same_call.ars "refers to 'numbers', which was moved at line"
+expect_err tests/err_reference_stored_by_function.ars "refers to 'numbers', which was moved at line"
+expect_err tests/err_reference_struct_text.ars "'reference' refers to 'person', which was moved at line"
+expect_err tests/err_push_after_move.ars "use of moved variable 'numbers'"
 expect_err tests/err_missing_return.ars "function 'size' can end without returning a value"
 expect_err tests/err_missing_return_loop.ars "can end without returning a value"
 expect_err tests/err_missing_return_after_loop.ars "function 'find' can end without returning a value"
