@@ -220,6 +220,9 @@ static int ensure_gen_pool(Codegen *g, TypeRef *t) {
     return id;
 }
 
+/* The type of the error in 'else err'. */
+static TypeRef message_type = { .kind = TY_STR };
+
 static void collect_gen_pools_stmt(Codegen *g, Stmt *s);
 
 static void collect_gen_pools_block(Codegen *g, Block *b) {
@@ -234,6 +237,8 @@ static void collect_gen_pools_stmt(Codegen *g, Stmt *s) {
     switch (s->kind) {
         case STMT_LET:
         case STMT_VAR:
+            if (s->as.var_decl.err_is_gen_slot) ensure_gen_pool(g, &message_type);
+            collect_gen_pools_block(g, s->as.var_decl.err_block);
             if (s->as.var_decl.is_gen_slot) {
                 TypeRef *ty = s->as.var_decl.type ? s->as.var_decl.type
                                                   : s->as.var_decl.init->resolved_type;
@@ -291,6 +296,29 @@ static void emit_local(FILE *out, const ScopeItem *local) {
 
 static void emit_variable(const Codegen *g, const Expr *identifier) {
     emit_local(g->out, find_local(g, identifier->as.ident.name, identifier->as.ident.len));
+}
+
+/* Moves a parameter or error message to a slot that saved references can refer
+ * to. From here on its name means the slot. A shared string or pipe gets one
+ * more user, because the slot releases it. */
+static void move_to_slot(Codegen *g, const ScopeItem *source, TypeRef *type, bool is_shared) {
+    ScopeItem slot = new_local(g, source->name, source->len, type);
+    slot.is_gen_slot = true;
+    slot.gen_pool_id = ensure_gen_pool(g, type);
+    emit_indent(g);
+    fputs("ArsGenRef ", g->out);
+    emit_local(g->out, &slot);
+    fprintf(g->out, " = ars_gen_alloc(&_ars_gp_%d);\n", slot.gen_pool_id);
+    emit_indent(g);
+    fputs("*((", g->out);
+    emit_type_base(g->out, type);
+    fputs(" *)ars_gen_deref(", g->out);
+    emit_local(g->out, &slot);
+    fprintf(g->out, ")) = %s(",
+            !is_shared ? "" : type->kind == TY_PIPE ? "ars_pipe_retain" : "ars_str_retain");
+    emit_local(g->out, source);
+    fputs(");\n", g->out);
+    push_local(g, slot);
 }
 
 static void push_defer(Codegen *g, const Expr *call) {
@@ -720,10 +748,24 @@ static void emit_stored_str(Codegen *g, const Expr *expression) {
     if (expression->kind != EXPR_STR) fputc(')', g->out);
 }
 
+/* Is the value of this expression a saved reference, not a plain pointer? */
+static bool gives_saved_reference(const Expr *e) {
+    if (!e->resolved_type || e->resolved_type->borrow == BORROW_NONE) return false;
+    return e->kind == EXPR_BORROW ? e->as.borrow.emit_gen_ref : e->resolved_type->is_gen;
+}
+
 static void emit_move_expr(Codegen *g, const Expr *e, const TypeRef *ty) {
     FILE *out = g->out;
     if (find_hoist(g, e)) {
         emit_expr(g, e);
+        return;
+    }
+    if (ty && ty->borrow != BORROW_NONE && !ty->is_gen && gives_saved_reference(e)) {
+        fputs(ty->borrow == BORROW_VIEW ? "((const " : "((", out);
+        emit_type_base(out, ty);
+        fputs(" *)ars_gen_deref(", out);
+        emit_expr(g, e);
+        fputs("))", out);
         return;
     }
     if (ty && ty->kind == TY_STR && ty->borrow == BORROW_NONE) {
@@ -874,7 +916,8 @@ static bool borrows_strings(const FnDecl *fn) {
 
 /* A user function's pipe parameter is borrowed, so it is not retained. */
 static bool param_moves(const FnDecl *fn, const TypeRef *type) {
-    if (type->kind == TY_STR && type->borrow == BORROW_NONE) return !borrows_strings(fn);
+    if (type->borrow != BORROW_NONE) return true;
+    if (type->kind == TY_STR) return !borrows_strings(fn);
     return type->kind != TY_PIPE;
 }
 
@@ -1395,6 +1438,10 @@ static void emit_spawn_helpers_block(Codegen *g, const Block *b) {
 static void emit_spawn_helpers_stmt(Codegen *g, const Stmt *s) {
     if (!s) return;
     switch (s->kind) {
+        case STMT_LET:
+        case STMT_VAR:
+            emit_spawn_helpers_block(g, s->as.var_decl.err_block);
+            break;
         case STMT_IF:
             emit_spawn_helpers_block(g, s->as.if_stmt.then_block);
             emit_spawn_helpers_block(g, s->as.if_stmt.else_block);
@@ -1485,7 +1532,7 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
                 fprintf(out, "const size_t _ars_temps_%d = ars_temps_mark(); /* keeps the error message */\n",
                         g->handler_depth);
                 emit_indent(g);
-                TypeRef message_type = { .kind = TY_STR };
+                size_t outer_count = g->local_count;
                 ScopeItem message = new_local(g, s->as.var_decl.err_name, s->as.var_decl.err_name_len,
                                               &message_type);
                 message.needs_cleanup = false;
@@ -1497,8 +1544,9 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
                 emit_local(out, &message);
                 fputs(";\n", out);
                 push_local(g, message);
+                if (s->as.var_decl.err_is_gen_slot) move_to_slot(g, &message, &message_type, true);
                 emit_block(g, s->as.var_decl.err_block);
-                g->local_count--;
+                g->local_count = outer_count;
                 g->handler_depth--;
                 g->indent--;
                 emit_indent(g);
@@ -1957,6 +2005,9 @@ bool emit_c11(const Program *prog, FILE *out) {
 
     /* Collect gen pools needed across program (zero emitted if unused). */
     for (size_t i = 0; i < prog->fn_count; i++) {
+        for (size_t p = 0; p < prog->fns[i]->param_count; p++) {
+            if (prog->fns[i]->params[p].is_gen_slot) ensure_gen_pool(&g, prog->fns[i]->params[p].type);
+        }
         collect_gen_pools_block(&g, prog->fns[i]->body);
     }
     for (size_t i = 0; i < g.gen_pool_count; i++) {
@@ -2034,7 +2085,7 @@ bool emit_c11(const Program *prog, FILE *out) {
             const Param *pm = &fn->params[p];
             ScopeItem local = new_local(&g, pm->name, pm->name_len, pm->type);
             local.depth = 1;
-            local.needs_cleanup = pm->type->kind != TY_PIPE &&
+            local.needs_cleanup = !pm->is_gen_slot && pm->type->kind != TY_PIPE &&
                                   (pm->type->kind != TY_STR || !borrows_strings(fn));
             push_local(&g, local);
         }
@@ -2046,6 +2097,16 @@ bool emit_c11(const Program *prog, FILE *out) {
             fprintf(stderr, "arsenal: out of memory\n");
             exit(1);
         }
+        g.depth = 1;
+        for (size_t p = 0; p < fn->param_count; p++) {
+            const Param *param = &fn->params[p];
+            if (!param->is_gen_slot) continue;
+            const ScopeItem source = *find_local(&g, param->name, param->name_len);
+            move_to_slot(&g, &source, param->type,
+                         param->type->kind == TY_PIPE ||
+                             (param->type->kind == TY_STR && borrows_strings(fn)));
+        }
+        g.depth = 0;
         emit_block(&g, fn->body);
         if (fclose(g.out) != 0 || fclose(g.declarations) != 0) {
             fprintf(stderr, "arsenal: out of memory\n");

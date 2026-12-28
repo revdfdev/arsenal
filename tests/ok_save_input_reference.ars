@@ -1,0 +1,75 @@
+struct Point { size: int }
+struct Person { name: str }
+struct Holder { reference: read []int }
+
+fn first(numbers: []int) -> int {
+    let reference = read numbers
+    return reference[0]
+}
+
+fn hold(numbers: []int, early: bool) -> int {
+    let holder = Holder { reference: read numbers }
+    if early {
+        let numbers = 7
+        return numbers
+    }
+    return holder.reference.len()
+}
+
+fn give_back(numbers: []int) -> []int {
+    let reference = read numbers
+    print(reference.len())
+    return numbers
+}
+
+fn plain(count: int, flag: bool, text: str, point: Point, person: Person) {
+    let count_reference = read count
+    let flag_reference = read flag
+    let text_reference = read text
+    let point_reference = read point
+    let person_reference = read person
+    print(count_reference)
+    print(flag_reference)
+    print(text_reference)
+    print(point_reference.size)
+    print(person_reference.name)
+    print(text + person.name)
+}
+
+fn text_only(text: str) -> str {
+    let reference = read text
+    print(reference.len())
+    return text
+}
+
+fn work(numbers: []int, results: pipe int) {
+    let reference = read numbers
+    results.send(reference[0])
+}
+
+fn make(value: int) -> []int {
+    var numbers = []int()
+    numbers.push(value)
+    return numbers
+}
+
+fn send_twice(results: pipe int) {
+    let saved = read results
+    results.send(1)
+    results.send(2)
+}
+
+fn main() {
+    let shared = pipe(int, 2)
+    send_twice(shared)
+    print(shared.take() + shared.take())
+    print(first(make(4)))
+    print(hold(make(5), true) + hold(make(5), false))
+    let returned = give_back(make(6))
+    print(returned[0])
+    plain(1, true, "a" + "b", Point { size: 2 }, Person { name: "c" + "d" })
+    print(text_only("e" + "f"))
+    let results = pipe(int, 1)
+    spawn work(make(8), results)
+    print(results.take())
+}

@@ -125,6 +125,9 @@ expect_run tests/ok_sec_fixes.ars $'a??/b\n5\ntrue\ntrue\n2'
 expect_run tests/ok_list_of_lists.ars $'190\n106\nab\n7\n8\ntrue\n1\n9'
 expect_run tests/ok_list_closes_files.ars "200"
 expect_run tests/ok_pipe_of_lists.ars $'499500\n0\n3\ntrue\nhello\nfalse'
+expect_run tests/ok_pass_saved_reference.ars $'1\n2\n2\n2\n2\n33\n6\n2\n3'
+expect_run tests/ok_save_input_reference.ars $'3\n4\n8\n1\n6\n1\ntrue\nab\n2\ncd\nabcd\n2\nef\n8'
+expect_run tests/ok_reference_in_handler.ars $'5\n3\nbad!\n4\n4\nbad!\n4\nbad!'
 expect_run tests/ok_error_union.ars $'5\ndivide by zero\n5'
 expect_run tests/ok_file_handle.ars $'true\ntrue\nline1\ntrue\nmissing ok'
 expect_run tests/ok_map.ars $'2\ntrue\n42\ntrue\nfalse\nkey not found\n7'
@@ -181,6 +184,7 @@ expect_err tests/err_file_write_immut.ars "immutable 'let' file"
 expect_err tests/err_break_outside_loop.ars "outside a loop"
 
 expect_run_err tests/err_gen_stale.ars "use after free: stale reference"
+expect_run_err tests/err_pass_stale_reference.ars "use after free: stale reference"
 expect_run_err tests/err_list_oob.ars "index out of bounds"
 expect_run_err tests/err_file_read_missing.ars "read_file: failed to open file"
 expect_run_err tests/err_div_zero.ars "division by zero"

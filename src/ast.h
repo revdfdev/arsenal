@@ -61,6 +61,7 @@ typedef struct Param {
     size_t name_len;
     TypeRef *type;
     bool is_gen;            /* true if param uses ArsGenRef */
+    bool is_gen_slot;       /* true if a by-value param is stored in an ArsGenPool slot */
     int line;
     int col;
 } Param;
@@ -228,6 +229,7 @@ struct Stmt {
             int gen_pool_id;  /* pool id inside enclosing function */
             const char *err_name; /* optional `else <err_name> { ... }` */
             size_t err_name_len;
+            bool err_is_gen_slot;
             Block *err_block;
         } var_decl;
         struct {

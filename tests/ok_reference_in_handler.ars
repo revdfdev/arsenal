@@ -1,0 +1,67 @@
+fn fails(count: int) -> int! {
+    return fail("bad" + "!")
+}
+
+fn size(text: read str) -> int {
+    return text.len()
+}
+
+fn list_in_handler() -> int {
+    let value = fails(1) else err {
+        var numbers = []int()
+        numbers.push(3)
+        let reference = read numbers
+        return reference[0]
+    }
+    return value
+}
+
+fn error_in_handler() -> str {
+    let value = fails(1) else err {
+        let reference = read err
+        print(reference)
+        print(size(reference))
+        let again = fails(2) else err {
+            let inner = read err
+            print(inner.len())
+            return err
+        }
+        return "none"
+    }
+    return "none"
+}
+
+fn pass_error_on() -> int! {
+    let err = "outer"
+    let value = fails(1) else err {
+        let reference = read err
+        print(reference.len())
+        return fail(err)
+    }
+    print(err)
+    return value
+}
+
+fn work(results: pipe int) {
+    results.send(5)
+}
+
+fn spawn_in_handler() -> int {
+    let value = fails(1) else err {
+        let results = pipe(int, 1)
+        spawn work(results)
+        return results.take()
+    }
+    return value
+}
+
+fn main() {
+    print(spawn_in_handler())
+    print(list_in_handler())
+    print(error_in_handler())
+    let value = pass_error_on() else err {
+        print(err)
+        return
+    }
+    print(value)
+}

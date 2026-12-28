@@ -1,0 +1,12 @@
+fn dangling() -> read []int {
+    var numbers = []int()
+    return read numbers
+}
+
+fn size(numbers: read []int) -> int {
+    return numbers.len()
+}
+
+fn main() {
+    print(size(dangling()))
+}

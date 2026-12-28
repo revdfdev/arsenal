@@ -1673,6 +1673,7 @@ static void check_stmt(Checker *c, Stmt *s) {
                 TypeRef *et = make_simple_type(TY_STR);
                 declare_var(c, s->as.var_decl.err_name, s->as.var_decl.err_name_len,
                             et, false, s->line, s->col);
+                c->vars[c->var_count - 1].is_gen_slot = s->as.var_decl.err_is_gen_slot;
                 free_type_copy(et);
                 check_block(c, s->as.var_decl.err_block);
                 pop_scope(c);
@@ -2030,6 +2031,7 @@ typedef struct EscapeBinding {
     size_t len;
     Stmt *var_decl;     /* non-NULL for local variable */
     Param *param;       /* non-NULL for function parameter */
+    Stmt *handler;      /* non-NULL for the error name in 'else err' */
     int depth;
 } EscapeBinding;
 
@@ -2051,7 +2053,7 @@ static FnDecl *find_fn_prog(Program *prog, const char *name, size_t len) {
     return NULL;
 }
 
-static void esc_push(EscapeCtx *ec, const char *name, size_t len, Stmt *vd, Param *pm) {
+static void esc_push(EscapeCtx *ec, const char *name, size_t len, Stmt *vd, Param *pm, Stmt *handler) {
     if (ec->count == ec->cap) {
         ec->cap = ec->cap ? ec->cap * 2 : 16;
         ec->bindings = xrealloc(ec->bindings, ec->cap * sizeof(EscapeBinding));
@@ -2060,6 +2062,7 @@ static void esc_push(EscapeCtx *ec, const char *name, size_t len, Stmt *vd, Para
     ec->bindings[ec->count].len = len;
     ec->bindings[ec->count].var_decl = vd;
     ec->bindings[ec->count].param = pm;
+    ec->bindings[ec->count].handler = handler;
     ec->bindings[ec->count].depth = ec->depth;
     ec->count++;
 }
@@ -2097,7 +2100,14 @@ static void esc_mark_expr(EscapeCtx *ec, Expr *e, bool escapes) {
                             b->var_decl->as.var_decl.is_gen_slot = true;
                             ec->changed = true;
                         }
-                        if (b->param && !b->param->is_gen) {
+                        if (b->handler && !b->handler->as.var_decl.err_is_gen_slot) {
+                            b->handler->as.var_decl.err_is_gen_slot = true;
+                            ec->changed = true;
+                        }
+                        if (b->param && b->param->type->borrow == BORROW_NONE) {
+                            if (!b->param->is_gen_slot) ec->changed = true;
+                            b->param->is_gen_slot = true;
+                        } else if (b->param && !b->param->is_gen) {
                             b->param->is_gen = true;
                             b->param->type->is_gen = true;
                             ec->changed = true;
@@ -2183,8 +2193,13 @@ static void esc_mark_stmt(EscapeCtx *ec, Stmt *s) {
         case STMT_LET:
         case STMT_VAR:
             esc_mark_expr(ec, s->as.var_decl.init, true);
-            esc_mark_block(ec, s->as.var_decl.err_block);
-            esc_push(ec, s->as.var_decl.name, s->as.var_decl.name_len, s, NULL);
+            if (s->as.var_decl.err_block) {
+                ec->depth++;
+                esc_push(ec, s->as.var_decl.err_name, s->as.var_decl.err_name_len, NULL, NULL, s);
+                esc_mark_block(ec, s->as.var_decl.err_block);
+                esc_pop_depth(ec);
+            }
+            esc_push(ec, s->as.var_decl.name, s->as.var_decl.name_len, s, NULL, NULL);
             break;
         case STMT_ASSIGN:
             esc_mark_expr(ec, s->as.assign.value, true);
@@ -2239,7 +2254,7 @@ static void mark_escaping_borrows(Program *prog) {
             ec.count = 0;
             ec.depth = 1;
             for (size_t p = 0; p < fn->param_count; p++) {
-                esc_push(&ec, fn->params[p].name, fn->params[p].name_len, NULL, &fn->params[p]);
+                esc_push(&ec, fn->params[p].name, fn->params[p].name_len, NULL, &fn->params[p], NULL);
             }
             esc_mark_block(&ec, fn->body);
         }
@@ -2358,6 +2373,7 @@ bool check_program(Program *prog, CheckError *err) {
             bool is_mut = (param->type->borrow == BORROW_MUT);
             declare_var(&c, param->name, param->name_len, param->type,
                         is_mut, param->line, param->col);
+            if (!err->has_error) c.vars[c.var_count - 1].is_gen_slot = param->is_gen_slot;
         }
         check_block(&c, fn->body);
         pop_scope(&c);
