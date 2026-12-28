@@ -264,6 +264,38 @@ expect_run_err tests/err_list_oob.ars "index out of bounds"
 expect_run_err tests/err_file_read_missing.ars "read_file: failed to open file"
 expect_run_err tests/err_div_zero.ars "division by zero"
 
+# Code that is far too long gets an error, not a crash
+expect_too_long() {
+    local name="$1"
+    local start="$2"
+    local part="$3"
+    local end="$4"
+    local message="$5"
+    local file="tests/.tmp/too_long.ars"
+    local out
+    {
+        printf 'fn main() {\n%s' "$start"
+        printf "%.0s$part" $(seq 100000)
+        printf '%s\n}\n' "$end"
+    } > "$file"
+    out=$("$BIN" check "$file" 2>&1) || true
+    if grep -qF "$message" <<< "$out"; then
+        echo "PASS too long: $name"
+        PASS=$((PASS + 1))
+    else
+        echo "FAIL too long: $name: expected '$message', got '$out'"
+        FAIL=$((FAIL + 1))
+    fi
+    rm -f "$file"
+}
+mkdir -p tests/.tmp
+expect_too_long "sum" "print(1" "+1" ")" "expression is too long"
+expect_too_long "not" "print(" "!" "true)" "expression is too long"
+expect_too_long "index" "print(x" "[0]" ")" "expression is too long"
+expect_too_long "list type" "let x = " "[]" "int()" "expression is too long"
+expect_too_long "else if" "if false { }" " else if false { }" "" "too many 'else if' branches"
+expect_too_long "brackets" "print(" "(" "1)" "maximum nesting depth exceeded"
+
 # The runtime comes from next to the compiler, never from the current folder
 planted="tests/.tmp/planted"
 mkdir -p "$planted/runtime" "$planted/bin"

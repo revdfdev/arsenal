@@ -8,6 +8,11 @@
 
 #define ARS_MAX_PARSE_DEPTH 256
 
+/* Every later step walks expressions and 'else if' chains by recursion. These
+ * keep the longest ones within the usual 8 MB stack. */
+#define ARS_MAX_EXPR_HEIGHT 10000
+#define ARS_MAX_ELSE_IFS 3000
+
 typedef struct Parser {
     Lexer lex;
     Token cur;
@@ -15,6 +20,8 @@ typedef struct Parser {
     ParseError *err;
     bool struct_lit_allowed;
     int depth;
+    int prefixes;   /* '!', '-', 'read' and types being parsed inside each other */
+    int else_ifs;   /* the same for 'else if' */
 } Parser;
 
 static void *xcalloc(size_t n, size_t sz) {
@@ -83,9 +90,26 @@ static TypeRef *new_type(TypeKind kind) {
 static Expr *new_expr(ExprKind kind, int line, int col) {
     Expr *e = xcalloc(1, sizeof(Expr));
     e->kind = kind;
+    e->height = 1;
     e->line = line;
     e->col = col;
     return e;
+}
+
+/* Counts a part of an expression in its height. A part is NULL after an error. */
+static void add_part(Parser *p, Expr *e, const Expr *part) {
+    if (!part || part->height < e->height) return;
+    e->height = part->height + 1;
+    if (e->height > ARS_MAX_EXPR_HEIGHT) fail_at(p, e->line, e->col, "expression is too long");
+}
+
+static bool enter_prefix(Parser *p) {
+    if (p->prefixes >= ARS_MAX_EXPR_HEIGHT) {
+        fail_at(p, p->cur.line, p->cur.col, "expression is too long");
+        return false;
+    }
+    p->prefixes++;
+    return true;
 }
 
 static Stmt *new_stmt(StmtKind kind, int line, int col) {
@@ -98,7 +122,16 @@ static Stmt *new_stmt(StmtKind kind, int line, int col) {
 
 static void free_type(TypeRef *t);
 
+static TypeRef *parse_type_inner(Parser *p);
+
 static TypeRef *parse_type(Parser *p) {
+    if (!enter_prefix(p)) return NULL;
+    TypeRef *type = parse_type_inner(p);
+    p->prefixes--;
+    return type;
+}
+
+static TypeRef *parse_type_inner(Parser *p) {
     BorrowKind borrow = BORROW_NONE;
     if (match(p, TOK_VIEW)) {
         borrow = BORROW_VIEW;
@@ -172,20 +205,26 @@ static Expr *parse_primary(Parser *p) {
     Token t = p->cur;
 
     if (match(p, TOK_VIEW)) {
+        if (!enter_prefix(p)) return NULL;
         Expr *target = parse_primary(p);
+        p->prefixes--;
         if (!target) return NULL;
         Expr *e = new_expr(EXPR_BORROW, t.line, t.col);
         e->as.borrow.kind = BORROW_VIEW;
         e->as.borrow.target = target;
+        add_part(p, e, target);
         return e;
     }
 
     if (match(p, TOK_MUT)) {
+        if (!enter_prefix(p)) return NULL;
         Expr *target = parse_primary(p);
+        p->prefixes--;
         if (!target) return NULL;
         Expr *e = new_expr(EXPR_BORROW, t.line, t.col);
         e->as.borrow.kind = BORROW_MUT;
         e->as.borrow.target = target;
+        add_part(p, e, target);
         return e;
     }
 
@@ -247,6 +286,7 @@ static Expr *parse_primary(Parser *p) {
         Expr *e = new_expr(EXPR_PIPE_NEW, t.line, t.col);
         e->as.pipe_new.elem_type = elem;
         e->as.pipe_new.capacity = cap;
+        add_part(p, e, cap);
         return e;
     }
 
@@ -276,6 +316,7 @@ static Expr *parse_primary(Parser *p) {
         Expr *e = new_expr(EXPR_LIST_NEW, t.line, t.col);
         e->as.list_new.elem_type = elem;
         e->as.list_new.capacity = cap;
+        add_part(p, e, cap);
         return e;
     }
 
@@ -313,6 +354,7 @@ static Expr *parse_primary(Parser *p) {
                     inits[count].name = fname.start;
                     inits[count].name_len = fname.len;
                     inits[count].value = val;
+                    add_part(p, e, val);
                     inits[count].line = fname.line;
                     inits[count].col = fname.col;
                     count++;
@@ -339,7 +381,7 @@ static Expr *parse_postfix(Parser *p) {
     Expr *expr = parse_primary(p);
     if (!expr || p->err->has_error) return expr;
 
-    for (;;) {
+    while (!p->err->has_error) {
         if (match(p, TOK_DOT)) {
             Token field;
             if (check(p, TOK_VIEW) || check(p, TOK_MUT)) {
@@ -349,6 +391,7 @@ static Expr *parse_postfix(Parser *p) {
             }
             Expr *f = new_expr(EXPR_FIELD, field.line, field.col);
             f->as.field.object = expr;
+            add_part(p, f, expr);
             f->as.field.name = field.start;
             f->as.field.len = field.len;
             expr = f;
@@ -363,6 +406,8 @@ static Expr *parse_postfix(Parser *p) {
             Expr *ix = new_expr(EXPR_INDEX, line, col);
             ix->as.index.object = expr;
             ix->as.index.index = idx;
+            add_part(p, ix, expr);
+            add_part(p, ix, idx);
             expr = ix;
         } else if (match(p, TOK_LPAREN)) {
             int line = p->cur.line;
@@ -388,6 +433,8 @@ static Expr *parse_postfix(Parser *p) {
 
             Expr *call = new_expr(EXPR_CALL, line, col);
             call->as.call.callee = expr;
+            add_part(p, call, expr);
+            for (size_t i = 0; i < count; i++) add_part(p, call, args[i]);
             call->as.call.args = args;
             call->as.call.arg_count = count;
             expr = call;
@@ -401,37 +448,45 @@ static Expr *parse_postfix(Parser *p) {
 static Expr *parse_unary(Parser *p) {
     Token t = p->cur;
     if (match(p, TOK_MINUS)) {
+        if (!enter_prefix(p)) return NULL;
         Expr *op = parse_unary(p);
+        p->prefixes--;
         Expr *e = new_expr(EXPR_UNARY, t.line, t.col);
         e->as.unary.op = UN_NEG;
         e->as.unary.operand = op;
+        add_part(p, e, op);
         return e;
     }
     if (match(p, TOK_BANG)) {
+        if (!enter_prefix(p)) return NULL;
         Expr *op = parse_unary(p);
+        p->prefixes--;
         Expr *e = new_expr(EXPR_UNARY, t.line, t.col);
         e->as.unary.op = UN_NOT;
         e->as.unary.operand = op;
+        add_part(p, e, op);
         return e;
     }
     return parse_postfix(p);
 }
 
-static Expr *make_bin(BinOp op, Expr *l, Expr *r, int line, int col) {
+static Expr *make_bin(Parser *p, BinOp op, Expr *l, Expr *r, int line, int col) {
     Expr *e = new_expr(EXPR_BINARY, line, col);
     e->as.binary.op = op;
     e->as.binary.left = l;
     e->as.binary.right = r;
+    add_part(p, e, l);
+    add_part(p, e, r);
     return e;
 }
 
 static Expr *parse_mul(Parser *p) {
     Expr *l = parse_unary(p);
-    for (;;) {
+    while (!p->err->has_error) {
         Token t = p->cur;
-        if (match(p, TOK_STAR))         l = make_bin(BIN_MUL, l, parse_unary(p), t.line, t.col);
-        else if (match(p, TOK_SLASH))   l = make_bin(BIN_DIV, l, parse_unary(p), t.line, t.col);
-        else if (match(p, TOK_PERCENT)) l = make_bin(BIN_MOD, l, parse_unary(p), t.line, t.col);
+        if (match(p, TOK_STAR))         l = make_bin(p, BIN_MUL, l, parse_unary(p), t.line, t.col);
+        else if (match(p, TOK_SLASH))   l = make_bin(p, BIN_DIV, l, parse_unary(p), t.line, t.col);
+        else if (match(p, TOK_PERCENT)) l = make_bin(p, BIN_MOD, l, parse_unary(p), t.line, t.col);
         else break;
     }
     return l;
@@ -439,10 +494,10 @@ static Expr *parse_mul(Parser *p) {
 
 static Expr *parse_add(Parser *p) {
     Expr *l = parse_mul(p);
-    for (;;) {
+    while (!p->err->has_error) {
         Token t = p->cur;
-        if (match(p, TOK_PLUS))       l = make_bin(BIN_ADD, l, parse_mul(p), t.line, t.col);
-        else if (match(p, TOK_MINUS)) l = make_bin(BIN_SUB, l, parse_mul(p), t.line, t.col);
+        if (match(p, TOK_PLUS))       l = make_bin(p, BIN_ADD, l, parse_mul(p), t.line, t.col);
+        else if (match(p, TOK_MINUS)) l = make_bin(p, BIN_SUB, l, parse_mul(p), t.line, t.col);
         else break;
     }
     return l;
@@ -450,12 +505,12 @@ static Expr *parse_add(Parser *p) {
 
 static Expr *parse_cmp(Parser *p) {
     Expr *l = parse_add(p);
-    for (;;) {
+    while (!p->err->has_error) {
         Token t = p->cur;
-        if (match(p, TOK_LT))      l = make_bin(BIN_LT, l, parse_add(p), t.line, t.col);
-        else if (match(p, TOK_LE)) l = make_bin(BIN_LE, l, parse_add(p), t.line, t.col);
-        else if (match(p, TOK_GT)) l = make_bin(BIN_GT, l, parse_add(p), t.line, t.col);
-        else if (match(p, TOK_GE)) l = make_bin(BIN_GE, l, parse_add(p), t.line, t.col);
+        if (match(p, TOK_LT))      l = make_bin(p, BIN_LT, l, parse_add(p), t.line, t.col);
+        else if (match(p, TOK_LE)) l = make_bin(p, BIN_LE, l, parse_add(p), t.line, t.col);
+        else if (match(p, TOK_GT)) l = make_bin(p, BIN_GT, l, parse_add(p), t.line, t.col);
+        else if (match(p, TOK_GE)) l = make_bin(p, BIN_GE, l, parse_add(p), t.line, t.col);
         else break;
     }
     return l;
@@ -463,10 +518,10 @@ static Expr *parse_cmp(Parser *p) {
 
 static Expr *parse_eq(Parser *p) {
     Expr *l = parse_cmp(p);
-    for (;;) {
+    while (!p->err->has_error) {
         Token t = p->cur;
-        if (match(p, TOK_EQ))      l = make_bin(BIN_EQ, l, parse_cmp(p), t.line, t.col);
-        else if (match(p, TOK_NE)) l = make_bin(BIN_NE, l, parse_cmp(p), t.line, t.col);
+        if (match(p, TOK_EQ))      l = make_bin(p, BIN_EQ, l, parse_cmp(p), t.line, t.col);
+        else if (match(p, TOK_NE)) l = make_bin(p, BIN_NE, l, parse_cmp(p), t.line, t.col);
         else break;
     }
     return l;
@@ -474,9 +529,9 @@ static Expr *parse_eq(Parser *p) {
 
 static Expr *parse_and(Parser *p) {
     Expr *l = parse_eq(p);
-    for (;;) {
+    while (!p->err->has_error) {
         Token t = p->cur;
-        if (match(p, TOK_AND)) l = make_bin(BIN_AND, l, parse_eq(p), t.line, t.col);
+        if (match(p, TOK_AND)) l = make_bin(p, BIN_AND, l, parse_eq(p), t.line, t.col);
         else break;
     }
     return l;
@@ -484,9 +539,9 @@ static Expr *parse_and(Parser *p) {
 
 static Expr *parse_or(Parser *p) {
     Expr *l = parse_and(p);
-    for (;;) {
+    while (!p->err->has_error) {
         Token t = p->cur;
-        if (match(p, TOK_OR)) l = make_bin(BIN_OR, l, parse_and(p), t.line, t.col);
+        if (match(p, TOK_OR)) l = make_bin(p, BIN_OR, l, parse_and(p), t.line, t.col);
         else break;
     }
     return l;
@@ -561,7 +616,12 @@ static Stmt *parse_stmt(Parser *p) {
         Block *else_b = NULL;
         if (match(p, TOK_ELSE)) {
             if (check(p, TOK_IF)) {
-                Stmt *nested = parse_stmt(p);
+                if (p->else_ifs >= ARS_MAX_ELSE_IFS) {
+                    fail_at(p, p->cur.line, p->cur.col, "too many 'else if' branches");
+                }
+                p->else_ifs++;
+                Stmt *nested = p->err->has_error ? NULL : parse_stmt(p);
+                p->else_ifs--;
                 else_b = xcalloc(1, sizeof(Block));
                 else_b->stmts = xcalloc(1, sizeof(Stmt *));
                 else_b->stmts[0] = nested;

@@ -14,7 +14,6 @@ These cases are known. The tests do not cover everything, so there may be more.
 
 - **A lost write is not reported:** `file.write` returns `true` before the text reaches the disk, so a write that fails later, on a full disk for example, is lost silently.
 - **Very deep recursion** stops the program with a crash and not a clear error.
-- **Very long chains** of `!`, `+`, or `[]` in the source, around a million, crash the compiler.
 
 ## Frozen Syntax Decisions
 
@@ -39,7 +38,7 @@ These cases are known. The tests do not cover everything, so there may be more.
 - Concurrency isolation: rejects passing `read`/`write` references directly or nested inside `struct`/`[]T`/`map` into `spawn` or `pipe`. Rejects passing `arena` or `file` into `spawn` or `pipe`, also inside a list: they stay in the task that made them.
 - Error handling enforcement: rejects using a `T!` value in `let`/`var` (without `else`), expressions, `print`, `STMT_EXPR`, or returning it from a non-fallible function; rejects `fail(...)` outside `-> T!`.
 - Programs: `build` and `run` need a `main` function without inputs. `check` and `emit` accept code without one, so a file or folder can hold only helpers.
-- Structural safety: rejects by-value recursive struct cycles (reference cycles via `read`/`write` are allowed); rejects `break`/`continue` outside loops; caps parser nesting depth at `256`.
+- Structural safety: rejects by-value recursive struct cycles (reference cycles via `read`/`write` are allowed); rejects `break`/`continue` outside loops; caps parser nesting depth at `256`, one expression at `10000` operations in a row, and `else if` at `3000` branches.
 
 ## Runtime Guarantees (`runtime/arsenal_rt.{h,c}`)
 

@@ -119,6 +119,7 @@ struct Expr {
     ExprKind kind;
     int line;
     int col;
+    int height;     /* levels of expressions below and including this one */
     TypeRef *resolved_type;
 
     union {
