@@ -69,6 +69,7 @@ typedef struct Codegen {
     size_t hoist_cap;
 
     bool uses_container_helpers;    /* a list or pipe holds lists, maps, or handles */
+    bool wrote_container_helpers;
     bool uses_temps;    /* the current function makes strings */
     int handler_depth;  /* inside this many 'else err' blocks */
 
@@ -563,6 +564,79 @@ static void emit_struct_helpers(Codegen *g) {
     g->indent = 0;
 }
 
+/* A zeroed list or map does not know the size of what it holds. */
+static bool holds_container(const Program *prog, const TypeRef *type) {
+    if (type->borrow != BORROW_NONE) return false;
+    if (type->kind != TY_STRUCT) return type->kind == TY_LIST || type->kind == TY_MAP;
+    for (size_t i = 0; i < prog->struct_count; i++) {
+        const StructDecl *struct_decl = prog->structs[i];
+        if (!str_eq(struct_decl->name, struct_decl->name_len, type->name, type->name_len)) continue;
+        for (size_t field_index = 0; field_index < struct_decl->field_count; field_index++) {
+            if (holds_container(prog, struct_decl->fields[field_index].type)) return true;
+        }
+    }
+    return false;
+}
+
+static bool struct_holds_container(const Program *prog, const StructDecl *struct_decl) {
+    const TypeRef type = { .kind = TY_STRUCT, .name = struct_decl->name, .name_len = struct_decl->name_len };
+    return holds_container(prog, &type);
+}
+
+static void emit_empty_list(Codegen *g, const TypeRef *elem);
+static void emit_map_new(Codegen *g, const TypeRef *key, const TypeRef *value);
+static void write_container_helpers(Codegen *g);
+
+/* ars_empty_s_X makes an X that owns nothing yet but is ready to use. Only for
+ * structs with a list or map inside; for the others zero is enough. */
+static void emit_empty_struct_helpers(Codegen *g) {
+    FILE *out = g->out;
+    char *text = NULL;
+    size_t text_len = 0;
+    g->out = open_memstream(&text, &text_len);
+    if (!g->out) {
+        fprintf(stderr, "arsenal: out of memory\n");
+        exit(1);
+    }
+    for (size_t i = 0; i < g->prog->struct_count; i++) {
+        const StructDecl *struct_decl = g->prog->structs[i];
+        if (!struct_holds_container(g->prog, struct_decl)) continue;
+        fprintf(g->out, "static inline ars_s_%.*s ars_empty_s_%.*s(void);\n",
+                (int)struct_decl->name_len, struct_decl->name, (int)struct_decl->name_len, struct_decl->name);
+    }
+    for (size_t i = 0; i < g->prog->struct_count; i++) {
+        const StructDecl *struct_decl = g->prog->structs[i];
+        int name_len = (int)struct_decl->name_len;
+        if (!struct_holds_container(g->prog, struct_decl)) continue;
+        fprintf(g->out, "static inline ars_s_%.*s ars_empty_s_%.*s(void) {\n"
+                        "    ars_s_%.*s v = {0};\n    (void)ars_move_s_%.*s(&v);\n",
+                name_len, struct_decl->name, name_len, struct_decl->name,
+                name_len, struct_decl->name, name_len, struct_decl->name);
+        for (size_t field_index = 0; field_index < struct_decl->field_count; field_index++) {
+            const Field *field = &struct_decl->fields[field_index];
+            if (!holds_container(g->prog, field->type)) continue;
+            fprintf(g->out, "    v.%.*s = ", (int)field->name_len, field->name);
+            if (field->type->kind == TY_LIST) {
+                emit_empty_list(g, field->type->elem);
+            } else if (field->type->kind == TY_MAP) {
+                emit_map_new(g, field->type->key, field->type->elem);
+            } else {
+                fprintf(g->out, "ars_empty_s_%.*s()", (int)field->type->name_len, field->type->name);
+            }
+            fputs(";\n", g->out);
+        }
+        fputs("    return v;\n}\n", g->out);
+    }
+    if (fclose(g->out) != 0) {
+        fprintf(stderr, "arsenal: out of memory\n");
+        exit(1);
+    }
+    g->out = out;
+    write_container_helpers(g);
+    fwrite(text, 1, text_len, out);
+    free(text);
+}
+
 static void emit_pipe_helpers(Codegen *g) {
     /* Emit static inline helpers for built-in types and structs. */
     fprintf(g->out,
@@ -580,13 +654,16 @@ static void emit_pipe_helpers(Codegen *g) {
     );
     for (size_t i = 0; i < g->prog->struct_count; i++) {
         const StructDecl *sd = g->prog->structs[i];
+        bool needs_setup = struct_holds_container(g->prog, sd);
         fprintf(g->out,
             "static inline void ars_send_s_%.*s(ArsPipe *p, ars_s_%.*s v) { if (!ars_pipe_send(p, &v)) ars_drop_s_%.*s(&v); }\n"
-            "static inline ars_s_%.*s ars_take_s_%.*s(ArsPipe *p) { ars_s_%.*s v = {0}; if (!ars_pipe_take(p, &v)) (void)ars_move_s_%.*s(&v); return v; }\n"
+            "static inline ars_s_%.*s ars_take_s_%.*s(ArsPipe *p) { ars_s_%.*s v = {0}; if (!ars_pipe_take(p, &v)) %s_s_%.*s(%s); return v; }\n"
             "static inline void ars_push_s_%.*s(ArsList *l, ars_s_%.*s v) { ars_list_push(l, &v); }\n",
             (int)sd->name_len, sd->name, (int)sd->name_len, sd->name, (int)sd->name_len, sd->name,
             (int)sd->name_len, sd->name, (int)sd->name_len, sd->name, (int)sd->name_len, sd->name,
-            (int)sd->name_len, sd->name, (int)sd->name_len, sd->name, (int)sd->name_len, sd->name);
+            needs_setup ? "v = ars_empty" : "(void)ars_move", (int)sd->name_len, sd->name,
+            needs_setup ? "" : "&v",
+            (int)sd->name_len, sd->name, (int)sd->name_len, sd->name);
     }
     fputc('\n', g->out);
 }
@@ -614,6 +691,12 @@ static void emit_container_helpers(FILE *out) {
     fputs("static inline ArsList ars_take_list(ArsPipe *p, ArsList empty) { ars_pipe_take(p, &empty); return empty; }\n"
           "static inline ArsMap ars_take_map(ArsPipe *p, ArsMap empty) { ars_pipe_take(p, &empty); return empty; }\n"
           "static inline ArsSock ars_take_sock(ArsPipe *p) { ArsSock v = { .fd = -1 }; ars_pipe_take(p, &v); return v; }\n\n", out);
+}
+
+static void write_container_helpers(Codegen *g) {
+    if (!g->uses_container_helpers || g->wrote_container_helpers) return;
+    emit_container_helpers(g->out);
+    g->wrote_container_helpers = true;
 }
 
 /* The end of the helper names for elements of this type, such as ars_push_<key>. */
@@ -654,6 +737,13 @@ static void open_list_new(Codegen *g, const TypeRef *elem) {
     fputs("ars_list_new(sizeof(", g->out);
     emit_type_base(g->out, elem);
     fputs("), ", g->out);
+}
+
+static void emit_empty_list(Codegen *g, const TypeRef *elem) {
+    bool owning = open_owning(g, elem, "ars_list_owning");
+    open_list_new(g, elem);
+    fputs("0)", g->out);
+    if (owning) close_owning(g, elem);
 }
 
 static void emit_map_new(Codegen *g, const TypeRef *key, const TypeRef *value) {
@@ -1321,12 +1411,8 @@ static void emit_expr(Codegen *g, const Expr *e) {
                     emit_expr(g, recv);
                     /* What a closed pipe gives: an empty value of the right type. */
                     if (rt->elem->kind == TY_LIST) {
-                        const TypeRef *inner = rt->elem->elem;
                         fputs(", ", out);
-                        bool owning = open_owning(g, inner, "ars_list_owning");
-                        open_list_new(g, inner);
-                        fputs("0)", out);
-                        if (owning) close_owning(g, inner);
+                        emit_empty_list(g, rt->elem->elem);
                     } else if (rt->elem->kind == TY_MAP) {
                         fputs(", ", out);
                         emit_map_new(g, rt->elem->key, rt->elem->elem);
@@ -2001,6 +2087,7 @@ bool emit_c11(const Program *prog, FILE *out) {
     }
 
     emit_struct_helpers(&g);
+    emit_empty_struct_helpers(&g);
     emit_pipe_helpers(&g);
 
     /* Collect gen pools needed across program (zero emitted if unused). */
@@ -2068,7 +2155,6 @@ bool emit_c11(const Program *prog, FILE *out) {
 
     /* Function definitions */
     bool has_main = false;
-    bool wrote_container_helpers = false;
     for (size_t i = 0; i < prog->fn_count; i++) {
         const FnDecl *fn = prog->fns[i];
         g.cur_fn = fn;
@@ -2113,10 +2199,7 @@ bool emit_c11(const Program *prog, FILE *out) {
             exit(1);
         }
         g.out = out;
-        if (g.uses_container_helpers && !wrote_container_helpers) {
-            emit_container_helpers(out);
-            wrote_container_helpers = true;
-        }
+        write_container_helpers(&g);
         emit_fn_sig(out, fn);
         fputs(" {\n", out);
         if (g.uses_temps) {

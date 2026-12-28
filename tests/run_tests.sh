@@ -131,6 +131,7 @@ expect_run tests/ok_struct_closes_files.ars "300"
 expect_run tests/ok_struct_into_container.ars $'1\ntrue\n3\n4'
 expect_run tests/ok_container_cleanup.ars "300"
 expect_run tests/ok_closed_pipe_struct.ars $'true\n0\ntrue'
+expect_run tests/ok_closed_pipe_fields.ars $'3\n4\n|\ncd\n5\n6\n7\nef\n9\n0\nfalse\nfalse\n0\n3\n4\n|\ncd\n5\n6\n7\nef\n9\n0\nfalse\nfalse\n0\n10\n23\n1'
 expect_run tests/ok_eval_order.ars $'2\n7\n7\n7\n1\n2\n7\n5'
 expect_run tests/ok_eval_order_refs.ars $'2\n2\na-ba\ntrue\n3\ntrue\n18\n4\n7\nab'
 expect_fast_check tests/ok_nested_loops.ars

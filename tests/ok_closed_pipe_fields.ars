@@ -1,0 +1,99 @@
+struct Point { size: int }
+
+struct Inner {
+    numbers: []int
+    ages: map[str]int
+}
+
+struct Middle {
+    inner: Inner
+    label: str
+}
+
+struct Everything {
+    middle: Middle
+    names: []str
+    grid: [][]int
+    points: []Point
+    inners: []Inner
+    by_number: map[int]str
+    by_name: map[str]Point
+    queue: pipe int
+    connection: sock
+    log: file
+    memory: arena
+    count: int
+}
+
+fn make_inner(first: int) -> Inner {
+    var numbers = []int()
+    numbers.push(first)
+    return Inner { numbers: numbers, ages: map[str]int() }
+}
+
+fn use(value: write Everything) {
+    value.middle.inner.numbers.push(1)
+    value.middle.inner.numbers.push(2)
+    print(value.middle.inner.numbers[0] + value.middle.inner.numbers[1])
+    value.middle.inner.ages.set("a" + "b", 4)
+    let age = value.middle.inner.ages.get("ab") else err {
+        print(err)
+        return
+    }
+    print(age)
+    print(value.middle.label + "|")
+    value.names.push("c" + "d")
+    print(value.names[0])
+    value.grid.push([]int())
+    value.grid[0].push(5)
+    print(value.grid[0][0])
+    value.points.push(Point { size: 6 })
+    print(value.points[0].size)
+    value.inners.push(make_inner(7))
+    print(value.inners[0].numbers[0])
+    value.by_number.set(8, "e" + "f")
+    let text = value.by_number.get(8) else err {
+        print(err)
+        return
+    }
+    print(text)
+    value.by_name.set("g" + "h", Point { size: 9 })
+    let point = value.by_name.get("gh") else err {
+        print(err)
+        return
+    }
+    print(point.size)
+    value.queue.send(1)
+    print(value.queue.take())
+    print(value.connection.write("x"))
+    print(value.log.write("x"))
+    print(value.count)
+}
+
+fn take_closed() -> Everything {
+    let queue = pipe(Everything, 1)
+    queue.close()
+    return queue.take()
+}
+
+fn main() {
+    var round = 0
+    for round < 2 {
+        var value = take_closed()
+        use(write value)
+        round = round + 1
+    }
+
+    // What was sent before closing still arrives, then empty structs follow.
+    let inners = pipe(Inner, 2)
+    inners.send(make_inner(10))
+    inners.close()
+    let sent = inners.take()
+    print(sent.numbers[0])
+    var first = inners.take()
+    var second = inners.take()
+    first.numbers.push(11)
+    second.numbers.push(12)
+    print(first.numbers[0] + second.numbers[0])
+    print(first.numbers.len())
+}
