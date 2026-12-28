@@ -14,7 +14,7 @@ No double free or use-after-free is known at the moment. The tests do not cover 
 
 No leak is known in the tests either.
 
-These types and calls pass the checker, then fail in the C compiler: `[][]int`, `pipe([]int)`, passing a stored `write` reference to a `write` parameter, and a program with no `main`.
+These types and calls pass the checker, then fail in the C compiler: `[][]int`, `pipe([]int)`, passing a stored `write` reference to a `write` parameter, saving a reference to a parameter that was passed by value, saving a reference inside an `else err` block, and a program with no `main`.
 
 ## Frozen Syntax Decisions
 
@@ -42,7 +42,7 @@ These types and calls pass the checker, then fail in the C compiler: `[][]int`, 
 
 - **Generational references:** stored/returned `read`/`write` references use `ArsGenRef` with `uint64_t` odd/even generation parity. Dereferencing after scope exit or slot reuse panics cleanly (`use after free: stale reference`).
 - **Evaluation order:** call arguments, struct fields, and operands are evaluated left to right. In an assignment the value is evaluated before the target, and method arguments before the receiver.
-- **Automatic cleanup:** `[]T`, `map[K]V`, `file`, `sock`, `arena`, and `pipe` values held in a local variable, directly or inside a struct, are freed/closed on scope exit (including on `return`, `break`, and `continue`), and a source variable is zeroed on move. Assigning a new value frees the old one. Lists, maps, and pipes free the structs they hold, and an unused return value is freed.
+- **Automatic cleanup:** `[]T`, `map[K]V`, `file`, `sock`, `arena`, and `pipe` values held in a local variable, directly or inside a struct, are freed/closed on scope exit (including on `return`, `break`, and `continue`), and a source variable is zeroed on move. Assigning a new value frees the old one. Lists, maps, and pipes free the structs they hold, and an unused return value is freed. A variable may reuse the name of one in an outer block; each is cleaned up on its own, and a `defer` keeps using the variable it was written for.
 - **Bounds checking:** `[]T` indexing checks `idx < 0 || (size_t)idx >= len` and panics on out-of-bounds.
 - **Arithmetic safety:** `/` and `%` check divisor `0` and `INT64_MIN / -1`; `+`, `-`, `*` use `-fwrapv` (defined two's-complement wrapping).
 - **Socket safety:** ports validated `1..65535`; accepted/connected sockets have 5s `SO_RCVTIMEO`/`SO_SNDTIMEO`; `sock.read` caps `max_bytes` to `1..65536`; `sock.write` loops on short writes and passes `MSG_NOSIGNAL`.

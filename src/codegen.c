@@ -13,11 +13,14 @@ typedef struct ScopeItem {
     bool is_gen_slot;
     int gen_pool_id;
     int depth;
+    int hidden_count;       /* visible variables with this name when it was declared */
+    bool needs_cleanup;
 } ScopeItem;
 
 typedef struct DeferItem {
     const Expr *call;
     int depth;
+    size_t local_count;     /* variables declared before the 'defer' */
 } DeferItem;
 
 typedef struct GenPoolType {
@@ -251,19 +254,42 @@ static void collect_gen_pools_stmt(Codegen *g, Stmt *s) {
     }
 }
 
-static void push_local(Codegen *g, const char *name, size_t len, const TypeRef *type,
-                       bool is_gen_slot, int gen_pool_id) {
+static const ScopeItem *find_local(const Codegen *g, const char *name, size_t len) {
+    for (size_t i = g->local_count; i > 0; i--) {
+        if (str_eq(g->locals[i - 1].name, g->locals[i - 1].len, name, len)) return &g->locals[i - 1];
+    }
+    fprintf(stderr, "arsenal: internal error: no variable '%.*s'\n", (int)len, name);
+    exit(1);
+}
+
+static ScopeItem new_local(const Codegen *g, const char *name, size_t len, const TypeRef *type) {
+    ScopeItem local = {
+        .name = name, .len = len, .type = type, .depth = g->depth, .needs_cleanup = true
+    };
+    for (size_t i = 0; i < g->local_count; i++) {
+        if (str_eq(g->locals[i].name, g->locals[i].len, name, len)) local.hidden_count++;
+    }
+    return local;
+}
+
+static void push_local(Codegen *g, ScopeItem local) {
     if (g->local_count == g->local_cap) {
         g->local_cap = g->local_cap ? g->local_cap * 2 : 16;
         g->locals = xrealloc(g->locals, g->local_cap * sizeof(ScopeItem));
     }
-    g->locals[g->local_count].name = name;
-    g->locals[g->local_count].len = len;
-    g->locals[g->local_count].type = type;
-    g->locals[g->local_count].is_gen_slot = is_gen_slot;
-    g->locals[g->local_count].gen_pool_id = gen_pool_id;
-    g->locals[g->local_count].depth = g->depth;
-    g->local_count++;
+    g->locals[g->local_count++] = local;
+}
+
+/* A variable that hides others gets its own C name, because cleanup and
+ * deferred calls may still need the hidden ones. */
+static void emit_local(FILE *out, const ScopeItem *local) {
+    fputs("ars_v", out);
+    if (local->hidden_count > 0) fprintf(out, "%d", local->hidden_count + 1);
+    fprintf(out, "_%.*s", (int)local->len, local->name);
+}
+
+static void emit_variable(const Codegen *g, const Expr *identifier) {
+    emit_local(g->out, find_local(g, identifier->as.ident.name, identifier->as.ident.len));
 }
 
 static void push_defer(Codegen *g, const Expr *call) {
@@ -273,6 +299,7 @@ static void push_defer(Codegen *g, const Expr *call) {
     }
     g->defers[g->defer_count].call = call;
     g->defers[g->defer_count].depth = g->depth;
+    g->defers[g->defer_count].local_count = g->local_count;
     g->defer_count++;
 }
 
@@ -391,41 +418,46 @@ static bool emit_drop_open(Codegen *g, const TypeRef *type) {
     return false;
 }
 
-static void emit_cleanup_since(Codegen *g, int min_depth,
-                               const char *skip_name, size_t skip_len) {
+static void emit_cleanup_since(Codegen *g, int min_depth, const ScopeItem *skipped) {
+    size_t local_count = g->local_count;
     for (size_t i = g->defer_count; i > 0; i--) {
         if (g->defers[i - 1].depth < min_depth) break;
         emit_indent(g);
+        g->local_count = g->defers[i - 1].local_count;
         emit_expr(g, g->defers[i - 1].call);
+        g->local_count = local_count;
         fputs(";\n", g->out);
         if (makes_temps(g->defers[i - 1].call)) emit_release_temps(g, g->handler_depth);
     }
     for (size_t i = g->local_count; i > 0; i--) {
-        ScopeItem *it = &g->locals[i - 1];
+        const ScopeItem *it = &g->locals[i - 1];
         if (it->depth < min_depth) break;
-        if (skip_name && str_eq(it->name, it->len, skip_name, skip_len)) {
-            continue;
-        }
+        if (it == skipped || !it->needs_cleanup) continue;
         if (emit_drop_open(g, it->type)) {
             if (it->is_gen_slot) {
                 fputc('(', g->out);
                 emit_type_base(g->out, it->type);
-                fprintf(g->out, " *)ars_gen_deref(ars_v_%.*s));\n", (int)it->len, it->name);
+                fputs(" *)ars_gen_deref(", g->out);
+                emit_local(g->out, it);
+                fputs("));\n", g->out);
             } else {
-                fprintf(g->out, "&ars_v_%.*s);\n", (int)it->len, it->name);
+                fputc('&', g->out);
+                emit_local(g->out, it);
+                fputs(");\n", g->out);
             }
         }
         if (it->is_gen_slot) {
             emit_indent(g);
-            fprintf(g->out, "ars_gen_free(&_ars_gp_%d, ars_v_%.*s);\n",
-                    it->gen_pool_id, (int)it->len, it->name);
+            fprintf(g->out, "ars_gen_free(&_ars_gp_%d, ", it->gen_pool_id);
+            emit_local(g->out, it);
+            fputs(");\n", g->out);
         }
     }
 }
 
 static void pop_scope(Codegen *g, bool emit_code) {
     if (emit_code) {
-        emit_cleanup_since(g, g->depth, NULL, 0);
+        emit_cleanup_since(g, g->depth, NULL);
     }
     while (g->defer_count > 0 && g->defers[g->defer_count - 1].depth == g->depth) {
         g->defer_count--;
@@ -652,9 +684,12 @@ static void emit_move_expr(Codegen *g, const Expr *e, const TypeRef *ty) {
         if (e->as.ident.is_gen_slot) {
             fputc('(', out);
             emit_type_base(out, ty);
-            fprintf(out, " *)ars_gen_deref(ars_v_%.*s)", (int)e->as.ident.len, e->as.ident.name);
+            fputs(" *)ars_gen_deref(", out);
+            emit_variable(g, e);
+            fputc(')', out);
         } else {
-            fprintf(out, "&ars_v_%.*s", (int)e->as.ident.len, e->as.ident.name);
+            fputc('&', out);
+            emit_variable(g, e);
         }
         fputc(')', out);
     } else if (ty && ty->kind == TY_PIPE && ty->borrow == BORROW_NONE &&
@@ -824,28 +859,32 @@ static void emit_expr(Codegen *g, const Expr *e) {
             if (e->as.ident.is_gen_slot) {
                 fputs("(*((", out);
                 emit_type_base(out, e->resolved_type);
-                fprintf(out, " *)ars_gen_deref(ars_v_%.*s)))", (int)e->as.ident.len, e->as.ident.name);
+                fputs(" *)ars_gen_deref(", out);
+                emit_variable(g, e);
+                fputs(")))", out);
             } else {
-                fprintf(out, "ars_v_%.*s", (int)e->as.ident.len, e->as.ident.name);
+                emit_variable(g, e);
             }
             break;
         case EXPR_BORROW: {
             const Expr *t = e->as.borrow.target;
             if (e->as.borrow.emit_gen_ref) {
                 /* Target is already an ArsGenRef (gen slot local or gen param). */
-                fprintf(out, "ars_v_%.*s", (int)t->as.ident.len, t->as.ident.name);
+                emit_variable(g, t);
             } else if (e->as.borrow.target_is_gen_slot || e->as.borrow.target_is_gen_param) {
                 /* Non-escaping call site borrowing a gen-backed var/param: check once & pass raw ptr. */
                 fputs("((", out);
                 if (e->as.borrow.kind == BORROW_VIEW) fputs("const ", out);
                 emit_type_base(out, t->resolved_type);
-                fprintf(out, " *)ars_gen_deref(ars_v_%.*s))", (int)t->as.ident.len, t->as.ident.name);
+                fputs(" *)ars_gen_deref(", out);
+                emit_variable(g, t);
+                fputs("))", out);
             } else if (t->resolved_type && t->resolved_type->borrow != BORROW_NONE) {
                 /* Already a raw pointer (re-borrowing a non-escaping borrow param). */
-                fprintf(out, "ars_v_%.*s", (int)t->as.ident.len, t->as.ident.name);
+                emit_variable(g, t);
             } else {
-                fputs("&(ars_v_", out);
-                fwrite(t->as.ident.name, 1, t->as.ident.len, out);
+                fputs("&(", out);
+                emit_variable(g, t);
                 fputc(')', out);
             }
             break;
@@ -1346,7 +1385,7 @@ static void emit_block(Codegen *g, const Block *b);
  * leaves an 'else err' block. */
 static void emit_loop_exit(Codegen *g) {
     size_t loop = g->loop_count - 1;
-    emit_cleanup_since(g, g->loop_depths[loop], NULL, 0);
+    emit_cleanup_since(g, g->loop_depths[loop], NULL);
     if (g->handler_depth > g->loop_handlers[loop]) emit_release_temps(g, g->loop_handlers[loop]);
 }
 
@@ -1361,6 +1400,9 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
         case STMT_VAR: {
             const TypeRef *ty = s->as.var_decl.type ? s->as.var_decl.type
                                                     : s->as.var_decl.init->resolved_type;
+            ScopeItem local = new_local(g, s->as.var_decl.name, s->as.var_decl.name_len, ty);
+            local.is_gen_slot = s->as.var_decl.is_gen_slot;
+            local.gen_pool_id = s->as.var_decl.gen_pool_id;
             if (s->as.var_decl.err_block) {
                 int rid = ++g->tmp_id;
                 char rkey[128];
@@ -1378,61 +1420,68 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
                 fprintf(out, "const size_t _ars_temps_%d = ars_temps_mark(); /* keeps the error message */\n",
                         g->handler_depth);
                 emit_indent(g);
-                fprintf(out, "ars_str ars_v_%.*s = _ars_res_%d.as.err;\n",
-                        (int)s->as.var_decl.err_name_len, s->as.var_decl.err_name, rid);
+                TypeRef message_type = { .kind = TY_STR };
+                ScopeItem message = new_local(g, s->as.var_decl.err_name, s->as.var_decl.err_name_len,
+                                              &message_type);
+                message.needs_cleanup = false;
+                fputs("ars_str ", out);
+                emit_local(out, &message);
+                fprintf(out, " = _ars_res_%d.as.err;\n", rid);
                 emit_indent(g);
-                fprintf(out, "(void)ars_v_%.*s;\n",
-                        (int)s->as.var_decl.err_name_len, s->as.var_decl.err_name);
+                fputs("(void)", out);
+                emit_local(out, &message);
+                fputs(";\n", out);
+                push_local(g, message);
                 emit_block(g, s->as.var_decl.err_block);
+                g->local_count--;
                 g->handler_depth--;
                 g->indent--;
                 emit_indent(g);
                 fputs("}\n", out);
 
                 emit_indent(g);
-                if (s->as.var_decl.is_gen_slot) {
-                    int pid = s->as.var_decl.gen_pool_id;
-                    fprintf(out, "ArsGenRef ars_v_%.*s = ars_gen_alloc(&_ars_gp_%d);\n",
-                            (int)s->as.var_decl.name_len, s->as.var_decl.name, pid);
+                if (local.is_gen_slot) {
+                    fputs("ArsGenRef ", out);
+                    emit_local(out, &local);
+                    fprintf(out, " = ars_gen_alloc(&_ars_gp_%d);\n", local.gen_pool_id);
                     emit_indent(g);
                     fputs("*((", out);
                     emit_type_base(out, ty);
-                    fprintf(out, " *)ars_gen_deref(ars_v_%.*s)) = %s(_ars_res_%d.as.ok);\n",
-                            (int)s->as.var_decl.name_len, s->as.var_decl.name,
+                    fputs(" *)ars_gen_deref(", out);
+                    emit_local(out, &local);
+                    fprintf(out, ")) = %s(_ars_res_%d.as.ok);\n",
                             ty->kind == TY_STR ? "ars_str_own" : "", rid);
-                    push_local(g, s->as.var_decl.name, s->as.var_decl.name_len, ty, true, pid);
                 } else {
                     emit_type_ok(out, ty);
-                    fprintf(out, " ars_v_%.*s = %s(_ars_res_%d.as.ok);\n",
-                            (int)s->as.var_decl.name_len, s->as.var_decl.name,
+                    fputc(' ', out);
+                    emit_local(out, &local);
+                    fprintf(out, " = %s(_ars_res_%d.as.ok);\n",
                             ty->kind == TY_STR && ty->borrow == BORROW_NONE ? "ars_str_own" : "", rid);
-                    push_local(g, s->as.var_decl.name, s->as.var_decl.name_len,
-                               ty, false, 0);
                 }
+                push_local(g, local);
                 emit_release_temps(g, g->handler_depth);
                 break;
             }
             emit_indent(g);
-            if (s->as.var_decl.is_gen_slot) {
-                int pid = s->as.var_decl.gen_pool_id;
-                fprintf(out, "ArsGenRef ars_v_%.*s = ars_gen_alloc(&_ars_gp_%d);\n",
-                        (int)s->as.var_decl.name_len, s->as.var_decl.name, pid);
+            if (local.is_gen_slot) {
+                fputs("ArsGenRef ", out);
+                emit_local(out, &local);
+                fprintf(out, " = ars_gen_alloc(&_ars_gp_%d);\n", local.gen_pool_id);
                 emit_indent(g);
                 fputs("*((", out);
                 emit_type_base(out, ty);
-                fprintf(out, " *)ars_gen_deref(ars_v_%.*s)) = ",
-                        (int)s->as.var_decl.name_len, s->as.var_decl.name);
-                emit_move_expr(g, s->as.var_decl.init, ty);
-                fputs(";\n", out);
-                push_local(g, s->as.var_decl.name, s->as.var_decl.name_len, ty, true, pid);
+                fputs(" *)ars_gen_deref(", out);
+                emit_local(out, &local);
+                fputs(")) = ", out);
             } else {
                 emit_type(out, ty);
-                fprintf(out, " ars_v_%.*s = ", (int)s->as.var_decl.name_len, s->as.var_decl.name);
-                emit_move_expr(g, s->as.var_decl.init, ty);
-                fputs(";\n", out);
-                push_local(g, s->as.var_decl.name, s->as.var_decl.name_len,
-                           ty, false, 0);
+                fputc(' ', out);
+                emit_local(out, &local);
+                fputs(" = ", out);
             }
+            emit_move_expr(g, s->as.var_decl.init, ty);
+            fputs(";\n", out);
+            push_local(g, local);
             if (makes_temps(s->as.var_decl.init)) emit_release_temps(g, g->handler_depth);
             break;
         }
@@ -1510,7 +1559,7 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
                     fprintf(out, "ars_str _ars_err_%d = ", id);
                     emit_stored_str(g, rv->as.call.args[0]);
                     fputs(";\n", out);
-                    emit_cleanup_since(g, 1, NULL, 0);
+                    emit_cleanup_since(g, 1, NULL);
                     emit_release_temps(g, 0);
                     emit_indent(g);
                     fprintf(out, "return (ars_res_%s){ .is_err = true, .as.err = ars_str_temp(_ars_err_%d) };\n",
@@ -1528,7 +1577,7 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
                         emit_indent(g);
                         fprintf(out, "else ars_str_retain(_ars_ret_%d.as.ok);\n", id);
                     }
-                    emit_cleanup_since(g, 1, NULL, 0);
+                    emit_cleanup_since(g, 1, NULL);
                     emit_release_temps(g, 0);
                     emit_indent(g);
                     fprintf(out, "if (_ars_ret_%d.is_err) ars_str_temp(_ars_ret_%d.as.err);\n", id, id);
@@ -1539,20 +1588,18 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
                     emit_indent(g);
                     fprintf(out, "return _ars_ret_%d;\n", id);
                 } else {
-                    const char *skip_name = NULL;
-                    size_t skip_len = 0;
+                    const ScopeItem *skipped = NULL;
                     if (rv->kind == EXPR_IDENT && rv->resolved_type &&
                         rv->resolved_type->borrow == BORROW_NONE &&
                         (rv->resolved_type->kind == TY_LIST || rv->resolved_type->kind == TY_ARENA)) {
-                        skip_name = rv->as.ident.name;
-                        skip_len = rv->as.ident.len;
+                        skipped = find_local(g, rv->as.ident.name, rv->as.ident.len);
                     }
                     emit_indent(g);
                     emit_type_ok(out, g->cur_fn->ret_type);
                     fprintf(out, " _ars_ok_%d = ", id);
                     emit_move_expr(g, rv, rv->resolved_type);
                     fputs(";\n", out);
-                    emit_cleanup_since(g, 1, skip_name, skip_len);
+                    emit_cleanup_since(g, 1, skipped);
                     if (makes_temps(rv) || g->handler_depth > 0) emit_release_temps(g, 0);
                     emit_indent(g);
                     fprintf(out, "return (ars_res_%s){ .is_err = false, .as.ok = %s(_ars_ok_%d) };\n",
@@ -1562,27 +1609,25 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
             }
             if (s->as.ret.value) {
                 int id = ++g->tmp_id;
-                const char *skip_name = NULL;
-                size_t skip_len = 0;
+                const ScopeItem *skipped = NULL;
                 if (s->as.ret.value->kind == EXPR_IDENT &&
                     s->as.ret.value->resolved_type &&
                     s->as.ret.value->resolved_type->borrow == BORROW_NONE &&
                     (s->as.ret.value->resolved_type->kind == TY_LIST ||
                      s->as.ret.value->resolved_type->kind == TY_ARENA)) {
-                    skip_name = s->as.ret.value->as.ident.name;
-                    skip_len = s->as.ret.value->as.ident.len;
+                    skipped = find_local(g, s->as.ret.value->as.ident.name, s->as.ret.value->as.ident.len);
                 }
                 emit_indent(g);
                 emit_type(out, s->as.ret.value->resolved_type);
                 fprintf(out, " _ars_ret_%d = ", id);
                 emit_move_expr(g, s->as.ret.value, s->as.ret.value->resolved_type);
                 fputs(";\n", out);
-                emit_cleanup_since(g, 1, skip_name, skip_len);
+                emit_cleanup_since(g, 1, skipped);
                 if (makes_temps(s->as.ret.value) || g->handler_depth > 0) emit_release_temps(g, 0);
                 emit_indent(g);
                 fprintf(out, "return %s(_ars_ret_%d);\n", returns_str(g->cur_fn) ? "ars_str_temp" : "", id);
             } else {
-                emit_cleanup_since(g, 1, NULL, 0);
+                emit_cleanup_since(g, 1, NULL);
                 if (g->handler_depth > 0) emit_release_temps(g, 0);
                 emit_indent(g);
                 fputs("return;\n", out);
@@ -1923,15 +1968,11 @@ bool emit_c11(const Program *prog, FILE *out) {
         g.handler_depth = 0;
         for (size_t p = 0; p < fn->param_count; p++) {
             const Param *pm = &fn->params[p];
-            if (pm->type->borrow == BORROW_NONE &&
-                (pm->type->kind == TY_LIST || pm->type->kind == TY_ARENA ||
-                 pm->type->kind == TY_FILE || pm->type->kind == TY_MAP ||
-                 pm->type->kind == TY_SOCK || pm->type->kind == TY_STRUCT ||
-                 (pm->type->kind == TY_STR && !borrows_strings(fn)))) {
-                g.depth = 1;
-                push_local(&g, pm->name, pm->name_len, pm->type, false, 0);
-                g.depth = 0;
-            }
+            ScopeItem local = new_local(&g, pm->name, pm->name_len, pm->type);
+            local.depth = 1;
+            local.needs_cleanup = pm->type->kind != TY_PIPE &&
+                                  (pm->type->kind != TY_STR || !borrows_strings(fn));
+            push_local(&g, local);
         }
         char *body = NULL, *declarations = NULL;
         size_t body_len = 0, declarations_len = 0;

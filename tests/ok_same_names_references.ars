@@ -1,0 +1,22 @@
+fn make_numbers(first: int) -> []int {
+    var numbers = []int()
+    numbers.push(first)
+    return numbers
+}
+
+fn look(early: bool) {
+    let numbers = make_numbers(1)
+    let reference = read numbers
+    if early {
+        let numbers = make_numbers(2)
+        let reference = read numbers
+        print(reference[0])
+        return
+    }
+    print(reference[0])
+}
+
+fn main() {
+    look(true)
+    look(false)
+}

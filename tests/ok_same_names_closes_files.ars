@@ -1,0 +1,25 @@
+fn open_two() -> int {
+    let log = open_file("tests/.tmp/same_name.txt", "w") else err {
+        print(err)
+        return 0
+    }
+    if true {
+        let log = open_file("tests/.tmp/same_name.txt", "r") else err {
+            print(err)
+            return 0
+        }
+        return 1
+    }
+    return 0
+}
+
+fn main() {
+    var count = 0
+    for count < 300 {
+        if open_two() == 0 {
+            return
+        }
+        count = count + 1
+    }
+    print(count)
+}

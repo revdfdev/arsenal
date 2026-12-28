@@ -1,0 +1,55 @@
+fn make_numbers(first: int) -> []int {
+    var numbers = []int()
+    numbers.push(first)
+    return numbers
+}
+
+fn show(numbers: read []int) {
+    print(numbers[0])
+}
+
+fn fails() -> int! {
+    return fail("inner")
+}
+
+fn defer_and_return() {
+    let numbers = make_numbers(1)
+    let text = "outer"
+    defer show(read numbers)
+    defer print(text)
+    if true {
+        let numbers = make_numbers(2)
+        let text = 7
+        defer show(read numbers)
+        print(text)
+        return
+    }
+}
+
+fn defer_and_break() {
+    for {
+        let numbers = make_numbers(3)
+        defer show(read numbers)
+        if true {
+            let numbers = "four"
+            print(numbers)
+            break
+        }
+    }
+}
+
+fn defer_and_error() {
+    let err = "outer error"
+    defer print(err)
+    let value = fails() else err {
+        print(err)
+        return
+    }
+    print(value)
+}
+
+fn main() {
+    defer_and_return()
+    defer_and_break()
+    defer_and_error()
+}

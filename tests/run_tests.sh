@@ -116,6 +116,10 @@ expect_run tests/ok_str.ars $'hello world\n11\ntrue\ntrue\ntrue'
 mkdir -p tests/.tmp
 expect_run tests/ok_return_owned.ars $'true\n5\nline'
 expect_run tests/ok_owned_in_place.ars $'43\ntrue\nhi\n7\nping'
+expect_run tests/ok_same_names.ars $'6\ntext\n11\n2\n1\n3\n2\n3\ninner\n8\n7\n6\n4\n9'
+expect_run tests/ok_same_names_defer.ars $'7\n2\nouter\n1\nfour\n3\ninner\nouter error'
+expect_run tests/ok_same_names_references.ars $'2\n1'
+expect_run tests/ok_same_names_closes_files.ars "300"
 expect_run tests/ok_file_io.ars $'true\ntrue\ntrue\ntrue\n11\ntrue\nfalse'
 expect_run tests/ok_sec_fixes.ars $'a??/b\n5\ntrue\ntrue\n2'
 expect_run tests/ok_error_union.ars $'5\ndivide by zero\n5'
