@@ -13,7 +13,6 @@ This is the only promise Arsenal makes. A feature that weakens it does not go in
 These cases are known. The tests do not cover everything, so there may be more.
 
 - **A lost write is not reported:** `file.write` returns `true` before the text reaches the disk, so a write that fails later, on a full disk for example, is lost silently.
-- **Very deep recursion** stops the program with a crash and not a clear error.
 
 ## Frozen Syntax Decisions
 
@@ -42,6 +41,7 @@ These cases are known. The tests do not cover everything, so there may be more.
 
 ## Runtime Guarantees (`runtime/arsenal_rt.{h,c}`)
 
+- Calls nested too deeply stop the program with `out of stack: too many calls inside each other`, in the main program and in tasks (Linux). The guard page below the stack catches it, so calls cost nothing extra.
 - **Generational references:** stored/returned `read`/`write` references use `ArsGenRef` with `uint64_t` odd/even generation parity. Dereferencing after scope exit or slot reuse panics cleanly (`use after free: stale reference`).
 - **Evaluation order:** call arguments, struct fields, and operands are evaluated left to right. In an assignment the value is evaluated before the target, and method arguments before the receiver.
 - **Automatic cleanup:** `[]T`, `map[K]V`, `file`, `sock`, `arena`, and `pipe` values held in a local variable, directly or inside a struct, are freed/closed on scope exit (including on `return`, `break`, and `continue`), and a source variable is zeroed on move. Assigning a new value frees the old one. `take` on a closed and empty pipe gives an empty value that is ready to use, also for lists and maps inside structs. Lists, maps, and pipes free the structs they hold, and an unused return value is freed. A variable may reuse the name of one in an outer block; each is cleaned up on its own, and a `defer` keeps using the variable it was written for.

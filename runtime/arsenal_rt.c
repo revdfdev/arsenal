@@ -1,4 +1,4 @@
-#define _POSIX_C_SOURCE 200809L
+#define _XOPEN_SOURCE 700 /* POSIX 2008 and signal stacks */
 
 #include "arsenal_rt.h"
 
@@ -7,6 +7,7 @@
 #include <netinet/in.h>
 #include <poll.h>
 #include <pthread.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,6 +16,67 @@
 #include <unistd.h>
 #ifdef __linux__
 #include <sys/random.h>
+#endif
+
+/* --- Running out of stack --- */
+
+/* Calls inside each other use up the stack until one touches the guard page
+ * below it. The system then sends SIGSEGV, which is handled on a small stack of
+ * its own. Nothing is checked per call, so normal calls cost nothing extra. */
+
+/* The current thread is inside printf, so its output cannot be flushed. */
+static _Thread_local volatile sig_atomic_t ars_is_printing = 0;
+
+#ifdef __linux__
+#define ARS_SIGNAL_STACK_SIZE (32u * 1024u)
+#define ARS_GUARD_REACH (64u * 1024u) /* how far from the end of the stack counts as running out */
+
+/* Hidden by _XOPEN_SOURCE. */
+extern int pthread_getattr_np(pthread_t thread, pthread_attr_t *attributes);
+
+static _Thread_local uintptr_t ars_stack_end = 0;
+static struct sigaction ars_previous_segv;
+
+static void ars_on_segv(int signal_number, siginfo_t *info, void *context) {
+    (void)signal_number;
+    (void)context;
+    uintptr_t address = (uintptr_t)info->si_addr;
+    if (ars_stack_end == 0 || address > ars_stack_end + ARS_GUARD_REACH ||
+        address < ars_stack_end - ARS_GUARD_REACH) {
+        /* Something else: let it happen again without this handler. */
+        sigaction(SIGSEGV, &ars_previous_segv, NULL);
+        return;
+    }
+    if (!ars_is_printing) fflush(stdout);
+    static const char message[] = "arsenal runtime error: out of stack: too many calls inside each other\n";
+    ssize_t written = write(STDERR_FILENO, message, sizeof(message) - 1);
+    (void)written;
+    _exit(1);
+}
+
+/* Each thread needs its own signal stack. 'previous' gets the one it had. */
+static void ars_watch_stack(void *signal_stack, stack_t *previous) {
+    pthread_attr_t attributes;
+    void *lowest = NULL;
+    size_t size = 0;
+    sigaltstack(NULL, previous);
+    if (pthread_getattr_np(pthread_self(), &attributes) != 0) return;
+    if (pthread_attr_getstack(&attributes, &lowest, &size) == 0) ars_stack_end = (uintptr_t)lowest;
+    pthread_attr_destroy(&attributes);
+    stack_t stack = { .ss_sp = signal_stack, .ss_size = ARS_SIGNAL_STACK_SIZE };
+    sigaltstack(&stack, NULL);
+}
+
+__attribute__((constructor)) static void ars_watch_main_stack(void) {
+    static unsigned char signal_stack[ARS_SIGNAL_STACK_SIZE];
+    stack_t previous;
+    ars_watch_stack(signal_stack, &previous);
+    struct sigaction action;
+    memset(&action, 0, sizeof(action));
+    action.sa_sigaction = ars_on_segv;
+    action.sa_flags = SA_SIGINFO | SA_ONSTACK;
+    sigaction(SIGSEGV, &action, &ars_previous_segv);
+}
 #endif
 
 /* --- Arena allocator --- */
@@ -703,6 +765,11 @@ static bool g_tasks_stopping = false;
 static void *ars_task_thread(void *raw) {
     ArsTask *task = raw;
     pthread_detach(pthread_self());
+#ifdef __linux__
+    unsigned char signal_stack[ARS_SIGNAL_STACK_SIZE];
+    stack_t previous_signal_stack;
+    ars_watch_stack(signal_stack, &previous_signal_stack);
+#endif
     while (task) {
         task->fn(task->arg);
         free(task);
@@ -726,6 +793,9 @@ static void *ars_task_thread(void *raw) {
         }
         pthread_mutex_unlock(&g_tasks_mu);
     }
+#ifdef __linux__
+    sigaltstack(&previous_signal_stack, NULL); /* ours ends with this function */
+#endif
     return NULL;
 }
 
@@ -1176,13 +1246,19 @@ void ars_arith_panic(const char *msg) {
 /* --- Built-in printing --- */
 
 void ars_print_int(ars_int v) {
+    ars_is_printing = 1;
     printf("%lld\n", (long long)v);
+    ars_is_printing = 0;
 }
 
 void ars_print_bool(bool v) {
+    ars_is_printing = 1;
     printf("%s\n", v ? "true" : "false");
+    ars_is_printing = 0;
 }
 
 void ars_print_str(ars_str v) {
+    ars_is_printing = 1;
     printf("%s\n", v ? v : "");
+    ars_is_printing = 0;
 }

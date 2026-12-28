@@ -1,0 +1,10 @@
+fn down(depth: int, seen: []int) -> int {
+    var next = []int()
+    next.push(seen.len() + depth)
+    return next.len() + down(depth + 1, next)
+}
+
+fn main() {
+    print("before")
+    print(down(0, []int()))
+}

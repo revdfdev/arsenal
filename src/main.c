@@ -314,6 +314,7 @@ static int build_binary(const char *argv0, const Program *prog, const char *out_
         "-flto=auto", /* lets the program inline small runtime functions */
         "-pthread",
         "-fstack-protector-strong",
+        "-fstack-clash-protection", /* a big frame cannot jump over the guard page */
         "-D_FORTIFY_SOURCE=2",
         "-fPIE",
         "-fwrapv",

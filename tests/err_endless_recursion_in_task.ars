@@ -1,0 +1,16 @@
+fn down(depth: int, seen: []int) -> int {
+    var next = []int()
+    next.push(seen.len() + depth)
+    return next.len() + down(depth + 1, next)
+}
+
+fn work(results: pipe int) {
+    results.send(down(0, []int()))
+}
+
+fn main() {
+    print("before")
+    let results = pipe(int, 1)
+    spawn work(results)
+    print(results.take())
+}
