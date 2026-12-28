@@ -603,6 +603,24 @@ static bool check_call_references(Checker *c, const Expr *call) {
     return ok;
 }
 
+/* 'file' and 'arena' stay in the task that made them, also inside a list. */
+static bool must_stay_in_task(const TypeRef *t) {
+    while (t->kind == TY_LIST) t = t->elem;
+    return t->kind == TY_FILE || t->kind == TY_ARENA;
+}
+
+static bool validate_pipe_element(Checker *c, const TypeRef *elem, int line, int col) {
+    if (type_contains_borrow(c, elem)) {
+        fail_at(c, line, col, "pipe element type cannot contain a 'read'/'write' reference");
+        return false;
+    }
+    if (must_stay_in_task(elem)) {
+        fail_at(c, line, col, "a pipe cannot carry 'file' or 'arena'");
+        return false;
+    }
+    return true;
+}
+
 static bool validate_type_ref(Checker *c, const TypeRef *t, bool allow_borrow,
                               int line, int col) {
     if (!t) return false;
@@ -636,11 +654,7 @@ static bool validate_type_ref(Checker *c, const TypeRef *t, bool allow_borrow,
         if (!validate_type_ref(c, t->elem, false, line, col)) {
             return false;
         }
-        if (t->kind == TY_PIPE && type_contains_borrow(c, t->elem)) {
-            fail_at(c, line, col, "pipe element type cannot contain a 'read'/'write' reference");
-            return false;
-        }
-        return true;
+        return t->kind != TY_PIPE || validate_pipe_element(c, t->elem, line, col);
     }
     return true;
 }
@@ -770,11 +784,7 @@ static TypeRef *check_expr_kind(Checker *c, Expr *e, bool consume_move) {
             if (!validate_type_ref(c, e->as.pipe_new.elem_type, false, e->line, e->col)) {
                 return NULL;
             }
-            if (type_contains_borrow(c, e->as.pipe_new.elem_type)) {
-                fail_at(c, e->line, e->col,
-                        "pipe element type cannot contain a 'read'/'write' reference");
-                return NULL;
-            }
+            if (!validate_pipe_element(c, e->as.pipe_new.elem_type, e->line, e->col)) return NULL;
             if (e->as.pipe_new.capacity) {
                 TypeRef *ct = check_expr(c, e->as.pipe_new.capacity, false);
                 if (!ct || ct->kind != TY_INT || ct->borrow != BORROW_NONE) {
@@ -1984,7 +1994,7 @@ static void check_stmt(Checker *c, Stmt *s) {
                             (int)fn->name_len, fn->name);
                     return;
                 }
-                if (fn->params[i].type->kind == TY_ARENA || fn->params[i].type->kind == TY_FILE) {
+                if (must_stay_in_task(fn->params[i].type)) {
                     fail_at(c, s->line, s->col,
                             "cannot pass 'arena' or 'file' into 'spawn'");
                     return;

@@ -1,0 +1,7 @@
+fn work(files: []file) {
+    print(files.len())
+}
+
+fn main() {
+    spawn work([]file())
+}

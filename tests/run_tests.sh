@@ -122,6 +122,9 @@ expect_run tests/ok_same_names_references.ars $'2\n1'
 expect_run tests/ok_same_names_closes_files.ars "300"
 expect_run tests/ok_file_io.ars $'true\ntrue\ntrue\ntrue\n11\ntrue\nfalse'
 expect_run tests/ok_sec_fixes.ars $'a??/b\n5\ntrue\ntrue\n2'
+expect_run tests/ok_list_of_lists.ars $'190\n106\nab\n7\n8\ntrue\n1\n9'
+expect_run tests/ok_list_closes_files.ars "200"
+expect_run tests/ok_pipe_of_lists.ars $'499500\n0\n3\ntrue\nhello\nfalse'
 expect_run tests/ok_error_union.ars $'5\ndivide by zero\n5'
 expect_run tests/ok_file_handle.ars $'true\ntrue\nline1\ntrue\nmissing ok'
 expect_run tests/ok_map.ars $'2\ntrue\n42\ntrue\nfalse\nkey not found\n7'
@@ -165,6 +168,10 @@ expect_err tests/err_mut_and_view_borrow.ars "both 'write' and 'read'"
 expect_err tests/err_spawn_borrow.ars "borrowed parameter"
 expect_err tests/err_spawn_struct_borrow.ars "borrowed parameter"
 expect_err tests/err_pipe_struct_borrow.ars "cannot contain a 'read'/'write' reference"
+expect_err tests/err_pipe_of_files.ars "a pipe cannot carry 'file' or 'arena'"
+expect_err tests/err_pipe_of_arenas.ars "a pipe cannot carry 'file' or 'arena'"
+expect_err tests/err_pipe_of_file_lists.ars "a pipe cannot carry 'file' or 'arena'"
+expect_err tests/err_spawn_file_list.ars "cannot pass 'arena' or 'file' into 'spawn'"
 expect_err tests/err_mutate_view.ars "read-only 'read' borrow"
 expect_err tests/err_unhandled_error.ars "requires 'else <err> { ... }'"
 expect_err tests/err_fail_outside_fallible.ars "only be used in a function returning 'T!'"

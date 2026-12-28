@@ -1,0 +1,7 @@
+fn work(arenas: pipe arena) {
+    arenas.close()
+}
+
+fn main() {
+    print(1)
+}

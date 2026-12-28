@@ -1,0 +1,4 @@
+fn main() {
+    let files = pipe([]file, 1)
+    files.close()
+}

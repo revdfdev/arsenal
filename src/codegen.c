@@ -68,6 +68,7 @@ typedef struct Codegen {
     size_t hoist_count;
     size_t hoist_cap;
 
+    bool uses_container_helpers;    /* a list or pipe holds lists, maps, or handles */
     bool uses_temps;    /* the current function makes strings */
     int handler_depth;  /* inside this many 'else err' blocks */
 
@@ -562,19 +563,77 @@ static void emit_pipe_helpers(Codegen *g) {
     fputc('\n', g->out);
 }
 
+/* Lists, maps, and handles free themselves the same way whatever they hold, so
+ * one set of helpers per kind is enough. Written before the first function that
+ * needs them. */
+static void emit_container_helpers(FILE *out) {
+    static const struct { const char *kind; const char *c_type; const char *drop; } kinds[] = {
+        {"list", "ArsList", "ars_list_free"}, {"map", "ArsMap", "ars_map_free"},
+        {"sock", "ArsSock", "ars_sock_close"}, {"file", "ArsFile", "ars_file_close"},
+        {"arena", "ArsArena", "ars_arena_free"}
+    };
+    fputs("static inline void ars_push_pipe(ArsList *l, ArsPipe *v) { ars_list_push(l, &v); }\n", out);
+    for (size_t i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++) {
+        fprintf(out, "static inline void ars_dropv_%s(void *p) { %s((%s *)p); }\n"
+                     "static inline void ars_push_%s(ArsList *l, %s v) { ars_list_push(l, &v); }\n",
+                kinds[i].kind, kinds[i].drop, kinds[i].c_type, kinds[i].kind, kinds[i].c_type);
+    }
+    /* Pipes carry only what may go to another task. */
+    for (size_t i = 0; i < 3; i++) {
+        fprintf(out, "static inline void ars_send_%s(ArsPipe *p, %s v) { if (!ars_pipe_send(p, &v)) %s(&v); }\n",
+                kinds[i].kind, kinds[i].c_type, kinds[i].drop);
+    }
+    fputs("static inline ArsList ars_take_list(ArsPipe *p, ArsList empty) { ars_pipe_take(p, &empty); return empty; }\n"
+          "static inline ArsMap ars_take_map(ArsPipe *p, ArsMap empty) { ars_pipe_take(p, &empty); return empty; }\n"
+          "static inline ArsSock ars_take_sock(ArsPipe *p) { ArsSock v = { .fd = -1 }; ars_pipe_take(p, &v); return v; }\n\n", out);
+}
+
+/* The end of the helper names for elements of this type, such as ars_push_<key>. */
+static void element_key(Codegen *g, char *buf, size_t cap, const TypeRef *elem) {
+    const char *kind = NULL;
+    switch (elem->kind) {
+        case TY_LIST:  kind = "list"; break;
+        case TY_MAP:   kind = "map"; break;
+        case TY_SOCK:  kind = "sock"; break;
+        case TY_FILE:  kind = "file"; break;
+        case TY_ARENA: kind = "arena"; break;
+        case TY_PIPE:  kind = "pipe"; break;
+        default: break;
+    }
+    if (!kind) {
+        emit_type_key(buf, cap, elem);
+        return;
+    }
+    if (elem->kind != TY_PIPE) g->uses_container_helpers = true;
+    snprintf(buf, cap, "%s", kind);
+}
+
 /* A container whose elements own something is told how to free them:
  *     ars_list_owning(ars_list_new(...), ars_dropv_s_X) */
 static bool open_owning(Codegen *g, const TypeRef *elem, const char *wrapper) {
-    if (!needs_drop(g->prog, elem) ||
-        (elem->kind != TY_STRUCT && elem->kind != TY_PIPE && elem->kind != TY_STR)) return false;
+    if (!needs_drop(g->prog, elem)) return false;
     fprintf(g->out, "%s(", wrapper);
     return true;
 }
 
 static void close_owning(Codegen *g, const TypeRef *elem) {
     char key[128];
-    emit_type_key(key, sizeof(key), elem);
+    element_key(g, key, sizeof(key), elem);
     fprintf(g->out, ", ars_dropv_%s)", key);
+}
+
+static void open_list_new(Codegen *g, const TypeRef *elem) {
+    fputs("ars_list_new(sizeof(", g->out);
+    emit_type_base(g->out, elem);
+    fputs("), ", g->out);
+}
+
+static void emit_map_new(Codegen *g, const TypeRef *key, const TypeRef *value) {
+    bool owning = open_owning(g, value, "ars_map_owning");
+    fprintf(g->out, "ars_map_new(%s, sizeof(", key->kind == TY_INT ? "ARS_KEY_INT" : "ARS_KEY_STR");
+    emit_type_base(g->out, value);
+    fputs("))", g->out);
+    if (owning) close_owning(g, value);
 }
 
 static void emit_expr(Codegen *g, const Expr *e);
@@ -806,7 +865,8 @@ static void end_hoists(Codegen *g, size_t hoist_start) {
 static bool borrows_strings(const FnDecl *fn) {
     for (size_t i = 0; i < fn->param_count; i++) {
         const TypeRef *type = fn->params[i].type;
-        const TypeRef *inner = type->kind == TY_LIST || type->kind == TY_MAP ? type->elem : type;
+        const TypeRef *inner = type;
+        while (inner->kind == TY_LIST || inner->kind == TY_MAP) inner = inner->elem;
         if (type->borrow != BORROW_NONE || inner->kind == TY_STRUCT) return false;
     }
     return true;
@@ -1002,20 +1062,12 @@ static void emit_expr(Codegen *g, const Expr *e) {
             fputs("))", out);
             break;
         }
-        case EXPR_MAP_NEW: {
-            bool owning = open_owning(g, e->as.map_new.val_type, "ars_map_owning");
-            fprintf(out, "ars_map_new(%s, sizeof(",
-                    e->as.map_new.key_type->kind == TY_INT ? "ARS_KEY_INT" : "ARS_KEY_STR");
-            emit_type_base(out, e->as.map_new.val_type);
-            fputs("))", out);
-            if (owning) close_owning(g, e->as.map_new.val_type);
+        case EXPR_MAP_NEW:
+            emit_map_new(g, e->as.map_new.key_type, e->as.map_new.val_type);
             break;
-        }
         case EXPR_LIST_NEW: {
             bool owning = open_owning(g, e->as.list_new.elem_type, "ars_list_owning");
-            fputs("ars_list_new(sizeof(", out);
-            emit_type_base(out, e->as.list_new.elem_type);
-            fputs("), ", out);
+            open_list_new(g, e->as.list_new.elem_type);
             if (e->as.list_new.capacity) {
                 fputs("(size_t)(", out);
                 emit_expr(g, e->as.list_new.capacity);
@@ -1093,7 +1145,8 @@ static void emit_expr(Codegen *g, const Expr *e) {
                         fputc(')', out);
                     } else if (str_eq(e->as.call.method_name, e->as.call.method_len, "push", 4)) {
                         char pkey[128];
-                        emit_type_key(pkey, sizeof(pkey), rt->elem);
+                        element_key(g, pkey, sizeof(pkey), rt->elem);
+                        if (rt->elem->kind == TY_PIPE) g->uses_container_helpers = true;
                         fprintf(out, "ars_push_%s(", pkey);
                         emit_list_ptr(g, recv);
                         fputs(", ", out);
@@ -1209,7 +1262,7 @@ static void emit_expr(Codegen *g, const Expr *e) {
                 }
                 if (rt->kind != TY_PIPE) break;
                 char key[128];
-                emit_type_key(key, sizeof(key), rt->elem);
+                element_key(g, key, sizeof(key), rt->elem);
                 if (str_eq(e->as.call.method_name, e->as.call.method_len, "send", 4)) {
                     fprintf(out, "ars_send_%s(", key);
                     emit_expr(g, recv);
@@ -1223,6 +1276,18 @@ static void emit_expr(Codegen *g, const Expr *e) {
                 } else if (str_eq(e->as.call.method_name, e->as.call.method_len, "take", 4)) {
                     fprintf(out, "ars_take_%s(", key);
                     emit_expr(g, recv);
+                    /* What a closed pipe gives: an empty value of the right type. */
+                    if (rt->elem->kind == TY_LIST) {
+                        const TypeRef *inner = rt->elem->elem;
+                        fputs(", ", out);
+                        bool owning = open_owning(g, inner, "ars_list_owning");
+                        open_list_new(g, inner);
+                        fputs("0)", out);
+                        if (owning) close_owning(g, inner);
+                    } else if (rt->elem->kind == TY_MAP) {
+                        fputs(", ", out);
+                        emit_map_new(g, rt->elem->key, rt->elem->elem);
+                    }
                     fputc(')', out);
                 } else if (str_eq(e->as.call.method_name, e->as.call.method_len, "close", 5)) {
                     fputs("ars_pipe_close(", out);
@@ -1952,14 +2017,13 @@ bool emit_c11(const Program *prog, FILE *out) {
 
     /* Function definitions */
     bool has_main = false;
+    bool wrote_container_helpers = false;
     for (size_t i = 0; i < prog->fn_count; i++) {
         const FnDecl *fn = prog->fns[i];
         g.cur_fn = fn;
         if (str_eq(fn->name, fn->name_len, "main", 4)) {
             has_main = true;
         }
-        emit_fn_sig(out, fn);
-        fputs(" {\n", out);
         g.indent = 1;
         g.depth = 0;
         g.local_count = 0;
@@ -1988,6 +2052,12 @@ bool emit_c11(const Program *prog, FILE *out) {
             exit(1);
         }
         g.out = out;
+        if (g.uses_container_helpers && !wrote_container_helpers) {
+            emit_container_helpers(out);
+            wrote_container_helpers = true;
+        }
+        emit_fn_sig(out, fn);
+        fputs(" {\n", out);
         if (g.uses_temps) {
             fputs("    const size_t _ars_temps_0 = ars_temps_mark();\n", out);
         }

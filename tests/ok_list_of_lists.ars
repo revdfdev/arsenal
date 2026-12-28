@@ -1,0 +1,58 @@
+struct Table { rows: [][]int }
+
+fn make_row(first: int) -> []int {
+    var row = []int()
+    row.push(first)
+    return row
+}
+
+fn total(grid: read [][]int) -> int {
+    var sum = 0
+    var index = 0
+    for index < grid.len() {
+        sum = sum + grid[index][0]
+        index = index + 1
+    }
+    return sum
+}
+
+fn main() {
+    var grid = [][]int()
+    var count = 0
+    for count < 20 {
+        grid.push(make_row(count))
+        count = count + 1
+    }
+    print(total(read grid))
+    grid[0] = make_row(100)
+    grid[0].push(5)
+    grid[0][1] = grid[0][1] + 1
+    print(grid[0][0] + grid[0][1])
+
+    var words = [][]str()
+    words.push([]str())
+    words[0].push("a" + "b")
+    print(words[0][0])
+
+    var deep = [][][]int()
+    deep.push([][]int())
+    deep[0].push(make_row(7))
+    print(deep[0][0][0])
+
+    var table = Table { rows: [][]int() }
+    table.rows.push(make_row(8))
+    let moved = table
+    print(moved.rows[0][0])
+
+    var ages = []map[str]int()
+    ages.push(map[str]int())
+    ages[0].set("sam", 30)
+    print(ages[0].has("sam"))
+    print(ages[0].len())
+
+    let queue = pipe(int, 1)
+    var queues = []pipe int()
+    queues.push(queue)
+    queues[0].send(9)
+    print(queue.take())
+}

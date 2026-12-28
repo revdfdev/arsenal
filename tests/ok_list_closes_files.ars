@@ -1,0 +1,24 @@
+fn open_some() -> bool {
+    var logs = []file()
+    var count = 0
+    for count < 3 {
+        let log = open_file("tests/.tmp/list_file.txt", "w") else err {
+            print(err)
+            return false
+        }
+        logs.push(log)
+        count = count + 1
+    }
+    return logs.len() == 3
+}
+
+fn main() {
+    var round = 0
+    for round < 200 {
+        if !open_some() {
+            return
+        }
+        round = round + 1
+    }
+    print(round)
+}
