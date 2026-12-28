@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -831,6 +832,13 @@ static ars_str ars_str_dup_c(const char *s) {
     return ars_str_concat("", s ? s : "unknown error");
 }
 
+/* The system's text for an error. Unlike strerror, safe to call from any task. */
+static ars_str ars_str_errno(int error) {
+    char text[256];
+    if (strerror_r(error, text, sizeof(text)) != 0) return ARS_LIT("unknown error");
+    return ars_str_dup_c(text);
+}
+
 static ArsResStr ars_read_stream_to_str(FILE *f) {
     size_t cap = 4096;
     size_t len = 0;
@@ -880,7 +888,7 @@ ArsResFile ars_file_open(ars_str path, ars_str mode) {
     }
     FILE *fp = fopen(path, cmode);
     if (!fp) {
-        return (ArsResFile){ .is_err = true, .as.err = ars_str_dup_c(strerror(errno)) };
+        return (ArsResFile){ .is_err = true, .as.err = ars_str_errno(errno) };
     }
     ArsFile out = { .fp = fp };
     return (ArsResFile){ .is_err = false, .as.ok = out };
@@ -994,9 +1002,11 @@ bool ars_file_remove(ars_str path) {
 
 /* --- TCP sockets (sock) --- */
 
-static void ars_sock_set_timeouts(int fd, int secs) {
+#define ARS_SOCK_TIMEOUT_SECS 5
+
+static void ars_sock_set_timeouts(int fd) {
     struct timeval tv;
-    tv.tv_sec = secs;
+    tv.tv_sec = ARS_SOCK_TIMEOUT_SECS;
     tv.tv_usec = 0;
     (void)setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
     (void)setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
@@ -1009,7 +1019,7 @@ ArsResSock ars_tcp_listen(ars_str host, ars_int port) {
     }
     int fd = socket(AF_INET, SOCK_STREAM, 0);
     if (fd < 0) {
-        return (ArsResSock){ .is_err = true, .as.err = ars_str_dup_c(strerror(errno)) };
+        return (ArsResSock){ .is_err = true, .as.err = ars_str_errno(errno) };
     }
     int yes = 1;
     (void)setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
@@ -1023,17 +1033,38 @@ ArsResSock ars_tcp_listen(ars_str host, ars_int port) {
         return (ArsResSock){ .is_err = true, .as.err = ARS_LIT("tcp_listen: invalid IPv4 host") };
     }
     if (bind(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
-        ars_str msg = ars_str_dup_c(strerror(errno));
+        ars_str msg = ars_str_errno(errno);
         close(fd);
         return (ArsResSock){ .is_err = true, .as.err = msg };
     }
     if (listen(fd, 64) != 0) {
-        ars_str msg = ars_str_dup_c(strerror(errno));
+        ars_str msg = ars_str_errno(errno);
         close(fd);
         return (ArsResSock){ .is_err = true, .as.err = msg };
     }
     ArsSock out = { .fd = fd };
     return (ArsResSock){ .is_err = false, .as.ok = out };
+}
+
+/* A connect that a signal interrupts goes on by itself: wait for its result. */
+static bool ars_sock_connect(int fd, const struct sockaddr_in *addr) {
+    if (connect(fd, (const struct sockaddr *)addr, sizeof(*addr)) == 0) return true;
+    if (errno != EINTR) return false;
+    struct pollfd ready = { .fd = fd, .events = POLLOUT };
+    int count;
+    do {
+        count = poll(&ready, 1, ARS_SOCK_TIMEOUT_SECS * 1000);
+    } while (count < 0 && errno == EINTR);
+    if (count < 0) return false;
+    if (count == 0) {
+        errno = ETIMEDOUT;
+        return false;
+    }
+    int error = 0;
+    socklen_t length = sizeof(error);
+    if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &error, &length) != 0) return false;
+    errno = error;
+    return error == 0;
 }
 
 ArsResSock ars_tcp_connect(ars_str host, ars_int port) {
@@ -1043,9 +1074,9 @@ ArsResSock ars_tcp_connect(ars_str host, ars_int port) {
     }
     int fd = socket(AF_INET, SOCK_STREAM, 0);
     if (fd < 0) {
-        return (ArsResSock){ .is_err = true, .as.err = ars_str_dup_c(strerror(errno)) };
+        return (ArsResSock){ .is_err = true, .as.err = ars_str_errno(errno) };
     }
-    ars_sock_set_timeouts(fd, 5);
+    ars_sock_set_timeouts(fd);
 
     struct sockaddr_in addr;
     memset(&addr, 0, sizeof(addr));
@@ -1055,8 +1086,8 @@ ArsResSock ars_tcp_connect(ars_str host, ars_int port) {
         close(fd);
         return (ArsResSock){ .is_err = true, .as.err = ARS_LIT("tcp_connect: invalid IPv4 host") };
     }
-    if (connect(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
-        ars_str msg = ars_str_dup_c(strerror(errno));
+    if (!ars_sock_connect(fd, &addr)) {
+        ars_str msg = ars_str_errno(errno);
         close(fd);
         return (ArsResSock){ .is_err = true, .as.err = msg };
     }
@@ -1068,11 +1099,14 @@ ArsResSock ars_sock_accept(ArsSock *s) {
     if (!s || s->fd < 0) {
         return (ArsResSock){ .is_err = true, .as.err = ARS_LIT("socket is closed") };
     }
-    int cfd = accept(s->fd, NULL, NULL);
+    int cfd;
+    do {
+        cfd = accept(s->fd, NULL, NULL);
+    } while (cfd < 0 && errno == EINTR);
     if (cfd < 0) {
-        return (ArsResSock){ .is_err = true, .as.err = ars_str_dup_c(strerror(errno)) };
+        return (ArsResSock){ .is_err = true, .as.err = ars_str_errno(errno) };
     }
-    ars_sock_set_timeouts(cfd, 5);
+    ars_sock_set_timeouts(cfd);
     ArsSock out = { .fd = cfd };
     return (ArsResSock){ .is_err = false, .as.ok = out };
 }
@@ -1089,14 +1123,17 @@ ArsResStr ars_sock_read(ArsSock *s, ars_int max_bytes) {
     if (!node) {
         return (ArsResStr){ .is_err = true, .as.err = ARS_LIT("out of memory") };
     }
-    ssize_t n = recv(s->fd, node->data, (size_t)max_bytes, 0);
+    ssize_t n;
+    do {
+        n = recv(s->fd, node->data, (size_t)max_bytes, 0);
+    } while (n < 0 && errno == EINTR);
     if (n < 0) {
         int e = errno;
         free(node);
         if (e == EAGAIN || e == EWOULDBLOCK) {
             return (ArsResStr){ .is_err = true, .as.err = ARS_LIT("timeout") };
         }
-        return (ArsResStr){ .is_err = true, .as.err = ars_str_dup_c(strerror(e)) };
+        return (ArsResStr){ .is_err = true, .as.err = ars_str_errno(e) };
     }
     if (n == 0) {
         free(node);

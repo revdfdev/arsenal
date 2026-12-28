@@ -305,6 +305,16 @@ else
     FAIL=$((FAIL + 1))
 fi
 
+if out=$(cc -std=c11 -Wall -Wextra -Werror -Wpedantic -O2 -g tests/test_interrupted.c runtime/arsenal_rt.c -pthread \
+        -o tests/.tmp/test_interrupted 2>&1 && tests/.tmp/test_interrupted 2>&1); then
+    echo "PASS rt interrupted network calls"
+    PASS=$((PASS + 1))
+else
+    echo "FAIL rt interrupted network calls: $out"
+    FAIL=$((FAIL + 1))
+fi
+rm -f tests/.tmp/test_interrupted
+
 echo "---"
 echo "Passed: $PASS  Failed: $FAIL"
 [ "$FAIL" -eq 0 ]

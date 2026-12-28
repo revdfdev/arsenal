@@ -38,17 +38,13 @@
 
 ## Known Open Concerns
 
-1. **Low — `EINTR` handling in `ars_sock_read`:**
-   `ars_sock_write` retries on `EINTR`, `ars_sock_read` does not yet.
-2. **Low — `strerror(errno)` in spawned threads:**
-   Used for error strings in file/socket helpers; `strerror_r` is preferred for strict POSIX thread safety.
-3. **Low — `ars_random_seed` fallback:**
+1. **Low — `ars_random_seed` fallback:**
    If both `getrandom()` and `/dev/urandom` fail, falls back to address + counter mixing (non-cryptographic).
-4. **Low — No fuzzing harness yet:**
+2. **Low — No fuzzing harness yet:**
    Only targeted malformed inputs have been tested under ASan/UBSan. Extended AFL++/libFuzzer runs against `lexer.c`, `parser.c`, and `checker.c` have not been performed.
-5. **Low — `ars_file_exists` uses `fopen("rb")`:**
+3. **Low — `ars_file_exists` uses `fopen("rb")`:**
    Returns `false` on permission-denied files as well as missing files.
-6. **Low — No TLS, rate limiting, or concurrency cap on `spawn`:**
+4. **Low — No TLS, rate limiting, or concurrency cap on `spawn`:**
    Must be handled before exposing any Arsenal HTTP server to untrusted networks.
-7. **Low — Embedded NUL bytes:**
+5. **Low — Embedded NUL bytes:**
    `str` is NUL-terminated; binary payloads containing `\0` are truncated by string ops until a byte-buffer type is added.
