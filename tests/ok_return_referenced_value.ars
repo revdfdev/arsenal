@@ -1,0 +1,68 @@
+struct Holder { reference: read []int }
+
+fn plain() -> []int {
+    var numbers = []int()
+    let reference = read numbers
+    numbers.push(reference.len() + 1)
+    return numbers
+}
+
+fn early(stop: bool) -> []int {
+    var numbers = []int()
+    let holder = Holder { reference: read numbers }
+    if stop {
+        numbers.push(2)
+        return numbers
+    }
+    numbers.push(holder.reference.len() + 3)
+    return numbers
+}
+
+fn fallible(works: bool) -> []int! {
+    var numbers = []int()
+    let reference = read numbers
+    if !works {
+        return fail("no list")
+    }
+    numbers.push(reference.len() + 4)
+    return numbers
+}
+
+fn from_input(numbers: []int) -> []int {
+    let reference = read numbers
+    if reference.len() == 0 {
+        return []int()
+    }
+    return numbers
+}
+
+fn make_arena() -> arena {
+    let memory = arena()
+    let reference = read memory
+    return memory
+}
+
+fn round_of_calls() -> int {
+    let first = plain()
+    let second = early(true)
+    let third = early(false)
+    let fourth = fallible(true) else err {
+        return 0
+    }
+    let fifth = from_input(plain())
+    let memory = make_arena()
+    let failed = fallible(false) else err {
+        return first[0] + second[0] + third[0] + fourth[0] + fifth[0]
+    }
+    return failed[0]
+}
+
+fn main() {
+    var calls = 0
+    var sum = 0
+    for calls < 1000000 {
+        sum = sum + round_of_calls()
+        calls = calls + 1
+    }
+    print(sum)
+}

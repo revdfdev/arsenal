@@ -451,7 +451,9 @@ static bool emit_drop_open(Codegen *g, const TypeRef *type) {
     return false;
 }
 
-static void emit_cleanup_since(Codegen *g, int min_depth, const ScopeItem *skipped) {
+/* 'moved' was just moved out of the function: there is no value left to free, but
+ * its slot still has to be given back. */
+static void emit_cleanup_since(Codegen *g, int min_depth, const ScopeItem *moved) {
     size_t local_count = g->local_count;
     for (size_t i = g->defer_count; i > 0; i--) {
         if (g->defers[i - 1].depth < min_depth) break;
@@ -465,8 +467,8 @@ static void emit_cleanup_since(Codegen *g, int min_depth, const ScopeItem *skipp
     for (size_t i = g->local_count; i > 0; i--) {
         const ScopeItem *it = &g->locals[i - 1];
         if (it->depth < min_depth) break;
-        if (it == skipped || !it->needs_cleanup) continue;
-        if (emit_drop_open(g, it->type)) {
+        if (!it->needs_cleanup) continue;
+        if (it != moved && emit_drop_open(g, it->type)) {
             if (it->is_gen_slot) {
                 fputc('(', g->out);
                 emit_type_base(g->out, it->type);
@@ -1813,18 +1815,18 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
                     emit_indent(g);
                     fprintf(out, "return _ars_ret_%d;\n", id);
                 } else {
-                    const ScopeItem *skipped = NULL;
+                    const ScopeItem *moved = NULL;
                     if (rv->kind == EXPR_IDENT && rv->resolved_type &&
                         rv->resolved_type->borrow == BORROW_NONE &&
                         (rv->resolved_type->kind == TY_LIST || rv->resolved_type->kind == TY_ARENA)) {
-                        skipped = find_local(g, rv->as.ident.name, rv->as.ident.len);
+                        moved = find_local(g, rv->as.ident.name, rv->as.ident.len);
                     }
                     emit_indent(g);
                     emit_type_ok(out, g->cur_fn->ret_type);
                     fprintf(out, " _ars_ok_%d = ", id);
                     emit_move_expr(g, rv, rv->resolved_type);
                     fputs(";\n", out);
-                    emit_cleanup_since(g, 1, skipped);
+                    emit_cleanup_since(g, 1, moved);
                     if (makes_temps(rv) || g->handler_depth > 0) emit_release_temps(g, 0);
                     emit_indent(g);
                     fprintf(out, "return (ars_res_%s){ .is_err = false, .as.ok = %s(_ars_ok_%d) };\n",
@@ -1834,20 +1836,20 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
             }
             if (s->as.ret.value) {
                 int id = ++g->tmp_id;
-                const ScopeItem *skipped = NULL;
+                const ScopeItem *moved = NULL;
                 if (s->as.ret.value->kind == EXPR_IDENT &&
                     s->as.ret.value->resolved_type &&
                     s->as.ret.value->resolved_type->borrow == BORROW_NONE &&
                     (s->as.ret.value->resolved_type->kind == TY_LIST ||
                      s->as.ret.value->resolved_type->kind == TY_ARENA)) {
-                    skipped = find_local(g, s->as.ret.value->as.ident.name, s->as.ret.value->as.ident.len);
+                    moved = find_local(g, s->as.ret.value->as.ident.name, s->as.ret.value->as.ident.len);
                 }
                 emit_indent(g);
                 emit_type(out, s->as.ret.value->resolved_type);
                 fprintf(out, " _ars_ret_%d = ", id);
                 emit_move_expr(g, s->as.ret.value, s->as.ret.value->resolved_type);
                 fputs(";\n", out);
-                emit_cleanup_since(g, 1, skipped);
+                emit_cleanup_since(g, 1, moved);
                 if (makes_temps(s->as.ret.value) || g->handler_depth > 0) emit_release_temps(g, 0);
                 emit_indent(g);
                 fprintf(out, "return %s(_ars_ret_%d);\n", returns_str(g->cur_fn) ? "ars_str_temp" : "", id);

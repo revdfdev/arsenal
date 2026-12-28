@@ -1,0 +1,16 @@
+struct Holder { reference: read []int }
+
+fn keep(holder: write Holder) -> []int {
+    var numbers = []int()
+    numbers.push(1)
+    holder.reference = read numbers
+    return numbers
+}
+
+fn main() {
+    let start = []int()
+    var holder = Holder { reference: read start }
+    let returned = keep(write holder)
+    print(returned[0])
+    print(holder.reference.len())
+}

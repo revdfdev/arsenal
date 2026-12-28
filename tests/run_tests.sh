@@ -167,6 +167,7 @@ expect_run tests/ok_loops.ars $'12\n4'
 expect_run tests/ok_threads_save_refs.ars "0"
 expect_run_limited tests/ok_many_tasks.ars $'5000\n200\n7' 8000000
 expect_run_limited tests/ok_string_memory.ars $'1000000\n300000\nab!\nchanged!\nc!\ntrue\nv2\noldestoldest\nnewer\nabc?\nmn.\ntoo long: abcd/too long: abcd' 40000
+expect_run_limited tests/ok_return_referenced_value.ars "11000000" 40000
 expect_run tests/ok_tcp.ars $'true\npong'
 
 expect_no_program tests/ok_no_main.ars "tests/ok_no_main.ars: error: a program needs a 'main' function"
@@ -223,6 +224,8 @@ expect_run_err tests/err_pass_stale_reference.ars "use after free: stale referen
 expect_run_err tests/err_stale_pipe_send.ars "use after free: stale reference"
 expect_run_err tests/err_stale_pipe_take.ars "use after free: stale reference"
 expect_run_err tests/err_stale_pipe_close.ars "use after free: stale reference"
+expect_run_err tests/err_reference_after_return.ars "use after free: stale reference"
+expect_run_err tests/err_reference_after_slot_reuse.ars "use after free: stale reference"
 expect_run_err tests/err_list_oob.ars "index out of bounds"
 expect_run_err tests/err_file_read_missing.ars "read_file: failed to open file"
 expect_run_err tests/err_div_zero.ars "division by zero"

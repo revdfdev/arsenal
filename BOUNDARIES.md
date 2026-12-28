@@ -12,7 +12,7 @@ This is the only promise Arsenal makes. A feature that weakens it does not go in
 
 These cases are known. The tests do not cover everything, so there may be more.
 
-- **Leak:** a function that saves a reference to a list and then returns that list leaves a small slot behind on every call, until the program ends.
+- None at the moment.
 
 ## Frozen Syntax Decisions
 
