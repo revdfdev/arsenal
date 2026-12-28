@@ -1,0 +1,6 @@
+fn same(left: read file, right: read file) -> bool {
+    return left == right
+}
+
+fn main() {
+}

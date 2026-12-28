@@ -1,0 +1,8 @@
+struct Point { x: int }
+
+fn same(left: read Point, right: read Point) -> bool {
+    return left == right
+}
+
+fn main() {
+}

@@ -128,7 +128,7 @@ Passing a directory compiles all regular `*.ars` files inside it (sorted alphabe
 
 ### Operators
 - Arithmetic: `+`, `-`, `*`, `/`, `%`, unary `-` (`/` and `%` checked at runtime; `+`, `-`, `*` wrap with `-fwrapv`)
-- Comparison: `<`, `<=`, `>`, `>=`, `==`, `!=`
+- Comparison: `<`, `<=`, `>`, `>=` on `int`; `==`, `!=` on `int`, `bool`, `str`, and pipes (references compare the values they refer to; pipes are equal when they are the same pipe)
 - Logical: `&&`, `||`, `!`
 
 ## Current Limitations

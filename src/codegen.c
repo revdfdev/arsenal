@@ -849,8 +849,8 @@ static bool gives_saved_reference(const Expr *e) {
     return e->kind == EXPR_BORROW ? e->as.borrow.emit_gen_ref : e->resolved_type->is_gen;
 }
 
-/* The pipe itself, from a pipe or any reference to one. */
-static void emit_pipe(Codegen *g, const Expr *e) {
+/* The value itself, from a value or any reference to one. */
+static void emit_value(Codegen *g, const Expr *e) {
     const TypeRef *type = e->resolved_type;
     if (type->borrow == BORROW_NONE) {
         emit_expr(g, e);
@@ -1153,11 +1153,11 @@ static void emit_expr(Codegen *g, const Expr *e) {
                 }
             }
             fputc('(', out);
-            emit_expr(g, e->as.binary.left);
+            emit_value(g, e->as.binary.left);
             fputc(' ', out);
             emit_bin_op(out, e->as.binary.op);
             fputc(' ', out);
-            emit_expr(g, e->as.binary.right);
+            emit_value(g, e->as.binary.right);
             fputc(')', out);
             break;
         case EXPR_FIELD: {
@@ -1426,7 +1426,7 @@ static void emit_expr(Codegen *g, const Expr *e) {
                 element_key(g, key, sizeof(key), rt->elem);
                 if (str_eq(e->as.call.method_name, e->as.call.method_len, "send", 4)) {
                     fprintf(out, "ars_send_%s(", key);
-                    emit_pipe(g, recv);
+                    emit_value(g, recv);
                     fputs(", ", out);
                     if (rt->elem->kind == TY_PIPE) {
                         emit_expr(g, e->as.call.args[0]); /* ars_send_pipe retains it */
@@ -1436,7 +1436,7 @@ static void emit_expr(Codegen *g, const Expr *e) {
                     fputc(')', out);
                 } else if (str_eq(e->as.call.method_name, e->as.call.method_len, "take", 4)) {
                     fprintf(out, "ars_take_%s(", key);
-                    emit_pipe(g, recv);
+                    emit_value(g, recv);
                     /* What a closed pipe gives: an empty value of the right type. */
                     if (rt->elem->kind == TY_LIST) {
                         fputs(", ", out);
@@ -1448,7 +1448,7 @@ static void emit_expr(Codegen *g, const Expr *e) {
                     fputc(')', out);
                 } else if (str_eq(e->as.call.method_name, e->as.call.method_len, "close", 5)) {
                     fputs("ars_pipe_close(", out);
-                    emit_pipe(g, recv);
+                    emit_value(g, recv);
                     fputc(')', out);
                 }
                 break;

@@ -993,6 +993,12 @@ static TypeRef *check_expr_kind(Checker *c, Expr *e, bool consume_move) {
                         fail_at(c, e->line, e->col, "incompatible operands for equality check");
                         return NULL;
                     }
+                    if (lt->kind == TY_LIST || lt->kind == TY_MAP ||
+                        lt->kind == TY_FILE || lt->kind == TY_SOCK) {
+                        fail_at(c, e->line, e->col,
+                                "'==' and '!=' cannot compare lists, maps, files or sockets");
+                        return NULL;
+                    }
                     return set_resolved(e, make_simple_type(TY_BOOL));
                 case BIN_AND:
                 case BIN_OR:

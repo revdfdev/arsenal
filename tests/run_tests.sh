@@ -158,6 +158,8 @@ expect_run tests/ok_save_input_reference.ars $'3\n4\n8\n1\n6\n1\ntrue\nab\n2\ncd
 expect_run tests/ok_reference_in_handler.ars $'5\n3\nbad!\n4\n4\nbad!\n4\nbad!'
 expect_run tests/ok_pipe_references.ars $'3\n3\n4\n11\n6\n7\n8\n20000\n9\n10\nab\n11\n12\n0\n0'
 expect_run tests/ok_call_on_returned_reference.ars $'4\n0\n5\n1'
+expect_run tests/ok_reference_equality.ars $'true\nfalse\ntrue\nfalse\ntrue\ntrue\nfalse\ntrue\nfalse\ntrue\ntrue\nfalse\ntrue\ntrue\nfalse\ntrue\nfalse\ntrue\ntrue\nfalse\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue'
+expect_run tests/ok_pipe_equality.ars $'true\nfalse\ntrue\ntrue\nfalse\ntrue\nfalse\ntrue'
 expect_run tests/ok_handle_references.ars $'true\nline\ntrue'
 expect_run tests/ok_error_union.ars $'5\ndivide by zero\n5'
 expect_run tests/ok_file_handle.ars $'true\ntrue\nline1\ntrue\nmissing ok'
@@ -218,6 +220,13 @@ expect_err tests/err_fallible_in_expr.ars "handled with 'else'"
 expect_err tests/err_recursive_struct.ars "cannot contain itself by value"
 expect_err tests/err_file_write_immut.ars "immutable 'let' file"
 expect_err tests/err_break_outside_loop.ars "outside a loop"
+expect_err tests/err_equality_lists.ars "'==' and '!=' cannot compare lists, maps, files or sockets"
+expect_err tests/err_equality_maps.ars "'==' and '!=' cannot compare lists, maps, files or sockets"
+expect_err tests/err_equality_files.ars "'==' and '!=' cannot compare lists, maps, files or sockets"
+expect_err tests/err_equality_sockets.ars "'==' and '!=' cannot compare lists, maps, files or sockets"
+expect_err tests/err_equality_list_references.ars "'==' and '!=' cannot compare lists, maps, files or sockets"
+expect_err tests/err_equality_structs.ars "incompatible operands for equality check"
+expect_err tests/err_equality_mismatch.ars "incompatible operands for equality check"
 
 expect_run_err tests/err_gen_stale.ars "use after free: stale reference"
 expect_run_err tests/err_pass_stale_reference.ars "use after free: stale reference"
@@ -226,6 +235,10 @@ expect_run_err tests/err_stale_pipe_take.ars "use after free: stale reference"
 expect_run_err tests/err_stale_pipe_close.ars "use after free: stale reference"
 expect_run_err tests/err_reference_after_return.ars "use after free: stale reference"
 expect_run_err tests/err_reference_after_slot_reuse.ars "use after free: stale reference"
+expect_run_err tests/err_stale_equality_left.ars "use after free: stale reference"
+expect_run_err tests/err_stale_equality_right.ars "use after free: stale reference"
+expect_run_err tests/err_stale_equality_both.ars "use after free: stale reference"
+expect_run_err tests/err_stale_pipe_equality.ars "use after free: stale reference"
 expect_run_err tests/err_list_oob.ars "index out of bounds"
 expect_run_err tests/err_file_read_missing.ars "read_file: failed to open file"
 expect_run_err tests/err_div_zero.ars "division by zero"

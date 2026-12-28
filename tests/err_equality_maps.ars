@@ -1,0 +1,5 @@
+fn main() {
+    let first = map[str]int()
+    let second = map[str]int()
+    print(first != second)
+}

@@ -1,0 +1,6 @@
+fn same(left: read []int, right: read []int) -> bool {
+    return left == right
+}
+
+fn main() {
+}

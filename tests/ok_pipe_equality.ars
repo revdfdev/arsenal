@@ -1,0 +1,20 @@
+fn same(left: read pipe int, right: read pipe int) -> bool {
+    return left == right
+}
+
+fn main() {
+    let queue = pipe(int, 1)
+    let shared = queue
+    let other = pipe(int, 1)
+    print(queue == shared)
+    print(queue == other)
+    print(queue != other)
+    print(same(read queue, read shared))
+    print(same(read queue, read other))
+    let saved = read queue
+    let saved_shared = read shared
+    let saved_other = read other
+    print(saved == saved_shared)
+    print(saved == saved_other)
+    print(saved == queue)
+}

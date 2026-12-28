@@ -1,0 +1,10 @@
+fn dangling() -> read int {
+    let number = 1
+    return read number
+}
+
+fn main() {
+    let number = 1
+    let stale = dangling()
+    print(stale == stale)
+}

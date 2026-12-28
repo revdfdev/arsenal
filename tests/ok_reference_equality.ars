@@ -1,0 +1,106 @@
+struct Point { x: int, visible: bool }
+struct Holder { number: read int }
+
+fn same_int(left: read int, right: read int) -> bool {
+    return left == right
+}
+
+fn different_int(left: read int, right: read int) -> bool {
+    return left != right
+}
+
+fn same_bool(left: read bool, right: read bool) -> bool {
+    return left == right
+}
+
+fn same_text(left: read str, right: read str) -> bool {
+    return left == right
+}
+
+fn same_written(left: write int, right: write int) -> bool {
+    return left == right
+}
+
+fn same_mixed(left: write int, right: read int) -> bool {
+    return left == right
+}
+
+fn is_one(number: read int) -> bool {
+    return number == 1 && 1 == number
+}
+
+fn same_passed_on(left: read int, right: read int) -> bool {
+    return same_int(left, read right)
+}
+
+fn same_point(left: read Point, right: read Point) -> bool {
+    return left.x == right.x && left.visible == right.visible
+}
+
+fn give_back(number: read int) -> read int {
+    return read number
+}
+
+fn check_inputs() {
+    var one = 1
+    var other_one = 1
+    let two = 2
+    print(same_int(read one, read other_one))
+    print(same_int(read one, read two))
+    print(same_int(read one, read one))
+    print(different_int(read one, read other_one))
+    print(different_int(read one, read two))
+    print(same_written(write one, write other_one))
+    print(same_mixed(write one, read two))
+    print(is_one(read one))
+    print(is_one(read two))
+    print(same_passed_on(read one, read other_one))
+}
+
+fn check_other_types() {
+    let yes = true
+    let also_yes = true
+    let no = false
+    print(same_bool(read yes, read also_yes))
+    print(same_bool(read yes, read no))
+    let word = "a" + "b"
+    let same_word = "ab"
+    print(same_text(read word, read same_word))
+    let first = Point { x: 3, visible: true }
+    let second = Point { x: 3, visible: true }
+    let hidden = Point { x: 3, visible: false }
+    print(same_point(read first, read second))
+    print(same_point(read first, read hidden))
+}
+
+fn check_saved() {
+    var one = 1
+    let other_one = 1
+    let two = 2
+    let saved = read one
+    let saved_other = read other_one
+    let saved_two = read two
+    print(saved == saved_other)
+    print(saved == saved_two)
+    print(saved != saved_two)
+    print(saved == 1)
+    print(2 == saved)
+    print(same_int(saved, saved_other))
+    let holder = Holder { number: read other_one }
+    print(holder.number == saved)
+    print(give_back(read one) == give_back(read other_one))
+    print((read one) == (read other_one))
+    one = 2
+    print(saved == saved_two)
+    let yes = true
+    let also_yes = true
+    let saved_yes = read yes
+    let saved_also = read also_yes
+    print(saved_yes == saved_also)
+}
+
+fn main() {
+    check_inputs()
+    check_other_types()
+    check_saved()
+}

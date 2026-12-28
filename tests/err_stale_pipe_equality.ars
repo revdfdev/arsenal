@@ -1,0 +1,10 @@
+fn dangling() -> read pipe int {
+    let queue = pipe(int, 1)
+    return read queue
+}
+
+fn main() {
+    let queue = pipe(int, 1)
+    let stale = dangling()
+    print(stale == queue)
+}

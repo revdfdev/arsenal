@@ -27,6 +27,7 @@ These tests cover each feature on its own. What is known to fail is listed in [B
 | Returning owned values | A returned map, file, socket, or pipe is no longer freed by the function that returns it | `ok_return_owned` (map, file, pipe), ASan |
 | Taking from a closed pipe | Gives an empty value with working lists and maps, at any depth | `ok_closed_pipe_struct`, `ok_closed_pipe_fields`, ASan |
 | Pipes through references | `send`, `take`, and `close` work through `read`, `write`, saved, and returned references; stale ones stop the program | `ok_pipe_references`, `ok_call_on_returned_reference`, `err_stale_pipe_*`, ASan, TSan |
+| Equality through references | `==` and `!=` compare the values, not addresses; a stale reference stops the program; lists, maps, files, and sockets are rejected | `ok_reference_equality`, `ok_pipe_equality`, `err_stale_equality_*`, `err_equality_*`, ASan |
 | Returning a referenced value | The slot is given back when its value is returned, so memory stays flat and old references are caught | `ok_return_referenced_value` (memory limit), `err_reference_after_return`, `err_reference_after_slot_reuse`, ASan, TSan |
 | Nested containers | Lists hold lists, maps, files, sockets, and pipes; pipes carry lists, maps, and sockets | `ok_list_of_lists`, `ok_list_closes_files`, `ok_pipe_of_lists`, ASan, TSan |
 | Passing saved references | Saved references work as arguments, to by-value parameters, and inside `else err` | `ok_pass_saved_reference`, `ok_save_input_reference`, `ok_reference_in_handler`, ASan |
