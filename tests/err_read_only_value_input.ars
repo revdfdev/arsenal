@@ -1,0 +1,9 @@
+struct Basket { items: []int }
+
+fn add(basket: Basket) {
+    basket.items.push(1)
+}
+
+fn main() {
+    add(Basket { items: []int() })
+}

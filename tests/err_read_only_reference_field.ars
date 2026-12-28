@@ -1,0 +1,7 @@
+struct Window { items: read []int }
+
+fn main() {
+    var items = []int()
+    let window = Window { items: read items }
+    window.items.push(1)
+}

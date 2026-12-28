@@ -1,0 +1,6 @@
+fn change(rows: read [][]int) {
+    rows[0][0] = 2
+}
+
+fn main() {
+}

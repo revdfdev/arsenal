@@ -1,0 +1,10 @@
+struct Basket { items: []int }
+
+fn add(basket: read Basket) {
+    basket.items.push(1)
+}
+
+fn main() {
+    var basket = Basket { items: []int() }
+    add(read basket)
+}

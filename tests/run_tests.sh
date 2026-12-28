@@ -160,6 +160,7 @@ expect_run tests/ok_pipe_references.ars $'3\n3\n4\n11\n6\n7\n8\n20000\n9\n10\nab
 expect_run tests/ok_call_on_returned_reference.ars $'4\n0\n5\n1'
 expect_run tests/ok_reference_equality.ars $'true\nfalse\ntrue\nfalse\ntrue\ntrue\nfalse\ntrue\nfalse\ntrue\ntrue\nfalse\ntrue\ntrue\nfalse\ntrue\nfalse\ntrue\ntrue\nfalse\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue'
 expect_run tests/ok_pipe_equality.ars $'true\nfalse\ntrue\ntrue\nfalse\ntrue\nfalse\ntrue'
+expect_run tests/ok_change_through_paths.ars $'2\n5\ntrue\n4\n3\n9'
 expect_run tests/ok_handle_references.ars $'true\nline\ntrue'
 expect_run tests/ok_error_union.ars $'5\ndivide by zero\n5'
 expect_run tests/ok_file_handle.ars $'true\ntrue\nline1\ntrue\nmissing ok'
@@ -227,6 +228,20 @@ expect_err tests/err_equality_sockets.ars "'==' and '!=' cannot compare lists, m
 expect_err tests/err_equality_list_references.ars "'==' and '!=' cannot compare lists, maps, files or sockets"
 expect_err tests/err_equality_structs.ars "incompatible operands for equality check"
 expect_err tests/err_equality_mismatch.ars "incompatible operands for equality check"
+expect_err tests/err_read_only_let_field.ars "cannot call 'push' on a list inside immutable 'let' variable 'basket'"
+expect_err tests/err_read_only_nested_field.ars "cannot call 'push' on a list inside immutable 'let' variable 'shop'"
+expect_err tests/err_read_only_input_field.ars "cannot call 'push' on a list reached through a 'read' reference"
+expect_err tests/err_read_only_value_input.ars "cannot call 'push' on a list inside immutable 'let' variable 'basket'"
+expect_err tests/err_read_only_element.ars "cannot call 'push' on a list inside immutable 'let' variable 'fixed'"
+expect_err tests/err_read_only_call.ars "cannot call 'push' on a list reached through a 'read' reference"
+expect_err tests/err_read_only_reference_field.ars "cannot call 'push' on a list reached through a 'read' reference"
+expect_err tests/err_read_only_map_set.ars "cannot call 'set' on a map inside immutable 'let' variable 'ages'"
+expect_err tests/err_read_only_map_del.ars "cannot call 'del' on a map reached through a 'read' reference"
+expect_err tests/err_read_only_file_write.ars "cannot call 'write' on a file reached through a 'read' reference"
+expect_err tests/err_read_only_assign_let_field.ars "cannot mutate element of a list inside immutable 'let' variable 'basket'"
+expect_err tests/err_read_only_assign_input_field.ars "cannot mutate element of a list reached through a 'read' reference"
+expect_err tests/err_read_only_assign_element.ars "cannot mutate element of a list reached through a 'read' reference"
+expect_err tests/err_read_only_assign_call.ars "cannot mutate element of a list reached through a 'read' reference"
 
 expect_run_err tests/err_gen_stale.ars "use after free: stale reference"
 expect_run_err tests/err_pass_stale_reference.ars "use after free: stale reference"

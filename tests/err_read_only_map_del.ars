@@ -1,0 +1,10 @@
+struct Ages { by_name: map[str]int }
+
+fn forget(ages: read Ages) {
+    ages.by_name.del("ann")
+}
+
+fn main() {
+    let ages = Ages { by_name: map[str]int() }
+    forget(read ages)
+}

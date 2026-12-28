@@ -1,0 +1,6 @@
+fn main() {
+    var rows = [][]int()
+    rows.push([]int())
+    let fixed = rows
+    fixed[0].push(1)
+}

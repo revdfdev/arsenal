@@ -1,0 +1,8 @@
+fn same(items: read []int) -> read []int {
+    return read items
+}
+
+fn main() {
+    var items = []int()
+    same(read items).push(1)
+}

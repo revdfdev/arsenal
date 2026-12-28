@@ -1,0 +1,8 @@
+struct Log { output: file }
+
+fn note(log: read Log) {
+    log.output.write("hello")
+}
+
+fn main() {
+}

@@ -1,0 +1,6 @@
+struct Ages { by_name: map[str]int }
+
+fn main() {
+    let ages = Ages { by_name: map[str]int() }
+    ages.by_name.set("ann", 30)
+}

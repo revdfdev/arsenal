@@ -767,6 +767,56 @@ static TypeRef *check_expr(Checker *c, Expr *e, bool consume_move) {
     return type;
 }
 
+/* The variable or 'read' reference that makes a value read-only, or NULL.
+ * The nearest reference decides, so a 'write' reference stored in a read-only
+ * struct can still be used to change what it refers to. */
+static const Expr *read_only_source(Checker *c, const Expr *e) {
+    if (e->resolved_type->borrow != BORROW_NONE) {
+        return e->resolved_type->borrow == BORROW_VIEW ? e : NULL;
+    }
+    if (e->kind == EXPR_FIELD) return read_only_source(c, e->as.field.object);
+    if (e->kind == EXPR_INDEX) return read_only_source(c, e->as.index.object);
+    if (e->kind != EXPR_IDENT) return NULL;
+    return find_var(c, e->as.ident.name, e->as.ident.len)->is_mut ? NULL : e;
+}
+
+/* Rejects changing a value that sits in, or was reached through, something read-only. */
+static bool check_can_change_inside(Checker *c, const Expr *value, const Expr *at,
+                                    const char *action, const char *kind) {
+    const Expr *source = read_only_source(c, value);
+    if (!source) return true;
+    if (source->resolved_type->borrow == BORROW_VIEW) {
+        fail_at(c, at->line, at->col, "cannot %s a %s reached through a 'read' reference", action, kind);
+    } else {
+        fail_at(c, at->line, at->col,
+                "cannot %s a %s inside immutable 'let' variable '%.*s' (declare it with 'var')",
+                action, kind, (int)source->as.ident.len, source->as.ident.name);
+    }
+    return false;
+}
+
+/* Rejects calling a method that changes a read-only list, map or file. */
+static bool check_can_change(Checker *c, const Expr *callee, const char *kind) {
+    const Expr *value = callee->as.field.object;
+    int name_len = (int)callee->as.field.len;
+    const char *name = callee->as.field.name;
+    if (value->kind != EXPR_IDENT) {
+        char action[32];
+        snprintf(action, sizeof(action), "call '%.*s' on", name_len, name);
+        return check_can_change_inside(c, value, callee, action, kind);
+    }
+    if (!read_only_source(c, value)) return true;
+    if (value->resolved_type->borrow == BORROW_VIEW) {
+        fail_at(c, callee->line, callee->col, "cannot call '%.*s' on read-only 'read' %s '%.*s'",
+                name_len, name, kind, (int)value->as.ident.len, value->as.ident.name);
+    } else {
+        fail_at(c, callee->line, callee->col,
+                "cannot call '%.*s' on immutable 'let' %s '%.*s' (declare it with 'var')",
+                name_len, name, kind, (int)value->as.ident.len, value->as.ident.name);
+    }
+    return false;
+}
+
 static TypeRef *check_expr_kind(Checker *c, Expr *e, bool consume_move) {
     if (!e || c->err->has_error) return NULL;
 
@@ -1221,22 +1271,7 @@ static TypeRef *check_expr_kind(Checker *c, Expr *e, bool consume_move) {
                         return set_resolved(e, make_simple_type(TY_INT));
                     }
                     if (str_eq(callee->as.field.name, callee->as.field.len, "push", 4)) {
-                        if (callee->as.field.object->kind == EXPR_IDENT) {
-                            VarEntry *v = find_var(c, callee->as.field.object->as.ident.name,
-                                                   callee->as.field.object->as.ident.len);
-                            if (v && v->type->borrow == BORROW_VIEW) {
-                                fail_at(c, callee->line, callee->col,
-                                        "cannot call 'push' on read-only 'read' list '%.*s'",
-                                        (int)v->len, v->name);
-                                return NULL;
-                            }
-                            if (v && v->type->borrow == BORROW_NONE && !v->is_mut) {
-                                fail_at(c, callee->line, callee->col,
-                                        "cannot call 'push' on immutable 'let' list '%.*s' (declare it with 'var')",
-                                        (int)v->len, v->name);
-                                return NULL;
-                            }
-                        }
+                        if (!check_can_change(c, callee, "list")) return NULL;
                         if (e->as.call.arg_count != 1) {
                             fail_at(c, e->line, e->col, "list.push expects 1 argument");
                             return NULL;
@@ -1281,22 +1316,7 @@ static TypeRef *check_expr_kind(Checker *c, Expr *e, bool consume_move) {
                         return set_resolved(e, st);
                     }
                     if (str_eq(mn, ml, "write", 5)) {
-                        if (callee->as.field.object->kind == EXPR_IDENT) {
-                            VarEntry *v = find_var(c, callee->as.field.object->as.ident.name,
-                                                   callee->as.field.object->as.ident.len);
-                            if (v && v->type->borrow == BORROW_VIEW) {
-                                fail_at(c, callee->line, callee->col,
-                                        "cannot call 'write' on read-only 'read' file '%.*s'",
-                                        (int)v->len, v->name);
-                                return NULL;
-                            }
-                            if (v && v->type->borrow == BORROW_NONE && !v->is_mut) {
-                                fail_at(c, callee->line, callee->col,
-                                        "cannot call 'write' on immutable 'let' file '%.*s' (declare it with 'var')",
-                                        (int)v->len, v->name);
-                                return NULL;
-                            }
-                        }
+                        if (!check_can_change(c, callee, "file")) return NULL;
                         if (e->as.call.arg_count != 1) {
                             fail_at(c, e->line, e->col, "file.write expects 1 'str' argument");
                             return NULL;
@@ -1364,22 +1384,7 @@ static TypeRef *check_expr_kind(Checker *c, Expr *e, bool consume_move) {
                         return set_resolved(e, vt);
                     }
                     if (str_eq(mn, ml, "set", 3) || str_eq(mn, ml, "del", 3)) {
-                        if (callee->as.field.object->kind == EXPR_IDENT) {
-                            VarEntry *v = find_var(c, callee->as.field.object->as.ident.name,
-                                                   callee->as.field.object->as.ident.len);
-                            if (v && v->type->borrow == BORROW_VIEW) {
-                                fail_at(c, callee->line, callee->col,
-                                        "cannot call '%.*s' on read-only 'read' map '%.*s'",
-                                        (int)ml, mn, (int)v->len, v->name);
-                                return NULL;
-                            }
-                            if (v && v->type->borrow == BORROW_NONE && !v->is_mut) {
-                                fail_at(c, callee->line, callee->col,
-                                        "cannot call '%.*s' on immutable 'let' map '%.*s' (declare it with 'var')",
-                                        (int)ml, mn, (int)v->len, v->name);
-                                return NULL;
-                            }
-                        }
+                        if (!check_can_change(c, callee, "map")) return NULL;
                         if (str_eq(mn, ml, "del", 3)) {
                             if (e->as.call.arg_count != 1) {
                                 fail_at(c, e->line, e->col, "map.del expects 1 key argument");
@@ -1845,8 +1850,9 @@ static void check_stmt(Checker *c, Stmt *s) {
                     }
                 }
                 TypeRef *et = check_expr(c, target, false);
+                if (!et || !check_can_change_inside(c, obj, target, "mutate element of", "list")) return;
                 TypeRef *vt = check_expr(c, s->as.assign.value, true);
-                if (!et || !vt) return;
+                if (!vt) return;
                 if (!types_equal_base(et, vt) || vt->borrow != BORROW_NONE) {
                     fail_at(c, s->line, s->col, "list element assignment type mismatch");
                     return;

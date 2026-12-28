@@ -1,0 +1,43 @@
+struct Basket { items: []int }
+struct Shop { basket: Basket, ages: map[str]int }
+struct Window { items: write []int }
+
+fn make_basket() -> Basket {
+    return Basket { items: []int() }
+}
+
+fn same(items: write []int) -> write []int {
+    return write items
+}
+
+fn add(shop: write Shop) {
+    shop.basket.items.push(2)
+    shop.basket.items[0] = 5
+    shop.ages.set("ann", 30)
+}
+
+fn add_through(window: read Window) {
+    window.items.push(8)
+    window.items[0] = 9
+}
+
+fn main() {
+    var shop = Shop { basket: make_basket(), ages: map[str]int() }
+    shop.basket.items.push(1)
+    add(write shop)
+    print(shop.basket.items.len())
+    print(shop.basket.items[0])
+    print(shop.ages.del("ann"))
+    var rows = [][]int()
+    rows.push([]int())
+    rows[0].push(3)
+    rows[0][0] = 4
+    print(rows[0][0])
+    var items = []int()
+    let window = Window { items: write items }
+    window.items.push(6)
+    add_through(read window)
+    same(write items).push(7)
+    print(items.len())
+    print(items[0])
+}

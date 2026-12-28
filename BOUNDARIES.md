@@ -12,8 +12,7 @@ This is the only promise Arsenal makes. A feature that weakens it does not go in
 
 These cases are known. The tests do not cover everything, so there may be more.
 
-- **Read-only values can be changed:** the check for `push`, `map.set`, and `file.write` only looks at plain variables. They are accepted through a `read` reference that comes from a function or a struct field, and on a value inside a `let` struct.
-- **Accepted by `check`, rejected by the C compiler:** `let n = read box.field`, and comparing the results of two functions that return nothing.
+- **Accepted by `check`, rejected by the C compiler:** `let n = read box.field`, comparing the results of two functions that return nothing, and calling a method on a list a function just returned (`make().len()`, `make().items.push(1)`). Store the list in a variable first.
 
 ## Frozen Syntax Decisions
 
@@ -33,7 +32,7 @@ These cases are known. The tests do not cover everything, so there may be more.
 - Saved references are tracked through variables, structs, and calls. The checker is careful where it cannot know: a reference returned by a function may refer to anything lent to that function, and assigning a reference field keeps what the field referred to before (build a new struct to replace it). So a few safe programs are rejected.
 - Call-site aliasing rules: rejects two `write` borrows or mixed `write` + `read` borrows of the same variable in one call.
 - Equality: `==` and `!=` compare values, never addresses. `read` and `write` references to `int`, `bool`, and `str` compare what they refer to, in any mix and against plain values. Two pipes are equal when they are the same pipe. Comparing structs, arenas, lists, maps, files, or sockets is rejected, and so is comparing different types. No operator tells whether two references refer to the same variable.
-- Immutability rules: rejects assigning to `let`, mutating through `read`, calling `list.push`, `map.set`/`del`, or `file.write` on `let` or `read`.
+- Immutability rules: rejects assigning to `let`, mutating through `read`, calling `list.push`, `map.set`/`del`, or `file.write` on `let` or `read`. The same goes for a value reached through a struct field, a list element, or a function result. The nearest reference decides: a `write` reference stored in a struct can be used even when the struct is `let` or lent with `read`.
 - Concurrency isolation: rejects passing `read`/`write` references directly or nested inside `struct`/`[]T`/`map` into `spawn` or `pipe`. Rejects passing `arena` or `file` into `spawn` or `pipe`, also inside a list: they stay in the task that made them.
 - Error handling enforcement: rejects using a `T!` value in `let`/`var` (without `else`), expressions, `print`, `STMT_EXPR`, or returning it from a non-fallible function; rejects `fail(...)` outside `-> T!`.
 - Programs: `build` and `run` need a `main` function without inputs. `check` and `emit` accept code without one, so a file or folder can hold only helpers.

@@ -1,0 +1,8 @@
+struct Basket { items: []int }
+
+fn main() {
+    var items = []int()
+    items.push(1)
+    let basket = Basket { items: items }
+    basket.items[0] = 2
+}

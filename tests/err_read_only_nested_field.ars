@@ -1,0 +1,7 @@
+struct Basket { items: []int }
+struct Shop { basket: Basket }
+
+fn main() {
+    let shop = Shop { basket: Basket { items: []int() } }
+    shop.basket.items.push(1)
+}

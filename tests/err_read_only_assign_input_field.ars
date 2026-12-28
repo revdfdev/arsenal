@@ -1,0 +1,8 @@
+struct Basket { items: []int }
+
+fn change(basket: read Basket) {
+    basket.items[0] = 2
+}
+
+fn main() {
+}
