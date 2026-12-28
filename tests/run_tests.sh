@@ -312,6 +312,19 @@ expect_too_long "list type" "let x = " "[]" "int()" "expression is too long"
 expect_too_long "else if" "if false { }" " else if false { }" "" "too many 'else if' branches"
 expect_too_long "brackets" "print(" "(" "1)" "maximum nesting depth exceeded"
 
+# A program that the system stops is reported
+printf '#!/bin/sh\nkill -9 $$\n' > tests/.tmp/killed_cc
+chmod +x tests/.tmp/killed_cc
+out=$(CC=tests/.tmp/killed_cc "$BIN" run tests/ok_borrow.ars 2>&1) || true
+if grep -qF "stopped by signal 9" <<< "$out"; then
+    echo "PASS reports a stopped program"
+    PASS=$((PASS + 1))
+else
+    echo "FAIL reports a stopped program: got '$out'"
+    FAIL=$((FAIL + 1))
+fi
+rm -f tests/.tmp/killed_cc
+
 # The runtime comes from next to the compiler, never from the current folder
 planted="tests/.tmp/planted"
 mkdir -p "$planted/runtime" "$planted/bin"

@@ -61,7 +61,7 @@ static bool get_runtime_dir(const char *argv0, char *out, size_t cap) {
     return n >= 0 && (size_t)n < cap && access(out, R_OK) == 0;
 }
 
-static int run_cmd(char *const argv[]) {
+static int run_cmd(char *const argv[], const char *name) {
     pid_t pid = fork();
     if (pid < 0) {
         fprintf(stderr, "arsenal: fork failed: %s\n", strerror(errno));
@@ -73,11 +73,19 @@ static int run_cmd(char *const argv[]) {
         _exit(127);
     }
     int status = 0;
-    if (waitpid(pid, &status, 0) < 0) {
+    pid_t ended;
+    do {
+        ended = waitpid(pid, &status, 0);
+    } while (ended < 0 && errno == EINTR);
+    if (ended < 0) {
         fprintf(stderr, "arsenal: waitpid failed: %s\n", strerror(errno));
         return 1;
     }
     if (WIFEXITED(status)) return WEXITSTATUS(status);
+    if (WIFSIGNALED(status)) {
+        fprintf(stderr, "arsenal: '%s' was stopped by signal %d (%s)\n", name, WTERMSIG(status),
+                strsignal(WTERMSIG(status)));
+    }
     return 1;
 }
 
@@ -332,7 +340,7 @@ static int build_binary(const char *argv0, const Program *prog, const char *out_
         (char *)out_path,
         NULL
     };
-    int rc = run_cmd(cc_argv);
+    int rc = run_cmd(cc_argv, cc);
     unlink(tmp_c);
     return rc;
 }
@@ -392,7 +400,7 @@ int main(int argc, char **argv) {
             return rc;
         }
         char *const run_argv[] = {tmp_bin, NULL};
-        rc = run_cmd(run_argv);
+        rc = run_cmd(run_argv, path);
         unlink(tmp_bin);
         rmdir(tmp_dir);
         return rc;
