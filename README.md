@@ -6,7 +6,7 @@ Arsenal is an experimental, statically typed systems programming language and co
 
 > If an Arsenal program compiles, it never uses freed or out-of-bounds memory. Mistakes are caught by the compiler or stop the program with a clear error. No garbage collector, no lifetime annotations.
 
-**`v0.1` does not keep this promise yet.** Some programs pass the checker and then fail in the C compiler, and long-running programs keep every string until exit. The known failing cases are in [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise), and fixing them comes before any new feature ([ROADMAP.md](ROADMAP.md)).
+**`v0.1` does not keep this promise yet.** Some programs pass the checker and then fail in the C compiler. The known failing cases are in [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise), and fixing them comes before any new feature ([ROADMAP.md](ROADMAP.md)).
 
 > **Status:** Active `v0.1` prototype — not a release, announcement, or production-ready language. Semantics, runtime internals, and APIs are incomplete and subject to change.
 
@@ -121,7 +121,7 @@ Passing a directory compiles all regular `*.ars` files inside it (sorted alphabe
 ### Builtins & Methods
 - **Lists (`[]T`):** `[]T()`, `[]T(cap)`, `.push(val)`, `.len()`, `xs[i]`, `xs[i] = val` (runtime bounds-checked)
 - **Maps (`map[K]V`):** `map[K]V()`, `.set(k, v)`, `.get(k) -> V!`, `.has(k) -> bool`, `.del(k) -> bool`, `.len() -> int`
-- **Strings (`str`):** `+` (concat), `==`/`!=` (content comparison), `.len() -> int`
+- **Strings (`str`):** freed when their last user is done; `+` (concat), `==`/`!=` (content comparison), `.len() -> int`
 - **Files:** `read_file(path) -> str`, `write_file(path, text) -> bool`, `append_file(path, text) -> bool`, `file_exists(path) -> bool`, `remove_file(path) -> bool`; handles via `open_file(path, mode) -> file!` (`.read_line() -> str!`, `.read_all() -> str!`, `.write(text) -> bool`, `.close()`)
 - **TCP Sockets:** `tcp_listen(host, port) -> sock!`, `tcp_connect(host, port) -> sock!` (`.accept() -> sock!`, `.read(max_bytes) -> str!`, `.write(text) -> bool`, `.close()`)
 - **Concurrency & Arenas:** `pipe(T)`, `pipe(T, cap)` (`.send(val)`, `.take()`, `.close()`); `spawn fn(args...)`; `arena()`
@@ -136,6 +136,5 @@ Passing a directory compiles all regular `*.ars` files inside it (sorted alphabe
 Known gaps in `v0.1` (full details in [BOUNDARIES.md](BOUNDARIES.md) and [SECURITY.md](SECURITY.md)):
 - Some types pass the checker but fail in the C compiler (for example `[][]int` and `pipe([]int)`).
 - Every task that is running or waiting holds an OS thread, so tens of thousands at once are not practical.
-- Concatenated and file/socket-read strings are retained in a process-scoped pool (`g_strs_head`) until exit; scoped string buffers are planned before long-running server use.
 - No cross-folder `import` system, generics, TLS, IPv6/DNS, or byte-buffer type yet.
 - Tested on Linux x86-64 only; not recommended for untrusted-facing services in `v0.1`.

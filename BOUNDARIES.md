@@ -12,7 +12,7 @@ This is the only promise Arsenal makes. A feature that weakens it does not go in
 
 No double free or use-after-free is known at the moment. The tests do not cover every case.
 
-No leak is known in the tests either, apart from strings, which are kept until exit. One case is not freed: reading a plain field straight from a returned struct that owns something, such as `make().n`.
+No leak is known in the tests either.
 
 A moved variable can still be seen through a `defer` or a stored reference. After `defer show(read numbers)` or `let reference = read numbers`, moving `numbers` compiles, and the call or reference then sees an empty list. A deferred `file.write` on a moved file is lost without an error. No freed memory is used.
 
@@ -47,13 +47,13 @@ These types and calls pass the checker, then fail in the C compiler: `[][]int`, 
 - **Bounds checking:** `[]T` indexing checks `idx < 0 || (size_t)idx >= len` and panics on out-of-bounds.
 - **Arithmetic safety:** `/` and `%` check divisor `0` and `INT64_MIN / -1`; `+`, `-`, `*` use `-fwrapv` (defined two's-complement wrapping).
 - **Socket safety:** ports validated `1..65535`; accepted/connected sockets have 5s `SO_RCVTIMEO`/`SO_SNDTIMEO`; `sock.read` caps `max_bytes` to `1..65536`; `sock.write` loops on short writes and passes `MSG_NOSIGNAL`.
+- **String memory:** each string made while running counts its users and is freed with the last one. Strings a statement makes and does not store are freed when that statement ends.
 - **Map safety:** open-addressing maps use a per-map 64-bit random seed (`getrandom()` on Linux, `/dev/urandom` fallback) and overflow-guarded resizing.
 
 ## Not Currently Guaranteed / Out of Scope
 
 - Lightweight tasks: every running or waiting task holds an OS thread. Up to 64 finished threads are kept for reuse.
 - Non-local alias tracking across separate local variables (e.g., two stored `write` refs to the same variable).
-- Automatic freeing of concatenated or file/socket-read strings prior to process exit (`g_strs_head`).
 - Binary safety for strings containing embedded NUL bytes (`str` is NUL-terminated C string).
 - TLS, DNS resolution, IPv6, HTTP/2, or async/epoll event loops.
 - `void!` return types or `else err { break / continue }`.

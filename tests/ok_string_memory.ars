@@ -1,0 +1,128 @@
+struct Person {
+    name: str
+    age: int
+}
+
+fn repeat(text: str, times: int) -> str {
+    var result = ""
+    var count = 0
+    for count < times {
+        result = result + text
+        count = count + 1
+    }
+    return result
+}
+
+fn new_person(name: str) -> Person {
+    return Person { name: name + "!", age: 1 }
+}
+
+fn first_name(people: read []Person) -> str {
+    return people[0].name
+}
+
+fn check(text: str) -> str! {
+    if text.len() > 3 {
+        return fail("too long: " + text)
+    }
+    return text + "?"
+}
+
+fn replace(old: str, names: write []str) -> str {
+    names[0] = "new" + "er"
+    return old
+}
+
+fn work(input: pipe str, output: pipe str) {
+    var count = 0
+    for count < 1000 {
+        output.send(input.take() + ".")
+        count = count + 1
+    }
+}
+
+fn many_rounds(long_text: str) {
+    var count = 0
+    for count < 300000 {
+        let copy = long_text + "x"
+        if (copy + "y").len() < 10 {
+            print("never")
+        }
+        count = count + 1
+    }
+    print(count)
+}
+
+fn always_fails(text: str) -> str! {
+    return fail("bad " + text)
+}
+
+fn skip_failures() -> int {
+    var round = 0
+    for round < 1000000 {
+        round = round + 1
+        let text = always_fails("value") else err {
+            if round < 1000000 {
+                continue
+            }
+            return round
+        }
+        print(text)
+    }
+    return 0
+}
+
+fn main() {
+    print(skip_failures())
+    many_rounds(repeat("0123456789", 400))
+
+    // Strings held by a struct, a list and a map.
+    var people = []Person()
+    people.push(new_person("a" + "b"))
+    let copied = people[0]
+    people[0] = new_person("changed")
+    print(copied.name)
+    print(first_name(read people))
+    print(new_person("c").name)
+
+    var by_name = map[str]str()
+    by_name.set("k" + "1", "v" + "1")
+    by_name.set("k" + "1", "v" + "2")
+    let found = by_name.get("k" + "1") else err {
+        print(err)
+        return
+    }
+    print(by_name.del("k1"))
+    print(found)
+
+    // The old value is still used after the list lets go of it.
+    var names = []str()
+    names.push("old" + "est")
+    print(names[0] + replace(names[0], write names))
+    print(names[0])
+
+    let good = check("ab" + "c") else err {
+        print(err)
+        return
+    }
+    print(good)
+
+    let input = pipe(str, 2)
+    let output = pipe(str, 2)
+    spawn work(input, output)
+    var count = 0
+    var last = ""
+    for count < 1000 {
+        input.send("m" + "n")
+        last = output.take()
+        count = count + 1
+    }
+    print(last)
+
+    let bad = check("abc" + "d") else err {
+        let saved = err
+        print(saved + "/" + err)
+        return
+    }
+    print(bad)
+}

@@ -1,9 +1,11 @@
 #ifndef ARSENAL_RT_H
 #define ARSENAL_RT_H
 
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdlib.h>
 
 typedef int64_t ars_int;
 typedef const char *ars_str;
@@ -171,7 +173,88 @@ void ars_spawn(ars_task_fn fn, void *arg);
 void ars_runtime_join_all(void);
 void ars_runtime_cleanup(void);
 
-/* --- String helpers --- */
+/* --- Strings ---
+ * The byte before the text says what kind of string it is. Text written in the
+ * program is never freed. A string made while running counts its users and is
+ * freed with the last one.
+ *
+ * A new string first belongs to the current statement (ars_str_temp). Whatever
+ * stores it adds a user, and the end of the statement lets go of the rest. */
+#define ARS_STR_STATIC '\1'
+#define ARS_STR_COUNTED '\2'
+#define ARS_LIT(text) (&("\1" text)[1])
+
+typedef struct ArsStrNode {
+    _Atomic size_t users;
+    char kind;
+    char data[];
+} ArsStrNode;
+
+typedef struct ArsTemps {
+    ars_str *items;
+    size_t count;
+    size_t cap;
+} ArsTemps;
+
+extern _Thread_local ArsTemps ars_temps;
+
+static inline ArsStrNode *ars_str_node(ars_str s) {
+    if (!s || s[-1] != ARS_STR_COUNTED) return NULL;
+    return (ArsStrNode *)(void *)(uintptr_t)(s - offsetof(ArsStrNode, data));
+}
+
+static inline ars_str ars_str_retain(ars_str s) {
+    ArsStrNode *node = ars_str_node(s);
+    if (node) atomic_fetch_add_explicit(&node->users, 1, memory_order_relaxed);
+    return s;
+}
+
+static inline void ars_str_release(ars_str s) {
+    ArsStrNode *node = ars_str_node(s);
+    if (node && atomic_fetch_sub_explicit(&node->users, 1, memory_order_acq_rel) == 1) free(node);
+}
+
+static inline void ars_drop_str(ars_str *s) {
+    ars_str_release(*s);
+    *s = NULL;
+}
+
+static inline void ars_dropv_str(void *s) { ars_drop_str((ars_str *)s); }
+
+void ars_temps_grow(void);
+void ars_temps_free(void);
+
+/* Hands one use of the string to the current statement. */
+static inline ars_str ars_str_temp(ars_str s) {
+    if (!ars_str_node(s)) return s;
+    if (ars_temps.count == ars_temps.cap) ars_temps_grow();
+    ars_temps.items[ars_temps.count++] = s;
+    return s;
+}
+
+/* Keeps a stored string alive until the end of the statement. */
+static inline ars_str ars_str_keep(ars_str s) { return ars_str_temp(ars_str_retain(s)); }
+
+/* Takes over a string that was just made, instead of adding a user. */
+static inline ars_str ars_str_own(ars_str s) {
+    if (ars_temps.count > 0 && ars_temps.items[ars_temps.count - 1] == s) {
+        ars_temps.count--;
+        return s;
+    }
+    return ars_str_retain(s);
+}
+
+static inline size_t ars_temps_mark(void) { return ars_temps.count; }
+
+static inline void ars_temps_release(size_t mark) {
+    while (ars_temps.count > mark) ars_str_release(ars_temps.items[--ars_temps.count]);
+}
+
+static inline bool ars_temps_condition(size_t mark, bool condition) {
+    ars_temps_release(mark);
+    return condition;
+}
+
 ars_int ars_str_len(ars_str s);
 bool ars_str_eq(ars_str a, ars_str b);
 ars_str ars_str_concat(ars_str a, ars_str b);

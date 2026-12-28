@@ -55,12 +55,17 @@ expect_fast_check() {
     fi
 }
 
-# 5,000 finished threads kept until exit need far more address space than this.
+# Fails if a program holds on to memory or threads. The limit is in KB; threads
+# need a high one because each reserves address space.
 expect_run_limited() {
     local file="$1"
     local expected="$2"
+    local limit="$3"
     local actual
-    if actual=$(ulimit -Sv 8000000; "$BIN" run "$file" 2>&1 </dev/null) && [ "$actual" = "$expected" ]; then
+    local program="tests/.tmp/limited"
+    # Build first, so the limit is only on the program and not the C compiler.
+    if actual=$("$BIN" build "$file" -o "$program" 2>&1 && ulimit -Sv "$limit" && "$program" 2>&1 </dev/null) &&
+        [ "$actual" = "$expected" ]; then
         echo "PASS limited run $file"
         PASS=$((PASS + 1))
     else
@@ -118,7 +123,8 @@ expect_run tests/ok_map.ars $'2\ntrue\n42\ntrue\nfalse\nkey not found\n7'
 expect_run tests/pkg_basic "42"
 expect_run tests/ok_loops.ars $'12\n4'
 expect_run tests/ok_threads_save_refs.ars "0"
-expect_run_limited tests/ok_many_tasks.ars $'5000\n200\n7'
+expect_run_limited tests/ok_many_tasks.ars $'5000\n200\n7' 8000000
+expect_run_limited tests/ok_string_memory.ars $'1000000\n300000\nab!\nchanged!\nc!\ntrue\nv2\noldestoldest\nnewer\nabc?\nmn.\ntoo long: abcd/too long: abcd' 40000
 expect_run tests/ok_tcp.ars $'true\npong'
 
 expect_err tests/err_use_after_move.ars "use of moved variable"

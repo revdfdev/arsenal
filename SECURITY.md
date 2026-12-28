@@ -31,26 +31,24 @@
 
 ## Verification Status
 
-- `make clean && make test` → **65/65 passed** (`-Wall -Wextra -Werror -Wpedantic` + hardening flags).
+- `make clean && make test` → **66/66 passed** (`-Wall -Wextra -Werror -Wpedantic` + hardening flags).
 - **ASan + LSan + UBSan** (`-fsanitize=address,undefined`) → passed across positive tests, `err_gen_stale`, `ok_file_handle`, `ok_map`, `ok_tcp`, `ok_error_union`, `ok_sec_fixes`, 12 KB multi-`realloc` `read_file`, and malformed compiler inputs.
 - **TSan** (`-fsanitize=thread`) → passed on concurrent `pipe`/`spawn` and `ok_tcp` with zero data races.
 
 
 ## Known Open Concerns
 
-1. **Medium — `CWE-400` unbounded string pool (`g_strs_head`):**
-   Every `str + str`, `read_file`, `read_line`, `read_all`, and `sock.read` allocation stays alive until process exit. Safe for short-lived CLI tools; **will exhaust memory in a long-running HTTP server**. Requires scoped/owned string buffers or per-request arenas before daemon deployment.
-2. **Low — `EINTR` handling in `ars_sock_read`:**
+1. **Low — `EINTR` handling in `ars_sock_read`:**
    `ars_sock_write` retries on `EINTR`, `ars_sock_read` does not yet.
-3. **Low — `strerror(errno)` in spawned threads:**
+2. **Low — `strerror(errno)` in spawned threads:**
    Used for error strings in file/socket helpers; `strerror_r` is preferred for strict POSIX thread safety.
-4. **Low — `ars_random_seed` fallback:**
+3. **Low — `ars_random_seed` fallback:**
    If both `getrandom()` and `/dev/urandom` fail, falls back to address + counter mixing (non-cryptographic).
-5. **Low — No fuzzing harness yet:**
+4. **Low — No fuzzing harness yet:**
    Only targeted malformed inputs have been tested under ASan/UBSan. Extended AFL++/libFuzzer runs against `lexer.c`, `parser.c`, and `checker.c` have not been performed.
-6. **Low — `ars_file_exists` uses `fopen("rb")`:**
+5. **Low — `ars_file_exists` uses `fopen("rb")`:**
    Returns `false` on permission-denied files as well as missing files.
-7. **Low — No TLS, rate limiting, or concurrency cap on `spawn`:**
+6. **Low — No TLS, rate limiting, or concurrency cap on `spawn`:**
    Must be handled before exposing any Arsenal HTTP server to untrusted networks.
-8. **Low — Embedded NUL bytes:**
+7. **Low — Embedded NUL bytes:**
    `str` is NUL-terminated; binary payloads containing `\0` are truncated by string ops until a byte-buffer type is added.
