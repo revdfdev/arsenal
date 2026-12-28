@@ -325,6 +325,20 @@ else
 fi
 rm -f tests/.tmp/killed_cc
 
+# Output that cannot be written is an error, not a success
+if [ -e /dev/full ]; then
+    if out=$("$BIN" run tests/ok_borrow.ars 2>&1 >/dev/full); then
+        echo "FAIL output to a full disk: reported success"
+        FAIL=$((FAIL + 1))
+    elif grep -qF "could not write the program's output" <<< "$out"; then
+        echo "PASS output to a full disk"
+        PASS=$((PASS + 1))
+    else
+        echo "FAIL output to a full disk: got '$out'"
+        FAIL=$((FAIL + 1))
+    fi
+fi
+
 # The runtime comes from next to the compiler, never from the current folder
 planted="tests/.tmp/planted"
 mkdir -p "$planted/runtime" "$planted/bin"

@@ -901,6 +901,8 @@ ars_str ars_str_concat(ars_str a, ars_str b) {
 
 void ars_runtime_cleanup(void) {
     ars_temps_free();
+    /* Printed text is buffered, so a full disk may only show now. */
+    if (fflush(stdout) != 0 || ferror(stdout)) ars_fatal("could not write the program's output");
 }
 
 /* --- File I/O --- */
