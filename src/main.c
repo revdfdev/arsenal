@@ -50,17 +50,15 @@ static char *read_file(const char *path, size_t *out_len) {
     return buf;
 }
 
+/* The runtime is C code that goes into every program, so it is only taken from
+ * next to the compiler itself, never from the current folder. */
 static bool get_runtime_dir(const char *argv0, char *out, size_t cap) {
-    char *copy = strdup(argv0);
-    if (!copy) return false;
-    const char *dir = dirname(copy);
-    int n = snprintf(out, cap, "%s/runtime", dir);
-    free(copy);
-    if (n < 0 || (size_t)n >= cap) return false;
-    if (access(out, R_OK) == 0) return true;
-    /* Fallback to ./runtime when invoked from repo root via PATH */
-    n = snprintf(out, cap, "runtime");
-    return (n >= 0 && (size_t)n < cap && access(out, R_OK) == 0);
+    char *path = realpath("/proc/self/exe", NULL);
+    if (!path && strchr(argv0, '/')) path = realpath(argv0, NULL);
+    if (!path) return false;
+    int n = snprintf(out, cap, "%s/runtime", dirname(path));
+    free(path);
+    return n >= 0 && (size_t)n < cap && access(out, R_OK) == 0;
 }
 
 static int run_cmd(char *const argv[]) {
@@ -268,7 +266,7 @@ static bool can_start(const Program *prog, const char *path) {
 static int build_binary(const char *argv0, const Program *prog, const char *out_path) {
     char rt_dir[512];
     if (!get_runtime_dir(argv0, rt_dir, sizeof(rt_dir))) {
-        fprintf(stderr, "arsenal: cannot locate runtime/ directory\n");
+        fprintf(stderr, "arsenal: cannot find the runtime folder next to the compiler\n");
         return 1;
     }
 

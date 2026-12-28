@@ -264,6 +264,22 @@ expect_run_err tests/err_list_oob.ars "index out of bounds"
 expect_run_err tests/err_file_read_missing.ars "read_file: failed to open file"
 expect_run_err tests/err_div_zero.ars "division by zero"
 
+# The runtime comes from next to the compiler, never from the current folder
+planted="tests/.tmp/planted"
+mkdir -p "$planted/runtime" "$planted/bin"
+echo '#error the runtime of the current folder was used' > "$planted/runtime/arsenal_rt.c"
+ln -sf "$PWD/arsenal" "$planted/bin/arsenal"
+for folder in "$PWD" "$PWD/$planted/bin"; do
+    if out=$(cd "$planted" && PATH="$folder:$PATH" arsenal run ../../ok_borrow.ars 2>&1); then
+        echo "PASS runtime folder"
+        PASS=$((PASS + 1))
+    else
+        echo "FAIL runtime folder with $folder in PATH: $out"
+        FAIL=$((FAIL + 1))
+    fi
+done
+rm -rf "$planted"
+
 # Runtime generational pool unit tests
 mkdir -p tests/.tmp
 if cc -std=c11 -Wall -Wextra -Werror -Wpedantic -O2 -g tests/test_gen_pool.c runtime/arsenal_rt.c -pthread -o tests/.tmp/test_gen_pool; then
