@@ -1,0 +1,4 @@
+fn main() {
+    var items = []int()
+    print(items.push(1) != items.push(2))
+}

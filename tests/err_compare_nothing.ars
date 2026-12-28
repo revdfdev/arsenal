@@ -1,0 +1,6 @@
+fn nothing() {
+}
+
+fn main() {
+    print(nothing() == nothing())
+}

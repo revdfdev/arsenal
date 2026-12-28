@@ -1038,6 +1038,11 @@ static TypeRef *check_expr_kind(Checker *c, Expr *e, bool consume_move) {
                     return set_resolved(e, make_simple_type(TY_BOOL));
                 case BIN_EQ:
                 case BIN_NE:
+                    if (lt->kind == TY_VOID || rt->kind == TY_VOID) {
+                        fail_at(c, e->line, e->col,
+                                "cannot compare the result of a function that returns nothing");
+                        return NULL;
+                    }
                     if (!types_equal_base(lt, rt) || lt->kind == TY_STRUCT ||
                         lt->kind == TY_ARENA) {
                         fail_at(c, e->line, e->col, "incompatible operands for equality check");

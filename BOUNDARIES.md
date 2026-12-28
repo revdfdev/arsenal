@@ -12,7 +12,9 @@ This is the only promise Arsenal makes. A feature that weakens it does not go in
 
 These cases are known. The tests do not cover everything, so there may be more.
 
-- **Accepted by `check`, rejected by the C compiler:** comparing the results of two functions that return nothing.
+- **A lost write is not reported:** `file.write` returns `true` before the text reaches the disk, so a write that fails later, on a full disk for example, is lost silently.
+- **Very deep recursion** stops the program with a crash and not a clear error.
+- **Very long chains** of `!`, `+`, or `[]` in the source, around a million, crash the compiler.
 
 ## Frozen Syntax Decisions
 
