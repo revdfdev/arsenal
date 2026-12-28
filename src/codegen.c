@@ -68,6 +68,13 @@ typedef struct Codegen {
     size_t hoist_count;
     size_t hoist_cap;
 
+    /* Pipes that are used once and freed after: emitted as (_ars_tN = pipe). */
+    Hoist *used_pipes;
+    size_t used_pipe_count;
+    size_t used_pipe_cap;
+
+    const Expr *handled; /* the call before an 'else err': its type no longer says it can fail */
+
     bool uses_container_helpers;    /* a list or pipe holds lists, maps, or handles */
     bool wrote_container_helpers;
     bool uses_temps;    /* the current function makes strings */
@@ -337,6 +344,7 @@ static void push_defer(Codegen *g, const Expr *call) {
 }
 
 static void emit_expr(Codegen *g, const Expr *e);
+static void emit_expression(Codegen *g, const Expr *e);
 
 static bool holds_strings(const Program *prog, const TypeRef *type) {
     if (!type || type->borrow != BORROW_NONE) return false;
@@ -435,20 +443,25 @@ static const char *move_function(const TypeRef *type) {
     }
 }
 
+static bool has_drop_function(const TypeRef *type) {
+    return drop_function(type) || (type->kind == TY_STRUCT && type->borrow == BORROW_NONE);
+}
+
 /* Emits "name(" for the call that cleans up a value of this type. */
+static void emit_drop_name(FILE *out, const TypeRef *type) {
+    if (type->kind == TY_STRUCT) {
+        fprintf(out, "ars_drop_s_%.*s(", (int)type->name_len, type->name);
+    } else {
+        fprintf(out, "%s(", drop_function(type));
+    }
+}
+
+/* The same as a new statement. */
 static bool emit_drop_open(Codegen *g, const TypeRef *type) {
-    const char *function_name = drop_function(type);
-    if (function_name) {
-        emit_indent(g);
-        fprintf(g->out, "%s(", function_name);
-        return true;
-    }
-    if (type->kind == TY_STRUCT && type->borrow == BORROW_NONE) {
-        emit_indent(g);
-        fprintf(g->out, "ars_drop_s_%.*s(", (int)type->name_len, type->name);
-        return true;
-    }
-    return false;
+    if (!has_drop_function(type)) return false;
+    emit_indent(g);
+    emit_drop_name(g->out, type);
+    return true;
 }
 
 /* 'moved' was just moved out of the function: there is no value left to free, but
@@ -832,11 +845,52 @@ static bool is_fresh_field(const Codegen *g, const Expr *expression) {
            needs_drop(g->prog, expression->as.field.object->resolved_type);
 }
 
+/* Does this expression build a value, instead of naming one that is stored? */
+static bool builds_value(const Expr *expression) {
+    switch (expression->kind) {
+        case EXPR_CALL:
+        case EXPR_STRUCT_LIT:
+        case EXPR_LIST_NEW:
+        case EXPR_MAP_NEW:
+        case EXPR_PIPE_NEW: return true;
+        default: return false;
+    }
+}
+
+/* The value that no variable holds and that this field or element sits in, or
+ * is. NULL if there is none, or if it is in an _ars_t variable already. */
+static const Expr *fresh_owner(const Codegen *g, const Expr *place) {
+    while (true) {
+        const TypeRef *type = place->resolved_type;
+        if (!type || type->borrow != BORROW_NONE) return NULL;
+        if (place->kind == EXPR_FIELD) place = place->as.field.object;
+        else if (place->kind == EXPR_INDEX) place = place->as.index.object;
+        else break;
+    }
+    const TypeRef *type = place->resolved_type;
+    if (!builds_value(place) || type->kind == TY_STR || !needs_drop(g->prog, type)) return NULL;
+    return find_hoist(g, place) ? NULL : place;
+}
+
+/* The same for the value a field or element is read from. */
+static const Expr *fresh_source(const Codegen *g, const Expr *expression) {
+    if (expression->kind == EXPR_INDEX) return fresh_owner(g, expression->as.index.object);
+    if (expression->kind != EXPR_FIELD || is_fresh_field(g, expression)) return NULL;
+    return fresh_owner(g, expression->as.field.object);
+}
+
+/* A pipe that this expression makes or counts a user for. */
+static bool is_fresh_pipe(const Codegen *g, const Expr *expression) {
+    const TypeRef *type = expression->resolved_type;
+    return type && type->kind == TY_PIPE && type->borrow == BORROW_NONE &&
+           (builds_value(expression) || fresh_source(g, expression));
+}
+
 /* Emits a string for something that stores it, so it counts as one more user. */
 static void emit_stored_str(Codegen *g, const Expr *expression) {
     if (expression->kind != EXPR_STR) {
         bool is_new = expression->kind == EXPR_CALL || expression->kind == EXPR_BINARY ||
-                      is_fresh_field(g, expression);
+                      is_fresh_field(g, expression) || fresh_source(g, expression);
         fputs(is_new ? "ars_str_own(" : "ars_str_retain(", g->out);
     }
     emit_expr(g, expression);
@@ -885,6 +939,8 @@ static void emit_move_expr(Codegen *g, const Expr *e, const TypeRef *ty) {
     }
     if (ty && ty->kind == TY_STR && ty->borrow == BORROW_NONE) {
         emit_stored_str(g, e);
+    } else if (fresh_source(g, e)) {
+        emit_expr(g, e);
     } else if (holds_strings(g->prog, ty) &&
                (e->kind == EXPR_INDEX || (e->kind == EXPR_FIELD && !is_fresh_struct(e)))) {
         fprintf(out, "ars_copy_s_%.*s(", (int)ty->name_len, ty->name);
@@ -958,12 +1014,17 @@ static bool contains_call(const Expr *expression) {
     }
 }
 
-/* Emits "_ars_tN = value, " and makes later uses of the expression emit _ars_tN. */
-static void hoist(Codegen *g, const Expr *expression, const TypeRef *type, bool move) {
+static int declare_temp(Codegen *g, const TypeRef *type) {
     int id = ++g->tmp_id;
     fputs("    ", g->declarations);
     emit_type(g->declarations, type);
     fprintf(g->declarations, " _ars_t%d;\n", id);
+    return id;
+}
+
+/* Emits "_ars_tN = value, " and makes later uses of the expression emit _ars_tN. */
+static void hoist(Codegen *g, const Expr *expression, const TypeRef *type, bool move) {
+    int id = declare_temp(g, type);
     fprintf(g->out, "_ars_t%d = ", id);
     if (move) {
         emit_move_expr(g, expression, type);
@@ -1042,13 +1103,113 @@ static bool method_stores_arguments(const Expr *call) {
     return str_eq(name, len, "push", 4) || str_eq(name, len, "set", 3) || str_eq(name, len, "send", 4);
 }
 
-static void emit_expr(Codegen *g, const Expr *e) {
-    FILE *out = g->out;
-    const Hoist *hoisted = find_hoist(g, e);
-    if (hoisted) {
-        fprintf(out, "_ars_t%d", hoisted->id);
+static void emit_drop_temp(Codegen *g, const TypeRef *type, int id) {
+    fputs(", ", g->out);
+    emit_drop_name(g->out, type);
+    fprintf(g->out, "&_ars_t%d)", id);
+}
+
+static void use_pipe_once(Codegen *g, const Expr *expression) {
+    if (!is_fresh_pipe(g, expression)) return;
+    if (g->used_pipe_count == g->used_pipe_cap) {
+        g->used_pipe_cap = g->used_pipe_cap ? g->used_pipe_cap * 2 : 8;
+        g->used_pipes = xrealloc(g->used_pipes, g->used_pipe_cap * sizeof(Hoist));
+    }
+    g->used_pipes[g->used_pipe_count].expression = expression;
+    g->used_pipes[g->used_pipe_count].id = 0;
+    g->used_pipe_count++;
+}
+
+/* Finds the pipes that this expression uses without storing them. */
+static void find_used_pipes(Codegen *g, const Expr *e) {
+    if (e->kind == EXPR_BINARY) {
+        use_pipe_once(g, e->as.binary.left);
+        use_pipe_once(g, e->as.binary.right);
         return;
     }
+    if (e->kind != EXPR_CALL) return;
+    if (e->as.call.is_method) {
+        const TypeRef *receiver = e->as.call.receiver->resolved_type;
+        if (receiver->kind == TY_PIPE && e->as.call.arg_count == 1) use_pipe_once(g, e->as.call.args[0]);
+        return;
+    }
+    const Expr *callee = e->as.call.callee;
+    const FnDecl *fn = find_fn(g->prog, callee->as.ident.name, callee->as.ident.len);
+    for (size_t i = 0; fn && i < e->as.call.arg_count; i++) {
+        if (!param_moves(fn, fn->params[i].type)) use_pipe_once(g, e->as.call.args[i]);
+    }
+}
+
+/* Values that no variable holds are freed as soon as this expression has used them:
+ *     (_ars_t1 = value, _ars_t2 = expression using _ars_t1, free _ars_t1, _ars_t2)
+ * Returns false, with nothing emitted, if there are none. */
+static bool emit_with_fresh_values(Codegen *g, const Expr *e) {
+    const Expr *owner = fresh_source(g, e);
+    bool takes_value = owner != NULL;
+    if (e->kind == EXPR_CALL && e->as.call.is_method &&
+        e->as.call.receiver->resolved_type->kind != TY_STR) {
+        owner = fresh_owner(g, e->as.call.receiver);
+    }
+    size_t first_pipe = g->used_pipe_count;
+    find_used_pipes(g, e);
+    size_t last_pipe = g->used_pipe_count;
+    if (!owner && first_pipe == last_pipe) return false;
+
+    FILE *out = g->out;
+    TypeRef result = *e->resolved_type;
+    if (e == g->handled) result.can_fail = true;
+    const TypeRef *type = &result;
+    size_t hoist_start = g->hoist_count;
+    int owner_id = 0;
+    int result_id = 0;
+    fputc('(', out);
+    if (owner) {
+        hoist(g, owner, owner->resolved_type, true);
+        owner_id = g->hoists[hoist_start].id;
+    }
+    if (type->kind != TY_VOID || type->can_fail) {
+        result_id = declare_temp(g, type);
+        fprintf(out, "_ars_t%d = ", result_id);
+    }
+    /* What is read out of the value has to outlive it. */
+    if (takes_value && type->borrow == BORROW_NONE) {
+        if (type->kind == TY_STR) fputs("ars_str_keep", out);
+        else if (type->kind == TY_PIPE) fputs("ars_pipe_retain", out);
+        else if (holds_strings(g->prog, type)) fprintf(out, "ars_copy_s_%.*s", (int)type->name_len, type->name);
+    }
+    fputc('(', out);
+    emit_expression(g, e);
+    fputc(')', out);
+    g->hoist_count = hoist_start;
+    for (size_t i = first_pipe; i < last_pipe; i++) {
+        emit_drop_temp(g, g->used_pipes[i].expression->resolved_type, g->used_pipes[i].id);
+    }
+    g->used_pipe_count = first_pipe;
+    if (owner) emit_drop_temp(g, owner->resolved_type, owner_id);
+    if (result_id) fprintf(out, ", _ars_t%d", result_id);
+    fputc(')', out);
+    return true;
+}
+
+static void emit_expr(Codegen *g, const Expr *e) {
+    const Hoist *hoisted = find_hoist(g, e);
+    if (hoisted) {
+        fprintf(g->out, "_ars_t%d", hoisted->id);
+        return;
+    }
+    for (size_t i = 0; i < g->used_pipe_count; i++) {
+        if (g->used_pipes[i].expression != e || g->used_pipes[i].id) continue;
+        g->used_pipes[i].id = declare_temp(g, e->resolved_type);
+        fprintf(g->out, "(_ars_t%d = ", g->used_pipes[i].id);
+        emit_expr(g, e);
+        fputc(')', g->out);
+        return;
+    }
+    if (!emit_with_fresh_values(g, e)) emit_expression(g, e);
+}
+
+static void emit_expression(Codegen *g, const Expr *e) {
+    FILE *out = g->out;
     size_t hoist_start = g->hoist_count;
     switch (e->kind) {
         case EXPR_INT:
@@ -1635,7 +1796,9 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
                 emit_type_key(rkey, sizeof(rkey), s->as.var_decl.init->resolved_type);
                 emit_indent(g);
                 fprintf(out, "ars_res_%s _ars_res_%d = ", rkey, rid);
+                g->handled = s->as.var_decl.init;
                 emit_expr(g, s->as.var_decl.init);
+                g->handled = NULL;
                 fputs(";\n", out);
                 emit_indent(g);
                 fprintf(out, "if (_ars_res_%d.is_err) {\n", rid);
@@ -1716,6 +1879,13 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
         case STMT_ASSIGN: {
             const Expr *tgt = s->as.assign.target;
             const TypeRef *tt = tgt->resolved_type;
+            const Expr *fresh_target = fresh_source(g, tgt);
+            size_t target_hoist = g->hoist_count;
+            if (fresh_target) {
+                emit_indent(g);
+                hoist(g, fresh_target, fresh_target->resolved_type, true);
+                fputs("(void)0;\n", out);
+            }
             if (tt && tt->borrow == BORROW_NONE && (drop_function(tt) || tt->kind == TY_STRUCT)) {
                 /* Build the new value first, then free the old one in place. */
                 int tmp = ++g->tmp_id;
@@ -1747,6 +1917,11 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
                 end_hoists(g, hoist_start);
                 fputs(";\n", out);
             }
+            if (fresh_target) {
+                emit_drop_open(g, fresh_target->resolved_type);
+                fprintf(out, "&_ars_t%d);\n", g->hoists[target_hoist].id);
+                g->hoist_count = target_hoist;
+            }
             if (makes_temps(s->as.assign.value) || makes_temps(tgt)) emit_release_temps(g, g->handler_depth);
             break;
         }
@@ -1755,8 +1930,10 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
             const TypeRef *result_type = s->as.expr.expr->resolved_type;
             int unused = 0;
             emit_indent(g);
-            if ((s->as.expr.expr->kind == EXPR_CALL || s->as.expr.expr->kind == EXPR_STRUCT_LIT) &&
-                result_type && result_type->kind != TY_STR && needs_drop(g->prog, result_type)) {
+            if (result_type && result_type->kind != TY_STR && needs_drop(g->prog, result_type) &&
+                (builds_value(s->as.expr.expr) ||
+                 (fresh_source(g, s->as.expr.expr) &&
+                  (result_type->kind == TY_PIPE || !type_owns(g->prog, result_type))))) {
                 unused = ++g->tmp_id;
                 emit_type(out, result_type);
                 fprintf(out, " _ars_unused_%d = ", unused);
@@ -2266,5 +2443,6 @@ bool emit_c11(const Program *prog, FILE *out) {
     free(g.loop_depths);
     free(g.loop_handlers);
     free(g.hoists);
+    free(g.used_pipes);
     return !ferror(out);
 }

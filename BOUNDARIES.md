@@ -12,7 +12,7 @@ This is the only promise Arsenal makes. A feature that weakens it does not go in
 
 These cases are known. The tests do not cover everything, so there may be more.
 
-- **Accepted by `check`, rejected by the C compiler:** `let n = read box.field`, comparing the results of two functions that return nothing, and calling a method on a list a function just returned (`make().len()`, `make().items.push(1)`). Store the list in a variable first.
+- **Accepted by `check`, rejected by the C compiler:** `let n = read box.field`, and comparing the results of two functions that return nothing.
 
 ## Frozen Syntax Decisions
 

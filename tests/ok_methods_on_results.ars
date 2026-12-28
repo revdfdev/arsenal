@@ -1,0 +1,147 @@
+struct Person { name: str, age: int }
+struct Basket { items: []int }
+struct Shop { basket: Basket, ages: map[str]int }
+struct Post { queue: pipe int }
+struct Window { own: []int, items: read []int }
+
+fn numbers() -> []int {
+    var list = []int()
+    list.push(4)
+    list.push(5)
+    return list
+}
+
+fn ages() -> map[str]int {
+    var found = map[str]int()
+    found.set("ann", 30)
+    return found
+}
+
+fn shop() -> Shop {
+    return Shop { basket: Basket { items: numbers() }, ages: ages() }
+}
+
+fn rows() -> [][]int {
+    var list = [][]int()
+    list.push(numbers())
+    return list
+}
+
+fn people() -> []Person {
+    var list = []Person()
+    list.push(Person { name: "an" + "n", age: 30 })
+    return list
+}
+
+fn nicknames() -> map[str]str {
+    var found = map[str]str()
+    found.set("ann", "an" + "nie")
+    return found
+}
+
+fn queue() -> pipe int {
+    let made = pipe(int, 2)
+    return made
+}
+
+fn post() -> Post {
+    return Post { queue: queue() }
+}
+
+fn window(items: read []int) -> Window {
+    return Window { own: numbers(), items: read items }
+}
+
+fn use(queue: pipe int) -> int {
+    queue.send(9)
+    return queue.take()
+}
+
+fn same(queue: pipe int) -> pipe int {
+    return queue
+}
+
+fn first_name() -> str {
+    return people()[0].name
+}
+
+fn lists() {
+    print(numbers().len())
+    print(numbers()[1])
+    print([]int().len())
+    print(shop().basket.items.len())
+    print(shop().basket.items[0])
+    print(rows()[0].len())
+    print(rows()[0][1])
+    print(Basket { items: numbers() }.items.len())
+    numbers().push(1)
+    shop().basket.items.push(numbers().len())
+    numbers()[0] = 7
+    rows()[0] = numbers()
+    let items = numbers()
+    print(window(read items).items.len())
+}
+
+fn maps() {
+    print(ages().len())
+    print(ages().has("ann"))
+    print(ages().del("bob"))
+    print(shop().ages.len())
+    print(map[int]int().len())
+    ages().set("bob", 40)
+    let age = ages().get("ann") else err { return }
+    print(age)
+    let nickname = nicknames().get("ann") else err { return }
+    print(nickname + "!")
+}
+
+fn text() {
+    let name = people()[0].name
+    print(name)
+    print(people()[0].name.len())
+    print(people()[0].name + first_name())
+    let person = people()[0]
+    print(person.name)
+    people()[0]
+}
+
+fn pipes() {
+    let kept = post().queue
+    print(use(kept))
+    print(use(queue()))
+    print(use(pipe(int, 1)))
+    print(use(post().queue))
+    print(queue() == kept)
+    print(same(kept) == kept)
+    let of_pipes = pipe(pipe int, 1)
+    of_pipes.send(queue())
+    print(use(of_pipes.take()))
+    let of_lists = pipe([]int, 1)
+    of_lists.send(numbers())
+    print(of_lists.take().len())
+    queue().send(1)
+    post().queue.close()
+}
+
+fn conditions() {
+    var count = 0
+    for numbers().len() > count {
+        count = count + 1
+    }
+    print(count)
+    print(false && numbers()[9] == 1)
+    if people()[0].name == "ann" || numbers().len() == 0 {
+        print("yes")
+    }
+    defer print(shop().basket.items.len())
+    defer numbers().push(3)
+    pipe(int, 1)
+}
+
+fn main() {
+    lists()
+    maps()
+    text()
+    pipes()
+    conditions()
+}

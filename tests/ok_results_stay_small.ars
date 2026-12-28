@@ -1,0 +1,33 @@
+struct Basket { items: []int }
+
+fn numbers() -> []int {
+    var list = []int()
+    list.push(4)
+    return list
+}
+
+fn basket() -> Basket {
+    return Basket { items: numbers() }
+}
+
+fn words() -> []str {
+    var list = []str()
+    list.push("a" + "b")
+    return list
+}
+
+fn use(queue: pipe int) -> int {
+    return 1
+}
+
+fn main() {
+    var total = 0
+    var round = 0
+    for round < 300000 {
+        total = total + numbers().len() + basket().items[0] + words()[0].len()
+        total = total + use(pipe(int, 1))
+        basket().items.push(1)
+        round = round + 1
+    }
+    print(total)
+}
