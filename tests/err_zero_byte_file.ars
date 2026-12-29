@@ -1,0 +1,3 @@
+fn main() {
+    print(read_file("tests/data/zero_byte.txt").len())
+}

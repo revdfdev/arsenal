@@ -49,4 +49,4 @@ All three passed on 2026-12-29.
 4. **Low — No TLS, rate limiting, or concurrency cap on `spawn`:**
    Must be handled before exposing any Arsenal HTTP server to untrusted networks.
 5. **Low — Embedded NUL bytes:**
-   `str` is NUL-terminated; binary payloads containing `\0` are truncated by string ops until a byte-buffer type is added.
+   `str` is NUL-terminated, so it cannot hold binary data. Text with `\0` is a compile error, and reading a file or socket that contains one gives an error. A byte-buffer type is not planned yet.

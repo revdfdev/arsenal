@@ -169,6 +169,7 @@ expect_run_limited tests/ok_results_stay_small.ars 2400000 40000
 expect_run tests/ok_handle_references.ars $'true\nline\ntrue'
 expect_run tests/ok_error_union.ars $'5\ndivide by zero\n5'
 expect_run tests/ok_failed_read_closes.ars $'read error\nclosed'
+expect_run tests/ok_zero_byte_input.ars $'before\ninput has a zero byte, which text cannot hold\nafter\ninput has a zero byte, which text cannot hold'
 expect_run tests/ok_file_handle.ars $'true\ntrue\nline1\ntrue\nmissing ok'
 expect_run tests/ok_map.ars $'2\ntrue\n42\ntrue\nfalse\nkey not found\n7'
 expect_run tests/pkg_basic "42"
@@ -285,6 +286,7 @@ if [ -e /dev/full ]; then
 fi
 expect_run_err tests/err_list_oob.ars "index out of bounds"
 expect_run_err tests/err_file_read_missing.ars "read_file: failed to open file"
+expect_run_err tests/err_zero_byte_file.ars "input has a zero byte, which text cannot hold"
 expect_run_err tests/err_div_zero.ars "division by zero"
 
 # Code that is far too long gets an error, not a crash
@@ -396,6 +398,16 @@ else
     FAIL=$((FAIL + 1))
 fi
 rm -f tests/.tmp/test_interrupted
+
+if out=$(cc -std=c11 -Wall -Wextra -Werror -Wpedantic -O2 -g tests/test_zero_byte.c runtime/arsenal_rt.c -pthread \
+        -o tests/.tmp/test_zero_byte 2>&1 && tests/.tmp/test_zero_byte 2>&1); then
+    echo "PASS rt interrupted network calls"
+    PASS=$((PASS + 1))
+else
+    echo "FAIL rt interrupted network calls: $out"
+    FAIL=$((FAIL + 1))
+fi
+rm -f tests/.tmp/test_zero_byte
 
 echo "---"
 echo "Passed: $PASS  Failed: $FAIL"

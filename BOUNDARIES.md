@@ -10,9 +10,13 @@ This is the only promise Arsenal makes. A feature that weakens it does not go in
 
 ## Where `v0.1` Breaks the Promise
 
-These cases are known. The tests do not cover everything, so there may be more.
+No way to use freed or out-of-bounds memory is known today. These mistakes still pass without an error. The tests do not cover everything, so there may be more.
 
-- **Input with a zero byte is cut:** `read_file`, `file.read_line`, `file.read_all`, and `sock.read` lose everything after a zero byte, with no error.
+- **Numbers that get too big:** `+`, `-`, and `*` wrap around, so `9223372036854775807 + 1` is a negative number.
+- **`send` on a closed pipe:** the value is dropped.
+- **`take` on a closed, empty pipe:** it gives `0` or an empty value, which looks the same as a real one.
+- **Ignored results:** `write_file`, `append_file`, `remove_file`, and `write` return `false` when they fail, for example on a closed file, but a program may ignore it.
+- **Waiting forever:** `take` on a pipe that nobody will send to never ends.
 
 ## Frozen Syntax Decisions
 
@@ -56,7 +60,7 @@ These cases are known. The tests do not cover everything, so there may be more.
 
 - Lightweight tasks: every running or waiting task holds an OS thread. Up to 64 finished threads are kept for reuse.
 - Non-local alias tracking across separate local variables (e.g., two stored `write` refs to the same variable).
-- Binary safety for strings containing embedded NUL bytes (`str` is NUL-terminated C string).
+- Binary data: `str` cannot hold a zero byte. One in the source is a compile error, and reading one from a file or socket is an error.
 - TLS, DNS resolution, IPv6, HTTP/2, or async/epoll event loops.
 - `void!` return types or `else err { break / continue }`.
 - Non-Linux portability (primary test environment is Linux x86-64 with GCC).

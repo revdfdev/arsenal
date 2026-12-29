@@ -1,0 +1,34 @@
+fn main() {
+    var lines = open_file("tests/data/zero_byte.txt", "r") else err {
+        print(err)
+        return
+    }
+    let first = lines.read_line() else err {
+        print(err)
+        return
+    }
+    print(first)
+    var i = 0
+    while i < 2 {
+        print_line(write lines)
+        i = i + 1
+    }
+
+    var whole = open_file("tests/data/zero_byte.txt", "r") else err {
+        print(err)
+        return
+    }
+    let text = whole.read_all() else err {
+        print(err)
+        return
+    }
+    print(text)
+}
+
+fn print_line(lines: write file) {
+    let line = lines.read_line() else err {
+        print(err)
+        return
+    }
+    print(line)
+}

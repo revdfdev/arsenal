@@ -919,6 +919,15 @@ static ars_str ars_str_errno(int error) {
     return ars_str_dup_c(text);
 }
 
+/* A text ends at its first zero byte, so input with one would lose the rest. */
+static ArsResStr ars_input_text(ArsStrNode *node, size_t len) {
+    if (memchr(node->data, '\0', len)) {
+        free(node);
+        return (ArsResStr){ .is_err = true, .as.err = ARS_LIT("input has a zero byte, which text cannot hold") };
+    }
+    return (ArsResStr){ .is_err = false, .as.ok = ars_str_finish(node, len) };
+}
+
 static ArsResStr ars_read_stream_to_str(FILE *f) {
     size_t cap = 4096;
     size_t len = 0;
@@ -952,7 +961,7 @@ static ArsResStr ars_read_stream_to_str(FILE *f) {
             break;
         }
     }
-    return (ArsResStr){ .is_err = false, .as.ok = ars_str_finish(node, len) };
+    return ars_input_text(node, len);
 }
 
 ArsResFile ars_file_open(ars_str path, ars_str mode) {
@@ -1014,7 +1023,7 @@ ArsResStr ars_file_read_line(ArsFile *f) {
     if (len > 0 && node->data[len - 1] == '\r') {
         len--;
     }
-    return (ArsResStr){ .is_err = false, .as.ok = ars_str_finish(node, len) };
+    return ars_input_text(node, len);
 }
 
 ArsResStr ars_file_read_all(ArsFile *f) {
@@ -1225,7 +1234,7 @@ ArsResStr ars_sock_read(ArsSock *s, ars_int max_bytes) {
         free(node);
         return (ArsResStr){ .is_err = true, .as.err = ARS_LIT("eof") };
     }
-    return (ArsResStr){ .is_err = false, .as.ok = ars_str_finish(node, (size_t)n) };
+    return ars_input_text(node, (size_t)n);
 }
 
 bool ars_sock_write(ArsSock *s, ars_str text) {
