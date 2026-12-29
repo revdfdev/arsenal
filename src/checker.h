@@ -13,6 +13,9 @@ typedef struct CheckError {
 /* True if a value of this type holds something that must be freed or closed. */
 bool type_owns(const Program *prog, const TypeRef *type);
 
+/* True if a value of this type is a string or a struct with one inside. */
+bool holds_strings(const Program *prog, const TypeRef *type);
+
 bool check_program(Program *prog, CheckError *err);
 
 #endif /* ARSENAL_CHECKER_H */

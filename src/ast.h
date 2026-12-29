@@ -52,6 +52,8 @@ typedef struct StructDecl {
     size_t field_count;
     bool strings_known;     /* has_strings has been worked out */
     bool has_strings;       /* a field, or a struct inside it, is a 'str' */
+    bool owns_known;        /* owns has been worked out */
+    bool owns;              /* a field, or a struct inside it, must be freed or closed */
     int line;
     int col;
 } StructDecl;

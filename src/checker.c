@@ -175,26 +175,39 @@ bool type_owns(const Program *prog, const TypeRef *type) {
     if (!type || type->borrow != BORROW_NONE) return false;
     if (type->kind != TY_STRUCT) return is_move_type(type) || type->kind == TY_PIPE;
     for (size_t i = 0; i < prog->struct_count; i++) {
-        const StructDecl *struct_decl = prog->structs[i];
+        StructDecl *struct_decl = prog->structs[i];
         if (!str_eq(struct_decl->name, struct_decl->name_len, type->name, type->name_len)) continue;
-        for (size_t field_index = 0; field_index < struct_decl->field_count; field_index++) {
-            if (type_owns(prog, struct_decl->fields[field_index].type)) return true;
+        if (!struct_decl->owns_known) {
+            for (size_t field_index = 0; field_index < struct_decl->field_count; field_index++) {
+                if (type_owns(prog, struct_decl->fields[field_index].type)) struct_decl->owns = true;
+            }
+            struct_decl->owns_known = true;
         }
+        return struct_decl->owns;
+    }
+    return false;
+}
+
+bool holds_strings(const Program *prog, const TypeRef *type) {
+    if (!type || type->borrow != BORROW_NONE) return false;
+    if (type->kind != TY_STRUCT) return type->kind == TY_STR;
+    for (size_t i = 0; i < prog->struct_count; i++) {
+        StructDecl *struct_decl = prog->structs[i];
+        if (!str_eq(struct_decl->name, struct_decl->name_len, type->name, type->name_len)) continue;
+        if (!struct_decl->strings_known) {
+            for (size_t field_index = 0; field_index < struct_decl->field_count; field_index++) {
+                if (holds_strings(prog, struct_decl->fields[field_index].type)) struct_decl->has_strings = true;
+            }
+            struct_decl->strings_known = true;
+        }
+        return struct_decl->has_strings;
     }
     return false;
 }
 
 /* Moving a struct of plain numbers copies it, so the source keeps its value. */
 static bool is_emptied_by_move(const Checker *c, const TypeRef *type) {
-    if (type_owns(c->prog, type)) return true;
-    if (type->borrow != BORROW_NONE || type->kind != TY_STRUCT) return false;
-    const StructDecl *struct_decl = find_struct(c, type->name, type->name_len);
-    for (size_t i = 0; struct_decl && i < struct_decl->field_count; i++) {
-        const TypeRef *field_type = struct_decl->fields[i].type;
-        if (field_type->kind == TY_STR && field_type->borrow == BORROW_NONE) return true;
-        if (is_emptied_by_move(c, field_type)) return true;
-    }
-    return false;
+    return type_owns(c->prog, type) || (type->kind == TY_STRUCT && holds_strings(c->prog, type));
 }
 
 static FnDecl *find_fn(const Checker *c, const char *name, size_t len) {

@@ -379,23 +379,6 @@ static void emit_expression(Codegen *g, const Expr *e);
 static bool builds_value(const Expr *expression);
 static const Expr *fresh_source(const Codegen *g, const Expr *expression);
 
-static bool holds_strings(const Program *prog, const TypeRef *type) {
-    if (!type || type->borrow != BORROW_NONE) return false;
-    if (type->kind != TY_STRUCT) return type->kind == TY_STR;
-    for (size_t i = 0; i < prog->struct_count; i++) {
-        StructDecl *struct_decl = prog->structs[i];
-        if (!str_eq(struct_decl->name, struct_decl->name_len, type->name, type->name_len)) continue;
-        if (!struct_decl->strings_known) {
-            for (size_t field_index = 0; field_index < struct_decl->field_count; field_index++) {
-                if (holds_strings(prog, struct_decl->fields[field_index].type)) struct_decl->has_strings = true;
-            }
-            struct_decl->strings_known = true;
-        }
-        return struct_decl->has_strings;
-    }
-    return false;
-}
-
 /* Does a value of this type have to be cleaned up? */
 static bool needs_drop(const Program *prog, const TypeRef *type) {
     return type_owns(prog, type) || holds_strings(prog, type);
