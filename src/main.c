@@ -318,7 +318,7 @@ static int build_binary(const char *argv0, const Program *prog, const char *out_
     char *const cc_argv[] = {
         (char *)cc,
         "-std=c11",
-        "-O2",
+        "-O3",
         "-flto=auto", /* lets the program inline small runtime functions */
         "-pthread",
         "-fstack-protector-strong",

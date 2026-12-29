@@ -13,8 +13,8 @@
 - **Directory compilation (`CWE-59`):** `load_dir_program` uses `lstat` and ignores dotfiles and symlinks.
 - **Temp files (`CWE-377`):** `arsenal build` uses `mkstemp` (`0600`); `arsenal run` compiles into a private `0700` `mkdtemp` directory and removes it after exit.
 - **Binary hardening flags:** both `Makefile` and `src/main.c`'s `build_binary` pass:
-  `-std=c11 -O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIE -pie -Wl,-z,relro,-z,now -Wl,-z,noexecstack`
-  (plus, on generated code, `-fwrapv` for defined signed wrapping and `-fstack-clash-protection` so a large stack frame cannot skip the guard page).
+  `-std=c11 -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIE -pie -Wl,-z,relro,-z,now -Wl,-z,noexecstack`
+  (plus `-O2` for the compiler and `-O3` for programs, and, on generated code, `-fwrapv` for defined signed wrapping and `-fstack-clash-protection` so a large stack frame cannot skip the guard page).
   Verified on `./arsenal`: PIE, Full RELRO (`BIND_NOW`), and stack canary (`__stack_chk_fail`).
 
 ### Runtime & Type/Borrow Safety
