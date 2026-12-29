@@ -1,0 +1,18 @@
+struct Report {
+    log: file
+}
+
+fn save() {
+    var log = open_file("/dev/full", "a") else err {
+        print(err)
+        return
+    }
+    log.write("closed by its owner")
+    let report = Report { log: log }
+    print("saved")
+}
+
+fn main() {
+    save()
+    print("not reached")
+}

@@ -3,6 +3,7 @@
 #include "arsenal_rt.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <poll.h>
@@ -1033,8 +1034,14 @@ bool ars_file_write_handle(ArsFile *f, ars_str text) {
 
 void ars_file_close(ArsFile *f) {
     if (!f || !f->fp) return;
-    fclose((FILE *)f->fp);
+    FILE *fp = (FILE *)f->fp;
     f->fp = NULL;
+    /* A failed read was reported by the read itself; only lost text matters here. */
+    bool can_write = (fcntl(fileno(fp), F_GETFL) & O_ACCMODE) != O_RDONLY;
+    bool failed = ferror(fp) != 0;
+    if (fclose(fp) != 0) failed = true;
+    /* Written text is buffered, so a full disk may only show now. */
+    if (can_write && failed) ars_fatal("could not write everything to a file");
 }
 
 ars_str ars_file_read(ars_str path) {

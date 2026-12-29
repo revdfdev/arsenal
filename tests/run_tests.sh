@@ -168,6 +168,7 @@ expect_run tests/ok_read_field.ars $'1\nab\n7\n7\n2\nchanged!\n1\n6\n2\n2\n2\n5\
 expect_run_limited tests/ok_results_stay_small.ars 2400000 40000
 expect_run tests/ok_handle_references.ars $'true\nline\ntrue'
 expect_run tests/ok_error_union.ars $'5\ndivide by zero\n5'
+expect_run tests/ok_failed_read_closes.ars $'read error\nclosed'
 expect_run tests/ok_file_handle.ars $'true\ntrue\nline1\ntrue\nmissing ok'
 expect_run tests/ok_map.ars $'2\ntrue\n42\ntrue\nfalse\nkey not found\n7'
 expect_run tests/pkg_basic "42"
@@ -276,6 +277,10 @@ expect_run_err tests/err_endless_recursion.ars "arsenal runtime error: out of st
 expect_run_err tests/err_endless_recursion.ars "before"
 expect_run_err tests/err_endless_recursion_in_task.ars "arsenal runtime error: out of stack: too many calls inside each other"
 expect_run_err tests/err_endless_recursion_in_task.ars "before"
+if [ -e /dev/full ]; then
+    expect_run_err tests/err_lost_file_write.ars "could not write everything to a file"
+    expect_run_err tests/err_lost_file_write_at_end.ars "could not write everything to a file"
+fi
 expect_run_err tests/err_list_oob.ars "index out of bounds"
 expect_run_err tests/err_file_read_missing.ars "read_file: failed to open file"
 expect_run_err tests/err_div_zero.ars "division by zero"

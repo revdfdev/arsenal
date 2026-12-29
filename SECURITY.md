@@ -28,7 +28,7 @@
 - **Hash-flooding resistance (`CWE-407`, `CWE-338`):** `ArsMap` seeds hashes per map with a 64-bit random seed from Linux `getrandom()` (falling back to `/dev/urandom`).
 - **Arithmetic (`CWE-369`, `CWE-190`):** `ars_div` / `ars_mod` guard division/modulo by `0` and `INT64_MIN / -1`; allocators guard `SIZE_MAX` and multiplication overflow.
 - **Sockets (`CWE-400`):** 5s `SO_RCVTIMEO`/`SO_SNDTIMEO`, `sock.read` capped at `1..65536` bytes, `sock.write` loops on short writes with `MSG_NOSIGNAL`.
-- **Files:** `open_file` strictly allows only `"r"`, `"w"`, or `"a"`; `file.write` requires mutable `var`/`write`; write builtins check both `fwrite` count and `fclose`.
+- **Files:** `open_file` strictly allows only `"r"`, `"w"`, or `"a"`; `file.write` requires mutable `var`/`write`; `write_file` and `append_file` check both `fwrite` count and `fclose`, and closing a handle whose text could not all be written stops the program.
 
 ## Verification Status
 

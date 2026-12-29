@@ -12,7 +12,7 @@ This is the only promise Arsenal makes. A feature that weakens it does not go in
 
 These cases are known. The tests do not cover everything, so there may be more.
 
-- **A lost write is not reported:** `file.write` returns `true` before the text reaches the disk, so a write that fails later, on a full disk for example, is lost silently.
+- **Input with a zero byte is cut:** `read_file`, `file.read_line`, `file.read_all`, and `sock.read` lose everything after a zero byte, with no error.
 
 ## Frozen Syntax Decisions
 
@@ -47,6 +47,7 @@ These cases are known. The tests do not cover everything, so there may be more.
 - **Automatic cleanup:** `[]T`, `map[K]V`, `file`, `sock`, `arena`, and `pipe` values held in a local variable, directly or inside a struct, are freed/closed on scope exit (including on `return`, `break`, and `continue`), and a source variable is zeroed on move. Assigning a new value frees the old one. `take` on a closed and empty pipe gives an empty value that is ready to use, also for lists and maps inside structs. Lists, maps, and pipes free the structs they hold, and an unused return value is freed. A variable may reuse the name of one in an outer block; each is cleaned up on its own, and a `defer` keeps using the variable it was written for.
 - **Bounds checking:** `[]T` indexing checks `idx < 0 || (size_t)idx >= len` and panics on out-of-bounds.
 - **Arithmetic safety:** `/` and `%` check divisor `0` and `INT64_MIN / -1`; `+`, `-`, `*` use `-fwrapv` (defined two's-complement wrapping).
+- **File writes:** written text is buffered, so `file.write` can return `true` before the text reaches the disk. If any of it could not be written, closing the file, by `close()` or at scope exit, stops the program with `could not write everything to a file`.
 - **Socket safety:** ports validated `1..65535`; accepted/connected sockets have 5s `SO_RCVTIMEO`/`SO_SNDTIMEO`; `sock.read` caps `max_bytes` to `1..65536`; `sock.write` loops on short writes and passes `MSG_NOSIGNAL`.
 - **String memory:** each string made while running counts its users and is freed with the last one. Strings a statement makes and does not store are freed when that statement ends.
 - **Map safety:** open-addressing maps use a per-map 64-bit random seed (`getrandom()` on Linux, `/dev/urandom` fallback) and overflow-guarded resizing.

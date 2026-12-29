@@ -1,0 +1,13 @@
+fn main() {
+    var folder = open_file(".", "r") else err {
+        print(err)
+        return
+    }
+    let line = folder.read_line() else err {
+        print(err)
+        folder.close()
+        print("closed")
+        return
+    }
+    print(line)
+}
