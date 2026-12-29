@@ -2,6 +2,7 @@
 
 #include <errno.h>
 #include <stdarg.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -213,6 +214,17 @@ static unsigned long read_digits(const char **text, const char *end, int base, i
     return value;
 }
 
+/* A zero byte ends a text, so the rest of it would be lost. */
+static bool is_zero_escape(const char *text, const char *end) {
+    int count = 0;
+    if (*text == 'x') {
+        text++;
+        return read_digits(&text, end, 16, 1, &count) == 0 && count > 0 &&
+               read_digits(&text, end, 16, INT_MAX, &count) == 0;
+    }
+    return read_digits(&text, end, 8, 3, &count) == 0 && count > 0;
+}
+
 /* Escapes go to the C compiler as they are, so only those C knows are accepted.
  * 'text' is just after the backslash. */
 static bool is_valid_escape(const char *text, const char *end) {
@@ -244,6 +256,10 @@ static bool check_escapes(Parser *p, Token t) {
         text++;
         if (!is_valid_escape(text, end)) {
             fail_at(p, t.line, t.col, "invalid escape '\\%c' in text", *text);
+            return false;
+        }
+        if (is_zero_escape(text, end)) {
+            fail_at(p, t.line, t.col, "text cannot contain a zero byte ('\\%c'): it would end there", *text);
             return false;
         }
     }

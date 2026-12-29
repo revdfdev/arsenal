@@ -240,6 +240,8 @@ expect_err tests/err_nothing_input.ars "'void' is only for a function that retur
 expect_err tests/err_nothing_list.ars "'void' is only for a function that returns nothing"
 expect_err tests/err_nothing_reference.ars "'void' is only for a function that returns nothing"
 expect_err tests/err_bad_escape.ars "invalid escape '\\q' in text"
+expect_err tests/err_zero_in_text.ars "text cannot contain a zero byte ('\\0')"
+expect_err tests/err_hex_zero_in_text.ars "text cannot contain a zero byte ('\\x')"
 expect_err tests/err_bad_hex_escape.ars "invalid escape '\\x' in text"
 expect_err tests/err_bad_unicode_escape.ars "invalid escape '\\u' in text"
 expect_err tests/err_number_too_big.ars "integer literal out of range"
