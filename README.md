@@ -23,11 +23,12 @@ Arsenal does not claim to replace Rust, C, Zig, or Go.
 
 ## Progress
 
-**The memory half of the promise:** no known way to break it today. The last one was found and fixed on 2026-12-29: calling a method on a result that could be an error, such as `rows().len()`, used the error as if it were a list. There may be more.
+**The memory half of the promise:** no known way to break it today. Two were found and fixed on 2026-12-29. Calling a method on a result that could be an error, such as `rows().len()`, used the error as if it were a list. Naming one field twice in a struct value left another field broken, and pushing to it wrote outside its memory. There may be more.
 
 **The mistakes half:** not kept yet. These still pass without an error; [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise) has the details:
 
 - one task waiting forever on a pipe while others keep running
+- defining a function with the name of a built-in one, such as `print`: calls go to the built-in one, and some of these programs crash the compiler
 
 **Speed against C**, with every check on. Measured on 2026-12-29 with GCC 13.3 on an Intel i5-4300M laptop, best of five runs. `make bench` repeats it, and the programs are in [bench/](bench/).
 
