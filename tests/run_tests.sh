@@ -175,6 +175,7 @@ expect_run tests/ok_number_limits.ars $'9223372036854775807\n-922337203685477580
 chmod 000 tests/.tmp/unreadable.txt
 expect_run tests/ok_file_exists.ars $'true\ntrue\nfalse'
 rm -f tests/.tmp/unreadable.txt
+expect_run tests/ok_busy_pipes.ars $'40000\n30000'
 expect_run tests/ok_file_handle.ars $'true\ntrue\nline1\ntrue\nmissing ok'
 expect_run tests/ok_map.ars $'2\ntrue\n42\ntrue\nfalse\nkey not found\n7'
 expect_run tests/pkg_basic "42"
@@ -299,6 +300,10 @@ expect_run_err tests/err_too_big_minus.ars "arsenal runtime error: number too bi
 expect_run_err tests/err_too_big_minus_literal.ars "number too big"
 expect_run_err tests/err_send_closed_pipe.ars "cannot send: the pipe is closed"
 expect_run_err tests/err_send_pipe_closed_while_waiting.ars "cannot send: the pipe is closed"
+expect_run_err tests/err_stuck_take.ars "stuck: every task is waiting on a pipe, and none can go on"
+expect_run_err tests/err_stuck_send.ars "stuck: every task is waiting on a pipe, and none can go on"
+expect_run_err tests/err_stuck_tasks.ars "stuck: every task is waiting on a pipe, and none can go on"
+expect_run_err tests/err_stuck_after_last_task.ars "stuck: every task is waiting on a pipe, and none can go on"
 expect_run_err tests/err_div_zero.ars "division by zero"
 
 # Code that is far too long gets an error, not a crash

@@ -29,7 +29,7 @@ Arsenal does not claim to replace Rust, C, Zig, or Go.
 
 - `take` on a closed, empty pipe
 - ignoring a failed write
-- waiting forever on a pipe
+- one task waiting forever on a pipe while others keep running
 
 **Speed against C**, with every check on. Measured on 2026-12-29 with GCC 13.3 on an Intel i5-4300M laptop, best of five runs. `make bench` repeats it, and the programs are in [bench/](bench/).
 

@@ -1,0 +1,5 @@
+fn main() {
+    let line = pipe(int, 1)
+    print("before")
+    print(line.take())
+}

@@ -613,6 +613,17 @@ void ars_map_free(ArsMap *m) {
 
 /* --- Thread-safe bounded pipe --- */
 
+/* Tasks, see "Task spawning". Lock order: a pipe's lock, then this one. */
+static pthread_mutex_t g_tasks_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t g_task_ready = PTHREAD_COND_INITIALIZER;
+static pthread_cond_t g_tasks_changed = PTHREAD_COND_INITIALIZER;
+static struct ArsTask *g_tasks_head = NULL;    /* handed over, not started yet */
+static size_t g_unfinished_tasks = 0;
+static size_t g_live_threads = 0;
+static size_t g_idle_threads = 0;       /* waiting, with no task handed over */
+static bool g_tasks_stopping = false;
+static bool g_main_finished = false;    /* 'main' has returned and waits for the tasks */
+
 struct ArsPipe {
     pthread_mutex_t mu;
     pthread_cond_t not_empty;
@@ -627,6 +638,58 @@ struct ArsPipe {
     bool closed;
     ars_drop_fn drop;
 };
+
+/* A task that is waiting on a pipe, for a value or for room. */
+typedef struct ArsWaiter {
+    const ArsPipe *pipe;
+    bool for_value;
+    struct ArsWaiter *next;
+    struct ArsWaiter *previous;
+} ArsWaiter;
+
+static ArsWaiter *g_waiters = NULL;
+static size_t g_waiter_count = 0;
+
+static bool ars_pipe_must_wait(const ArsPipe *p, bool for_value) {
+    return !p->closed && p->count == (for_value ? 0 : p->cap);
+}
+
+/* Stops the program if every task waits on a pipe, because then nothing can
+ * wake them. A task leaves the list before it touches a pipe again, so while
+ * all of them are on it no pipe changes and reading them is safe. One that was
+ * just woken is still on the list, but no longer has to wait. Needs g_tasks_mu. */
+static void ars_stop_if_stuck(void) {
+    size_t running = g_unfinished_tasks + (g_main_finished ? 0 : 1);
+    if (g_waiter_count == 0 || g_waiter_count < running) return;
+    for (const ArsWaiter *waiter = g_waiters; waiter; waiter = waiter->next) {
+        if (!ars_pipe_must_wait(waiter->pipe, waiter->for_value)) return;
+    }
+    ars_fatal("stuck: every task is waiting on a pipe, and none can go on");
+}
+
+/* Waits until there is a value, or room. Needs the pipe's lock. */
+static void ars_pipe_wait(ArsPipe *p, bool for_value) {
+    if (!ars_pipe_must_wait(p, for_value)) return;
+    ArsWaiter waiter = { .pipe = p, .for_value = for_value };
+    pthread_mutex_lock(&g_tasks_mu);
+    waiter.next = g_waiters;
+    if (g_waiters) g_waiters->previous = &waiter;
+    g_waiters = &waiter;
+    g_waiter_count++;
+    ars_stop_if_stuck();
+    pthread_mutex_unlock(&g_tasks_mu);
+
+    while (ars_pipe_must_wait(p, for_value)) {
+        pthread_cond_wait(for_value ? &p->not_empty : &p->not_full, &p->mu);
+    }
+
+    pthread_mutex_lock(&g_tasks_mu);
+    if (waiter.previous) waiter.previous->next = waiter.next;
+    else g_waiters = waiter.next;
+    if (waiter.next) waiter.next->previous = waiter.previous;
+    g_waiter_count--;
+    pthread_mutex_unlock(&g_tasks_mu);
+}
 
 ArsPipe *ars_pipe_new(size_t elem_size, size_t capacity) {
     if (elem_size == 0) ars_fatal("pipe element size cannot be zero");
@@ -697,9 +760,7 @@ void ars_pipe_release(ArsPipe *p) {
 void ars_pipe_send(ArsPipe *p, const void *elem) {
     if (!p) ars_fatal("cannot send: the pipe is closed");
     pthread_mutex_lock(&p->mu);
-    while (p->count == p->cap && !p->closed) {
-        pthread_cond_wait(&p->not_full, &p->mu);
-    }
+    ars_pipe_wait(p, false);
     if (p->closed) {
         pthread_mutex_unlock(&p->mu);
         ars_fatal("cannot send: the pipe is closed");
@@ -714,9 +775,7 @@ void ars_pipe_send(ArsPipe *p, const void *elem) {
 bool ars_pipe_take(ArsPipe *p, void *out_elem) {
     if (!p || !out_elem) return false;
     pthread_mutex_lock(&p->mu);
-    while (p->count == 0 && !p->closed) {
-        pthread_cond_wait(&p->not_empty, &p->mu);
-    }
+    ars_pipe_wait(p, true);
     if (p->count == 0 && p->closed) {
         pthread_mutex_unlock(&p->mu);
         return false;
@@ -753,15 +812,6 @@ typedef struct ArsTask {
     struct ArsTask *next;
 } ArsTask;
 
-static pthread_mutex_t g_tasks_mu = PTHREAD_MUTEX_INITIALIZER;
-static pthread_cond_t g_task_ready = PTHREAD_COND_INITIALIZER;
-static pthread_cond_t g_tasks_changed = PTHREAD_COND_INITIALIZER;
-static ArsTask *g_tasks_head = NULL;    /* handed over, not started yet */
-static size_t g_unfinished_tasks = 0;
-static size_t g_live_threads = 0;
-static size_t g_idle_threads = 0;       /* waiting, with no task handed over */
-static bool g_tasks_stopping = false;
-
 static void *ars_task_thread(void *raw) {
     ArsTask *task = raw;
     pthread_detach(pthread_self());
@@ -778,6 +828,7 @@ static void *ars_task_thread(void *raw) {
         pthread_mutex_lock(&g_tasks_mu);
         g_unfinished_tasks--;
         if (g_unfinished_tasks == 0) pthread_cond_signal(&g_tasks_changed);
+        ars_stop_if_stuck();
         if (!g_tasks_stopping && g_idle_threads < ARS_MAX_IDLE_THREADS) {
             g_idle_threads++;
             while (!g_tasks_head && !g_tasks_stopping) {
@@ -836,6 +887,8 @@ void ars_spawn(ars_task_fn fn, void *arg) {
 /* Waits for every task, including tasks started by other tasks. */
 void ars_runtime_join_all(void) {
     pthread_mutex_lock(&g_tasks_mu);
+    g_main_finished = true;
+    ars_stop_if_stuck();
     while (g_unfinished_tasks > 0) {
         pthread_cond_wait(&g_tasks_changed, &g_tasks_mu);
     }

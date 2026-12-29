@@ -14,7 +14,7 @@ No way to use freed or out-of-bounds memory is known today. These mistakes still
 
 - **`take` on a closed, empty pipe:** it gives `0` or an empty value, which looks the same as a real one.
 - **Ignored results:** `write_file`, `append_file`, `remove_file`, and `write` return `false` when they fail, for example on a closed file, but a program may ignore it.
-- **Waiting forever:** `take` on a pipe that nobody will send to never ends.
+- **Some tasks waiting forever:** if a task waits on a pipe that nobody will use again while another task keeps running, nothing reports it.
 
 ## Frozen Syntax Decisions
 
@@ -48,6 +48,7 @@ No way to use freed or out-of-bounds memory is known today. These mistakes still
 - **Evaluation order:** call arguments, struct fields, and operands are evaluated left to right. In an assignment the value is evaluated before the target, and method arguments before the receiver.
 - **Automatic cleanup:** `[]T`, `map[K]V`, `file`, `sock`, `arena`, and `pipe` values held in a local variable, directly or inside a struct, are freed/closed on scope exit (including on `return`, `break`, and `continue`), and a source variable is zeroed on move. Assigning a new value frees the old one. `take` on a closed and empty pipe gives an empty value that is ready to use, also for lists and maps inside structs. Lists, maps, and pipes free the structs they hold, and an unused return value is freed. A variable may reuse the name of one in an outer block; each is cleaned up on its own, and a `defer` keeps using the variable it was written for.
 - **Closed pipes:** `send` on a closed pipe stops the program with `cannot send: the pipe is closed`, also when the pipe closes while `send` is waiting for room.
+- **Stuck programs:** when every task waits on a pipe, nothing can wake them, and the program stops with `stuck: every task is waiting on a pipe, and none can go on`.
 - **Bounds checking:** `[]T` indexing checks `idx < 0 || (size_t)idx >= len` and panics on out-of-bounds.
 - **Arithmetic safety:** `/` and `%` check for a divisor of `0`, and every operator, unary `-` included, stops the program with `number too big` when the result does not fit in an `int`.
 - **File writes:** written text is buffered, so `file.write` can return `true` before the text reaches the disk. If any of it could not be written, closing the file, by `close()` or at scope exit, stops the program with `could not write everything to a file`.

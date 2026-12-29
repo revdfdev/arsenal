@@ -1,0 +1,10 @@
+fn pass_on(from: pipe int, to: pipe int) {
+    to.send(from.take())
+}
+
+fn main() {
+    let a = pipe(int, 1)
+    let b = pipe(int, 1)
+    spawn pass_on(a, b)
+    spawn pass_on(b, a)
+}

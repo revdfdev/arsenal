@@ -1,0 +1,14 @@
+fn send_one(line: pipe int) {
+    var i = 0
+    while i < 3000000 {
+        i = i + 1
+    }
+    line.send(i)
+}
+
+fn main() {
+    let line = pipe(int, 1)
+    spawn send_one(line)
+    print(line.take())
+    print(line.take())
+}

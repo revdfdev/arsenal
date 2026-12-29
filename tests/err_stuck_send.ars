@@ -1,0 +1,5 @@
+fn main() {
+    let line = pipe(int, 1)
+    line.send(1)
+    line.send(2)
+}
