@@ -4,6 +4,7 @@
 # them, ThreadSanitizer for those that start tasks.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+mkdir -p tests/.tmp # for the files that tests write
 
 JOBS="${JOBS:-4}"
 work=$(mktemp -d)
