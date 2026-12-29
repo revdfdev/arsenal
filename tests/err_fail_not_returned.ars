@@ -1,0 +1,9 @@
+fn check(count: int) -> int! {
+    let count_again = fail("no") else err {
+        return 1
+    }
+    return count_again
+}
+
+fn main() {
+}

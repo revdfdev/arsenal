@@ -75,6 +75,7 @@ typedef struct Checker {
     bool in_next_round;     /* checking a loop body again after its own moves */
     bool path_ended;        /* after 'return', 'break', 'continue' or an endless loop */
     FnDecl *cur_fn;
+    const Expr *returned;   /* the value of the 'return' being checked */
     int next_spawn_id;
     int move_count;
 } Checker;
@@ -1202,6 +1203,10 @@ static TypeRef *check_expr_kind(Checker *c, Expr *e, bool consume_move) {
                             "'fail' can only be used in a function returning 'T!'");
                     return NULL;
                 }
+                if (e != c->returned) {
+                    fail_at(c, e->line, e->col, "'fail' can only be used as 'return fail(...)'");
+                    return NULL;
+                }
                 if (e->as.call.arg_count != 1) {
                     fail_at(c, e->line, e->col, "'fail' expects 1 'str' argument");
                     return NULL;
@@ -1804,6 +1809,8 @@ static void check_stmt(Checker *c, Stmt *s) {
                     return;
                 }
             }
+            /* 'read r' of a saved reference copies it, so 'r' itself needs no slot. */
+            if (init_t->borrow != BORROW_NONE) s->as.var_decl.is_gen_slot = false;
             bool *sources = new_variable_set(c);
             size_t source_count = c->var_count;
             add_sources(c, s->as.var_decl.init, sources);
@@ -1967,6 +1974,7 @@ static void check_stmt(Checker *c, Stmt *s) {
                 fail_at(c, s->line, s->col, "non-void function must return a value");
                 return;
             }
+            c->returned = s->as.ret.value;
             TypeRef *rt = check_fallible_expr(c, s->as.ret.value, true);
             if (!rt) return;
             if (!c->cur_fn->ret_type->can_fail && rt->can_fail) {
@@ -2273,6 +2281,12 @@ static void esc_mark_expr(EscapeCtx *ec, Expr *e, bool escapes) {
             esc_mark_expr(ec, e->as.index.object, false);
             esc_mark_expr(ec, e->as.index.index, false);
             break;
+        case EXPR_PIPE_NEW:
+            esc_mark_expr(ec, e->as.pipe_new.capacity, false);
+            break;
+        case EXPR_LIST_NEW:
+            esc_mark_expr(ec, e->as.list_new.capacity, false);
+            break;
         default:
             break;
     }
@@ -2295,6 +2309,7 @@ static void esc_mark_stmt(EscapeCtx *ec, Stmt *s) {
             esc_push(ec, s->as.var_decl.name, s->as.var_decl.name_len, s, NULL, NULL);
             break;
         case STMT_ASSIGN:
+            esc_mark_expr(ec, s->as.assign.target, false);
             esc_mark_expr(ec, s->as.assign.value, true);
             break;
         case STMT_RETURN:

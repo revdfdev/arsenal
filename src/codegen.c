@@ -25,13 +25,13 @@ typedef struct DeferItem {
 
 typedef struct GenPoolType {
     TypeRef *type;
-    char key[128];
+    char *key;
     int id;
 } GenPoolType;
 
 typedef struct ResType {
     TypeRef type;
-    char key[128];
+    char *key;
 } ResType;
 
 /* An expression already evaluated into the C variable _ars_t<id>. */
@@ -155,42 +155,52 @@ static void emit_pointer_type(FILE *out, const TypeRef *t, bool read_only) {
     fputs(read_only && t->kind == TY_PIPE ? "const *" : " *", out);
 }
 
-static void emit_type_key(char *buf, size_t cap, const TypeRef *t) {
+/* The part of a C name that stands for this type, such as list_int. */
+static void emit_type_key(FILE *out, const TypeRef *t) {
     if (t->borrow != BORROW_NONE && t->is_gen) {
-        snprintf(buf, cap, "gen_ref");
+        fputs("gen_ref", out);
         return;
     }
     switch (t->kind) {
-        case TY_INT:    snprintf(buf, cap, "int"); break;
-        case TY_BOOL:   snprintf(buf, cap, "bool"); break;
-        case TY_STR:    snprintf(buf, cap, "str"); break;
-        case TY_STRUCT: snprintf(buf, cap, "s_%.*s", (int)t->name_len, t->name); break;
-        case TY_PIPE:   snprintf(buf, cap, "pipe"); break;
-        case TY_LIST: {
-            char inner[64];
-            emit_type_key(inner, sizeof(inner), t->elem);
-            snprintf(buf, cap, "list_%s", inner);
+        case TY_INT:    fputs("int", out); break;
+        case TY_BOOL:   fputs("bool", out); break;
+        case TY_STR:    fputs("str", out); break;
+        case TY_STRUCT: fprintf(out, "s_%.*s", (int)t->name_len, t->name); break;
+        case TY_PIPE:   fputs("pipe", out); break;
+        case TY_LIST:
+            fputs("list_", out);
+            emit_type_key(out, t->elem);
             break;
-        }
-        case TY_MAP: {
-            char kbuf[32], vbuf[64];
-            emit_type_key(kbuf, sizeof(kbuf), t->key);
-            emit_type_key(vbuf, sizeof(vbuf), t->elem);
-            snprintf(buf, cap, "map_%s_%s", kbuf, vbuf);
+        case TY_MAP:
+            fputs("map_", out);
+            emit_type_key(out, t->key);
+            fputc('_', out);
+            emit_type_key(out, t->elem);
             break;
-        }
-        case TY_ARENA:  snprintf(buf, cap, "arena"); break;
-        case TY_FILE:   snprintf(buf, cap, "file"); break;
-        case TY_SOCK:   snprintf(buf, cap, "sock"); break;
-        default:        snprintf(buf, cap, "unknown"); break;
+        case TY_ARENA:  fputs("arena", out); break;
+        case TY_FILE:   fputs("file", out); break;
+        case TY_SOCK:   fputs("sock", out); break;
+        default:        fputs("unknown", out); break;
     }
+}
+
+/* The same as a string, for the caller to free. */
+static char *type_key(const TypeRef *t) {
+    char *key = NULL;
+    size_t len = 0;
+    FILE *out = open_memstream(&key, &len);
+    if (out) emit_type_key(out, t);
+    if (!out || fclose(out) != 0) {
+        fprintf(stderr, "arsenal: out of memory\n");
+        exit(1);
+    }
+    return key;
 }
 
 static void emit_type(FILE *out, const TypeRef *t) {
     if (t->can_fail) {
-        char key[128];
-        emit_type_key(key, sizeof(key), t);
-        fprintf(out, "ars_res_%s", key);
+        fputs("ars_res_", out);
+        emit_type_key(out, t);
         return;
     }
     if (t->borrow != BORROW_NONE && t->is_gen) {
@@ -209,18 +219,18 @@ static void emit_type_ok(FILE *out, const TypeRef *t) {
 }
 
 static void ensure_res_type(Codegen *g, const TypeRef *t) {
-    char key[128];
-    emit_type_key(key, sizeof(key), t);
+    char *key = type_key(t);
     for (size_t i = 0; i < g->res_type_count; i++) {
-        if (strcmp(g->res_types[i].key, key) == 0) return;
+        if (strcmp(g->res_types[i].key, key) != 0) continue;
+        free(key);
+        return;
     }
     if (g->res_type_count == g->res_type_cap) {
         g->res_type_cap = g->res_type_cap ? g->res_type_cap * 2 : 8;
         g->res_types = xrealloc(g->res_types, g->res_type_cap * sizeof(ResType));
     }
     g->res_types[g->res_type_count].type = *t;
-    snprintf(g->res_types[g->res_type_count].key,
-             sizeof(g->res_types[g->res_type_count].key), "%s", key);
+    g->res_types[g->res_type_count].key = key;
     g->res_type_count++;
 }
 
@@ -234,12 +244,11 @@ static const FnDecl *find_fn(const Program *prog, const char *name, size_t len) 
 }
 
 static int ensure_gen_pool(Codegen *g, TypeRef *t) {
-    char key[128];
-    emit_type_key(key, sizeof(key), t);
+    char *key = type_key(t);
     for (size_t i = 0; i < g->gen_pool_count; i++) {
-        if (strcmp(g->gen_pools[i].key, key) == 0) {
-            return g->gen_pools[i].id;
-        }
+        if (strcmp(g->gen_pools[i].key, key) != 0) continue;
+        free(key);
+        return g->gen_pools[i].id;
     }
     if (g->gen_pool_count == g->gen_pool_cap) {
         g->gen_pool_cap = g->gen_pool_cap ? g->gen_pool_cap * 2 : 8;
@@ -247,8 +256,7 @@ static int ensure_gen_pool(Codegen *g, TypeRef *t) {
     }
     int id = (int)g->gen_pool_count + 1;
     g->gen_pools[g->gen_pool_count].type = t;
-    snprintf(g->gen_pools[g->gen_pool_count].key,
-             sizeof(g->gen_pools[g->gen_pool_count].key), "%s", key);
+    g->gen_pools[g->gen_pool_count].key = key;
     g->gen_pools[g->gen_pool_count].id = id;
     g->gen_pool_count++;
     return id;
@@ -679,7 +687,7 @@ static void write_container_helpers(Codegen *g) {
 }
 
 /* The end of the helper names for elements of this type, such as ars_push_<key>. */
-static void element_key(Codegen *g, char *buf, size_t cap, const TypeRef *elem) {
+static void emit_element_key(Codegen *g, const TypeRef *elem) {
     const char *kind = NULL;
     switch (elem->kind) {
         case TY_LIST:  kind = "list"; break;
@@ -691,11 +699,11 @@ static void element_key(Codegen *g, char *buf, size_t cap, const TypeRef *elem) 
         default: break;
     }
     if (!kind) {
-        emit_type_key(buf, cap, elem);
+        emit_type_key(g->out, elem);
         return;
     }
     if (elem->kind != TY_PIPE) g->uses_container_helpers = true;
-    snprintf(buf, cap, "%s", kind);
+    fputs(kind, g->out);
 }
 
 /* A container whose elements own something is told how to free them:
@@ -707,9 +715,9 @@ static bool open_owning(Codegen *g, const TypeRef *elem, const char *wrapper) {
 }
 
 static void close_owning(Codegen *g, const TypeRef *elem) {
-    char key[128];
-    element_key(g, key, sizeof(key), elem);
-    fprintf(g->out, ", ars_dropv_%s)", key);
+    fputs(", ars_dropv_", g->out);
+    emit_element_key(g, elem);
+    fputc(')', g->out);
 }
 
 static void open_list_new(Codegen *g, const TypeRef *elem) {
@@ -1470,10 +1478,10 @@ static void emit_expression(Codegen *g, const Expr *e) {
                         emit_list_ptr(g, recv);
                         fputc(')', out);
                     } else if (str_eq(e->as.call.method_name, e->as.call.method_len, "push", 4)) {
-                        char pkey[128];
-                        element_key(g, pkey, sizeof(pkey), rt->elem);
                         if (rt->elem->kind == TY_PIPE) g->uses_container_helpers = true;
-                        fprintf(out, "ars_push_%s(", pkey);
+                        fputs("ars_push_", out);
+                        emit_element_key(g, rt->elem);
+                        fputc('(', out);
                         emit_list_ptr(g, recv);
                         fputs(", ", out);
                         emit_move_expr(g, e->as.call.args[0], rt->elem);
@@ -1493,8 +1501,6 @@ static void emit_expression(Codegen *g, const Expr *e) {
                     const char *mn = e->as.call.method_name;
                     size_t ml = e->as.call.method_len;
                     const char *ks = (rt->key->kind == TY_INT) ? "int" : "str";
-                    char vkey[128];
-                    emit_type_key(vkey, sizeof(vkey), rt->elem);
                     if (str_eq(mn, ml, "len", 3)) {
                         fputs("ars_map_len(", out);
                     } else if (str_eq(mn, ml, "has", 3)) {
@@ -1502,9 +1508,13 @@ static void emit_expression(Codegen *g, const Expr *e) {
                     } else if (str_eq(mn, ml, "del", 3)) {
                         fprintf(out, "ars_map_del_%s(", ks);
                     } else if (str_eq(mn, ml, "set", 3)) {
-                        fprintf(out, "ars_map_set_%s_%s(", ks, vkey);
+                        fprintf(out, "ars_map_set_%s_", ks);
+                        emit_type_key(out, rt->elem);
+                        fputc('(', out);
                     } else if (str_eq(mn, ml, "get", 3)) {
-                        fprintf(out, "ars_map_get_%s_%s(", ks, vkey);
+                        fprintf(out, "ars_map_get_%s_", ks);
+                        emit_type_key(out, rt->elem);
+                        fputc('(', out);
                     }
                     if (rt->borrow != BORROW_NONE && rt->is_gen) {
                         fputs(rt->borrow == BORROW_VIEW ? "((const ArsMap *)ars_gen_deref(" : "((ArsMap *)ars_gen_deref(", out);
@@ -1591,10 +1601,10 @@ static void emit_expression(Codegen *g, const Expr *e) {
                     break;
                 }
                 if (rt->kind != TY_PIPE) break;
-                char key[128];
-                element_key(g, key, sizeof(key), rt->elem);
                 if (str_eq(e->as.call.method_name, e->as.call.method_len, "send", 4)) {
-                    fprintf(out, "ars_send_%s(", key);
+                    fputs("ars_send_", out);
+                    emit_element_key(g, rt->elem);
+                    fputc('(', out);
                     emit_value(g, recv);
                     fputs(", ", out);
                     if (rt->elem->kind == TY_PIPE) {
@@ -1604,8 +1614,9 @@ static void emit_expression(Codegen *g, const Expr *e) {
                     }
                     fputc(')', out);
                 } else if (str_eq(e->as.call.method_name, e->as.call.method_len, "take", 4)) {
-                    emit_type_key(key, sizeof(key), rt->elem);
-                    fprintf(out, "ars_take_%s(", key);
+                    fputs("ars_take_", out);
+                    emit_type_key(out, rt->elem);
+                    fputc('(', out);
                     emit_value(g, recv);
                     fputc(')', out);
                 } else if (str_eq(e->as.call.method_name, e->as.call.method_len, "close", 5)) {
@@ -1809,10 +1820,10 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
             local.gen_pool_id = s->as.var_decl.gen_pool_id;
             if (s->as.var_decl.err_block) {
                 int rid = ++g->tmp_id;
-                char rkey[128];
-                emit_type_key(rkey, sizeof(rkey), s->as.var_decl.init->resolved_type);
                 emit_indent(g);
-                fprintf(out, "ars_res_%s _ars_res_%d = ", rkey, rid);
+                fputs("ars_res_", out);
+                emit_type_key(out, s->as.var_decl.init->resolved_type);
+                fprintf(out, " _ars_res_%d = ", rid);
                 g->handled = s->as.var_decl.init;
                 emit_expr(g, s->as.var_decl.init);
                 g->handled = NULL;
@@ -1951,8 +1962,7 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
 
         case STMT_RETURN:
             if (g->cur_fn->ret_type->can_fail) {
-                char rkey[128];
-                emit_type_key(rkey, sizeof(rkey), g->cur_fn->ret_type);
+                char *rkey = type_key(g->cur_fn->ret_type);
                 const Expr *rv = s->as.ret.value;
                 bool is_fail = (rv->kind == EXPR_CALL && !rv->as.call.is_method &&
                                 rv->as.call.callee->kind == EXPR_IDENT &&
@@ -2010,6 +2020,7 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
                     fprintf(out, "return (ars_res_%s){ .is_err = false, .as.ok = %s(_ars_ok_%d) };\n",
                             rkey, returns_str(g->cur_fn) ? "ars_str_temp" : "", id);
                 }
+                free(rkey);
                 break;
             }
             if (s->as.ret.value) {
@@ -2461,7 +2472,9 @@ bool emit_c11(const Program *prog, FILE *out) {
 
     free(g.locals);
     free(g.defers);
+    for (size_t i = 0; i < g.gen_pool_count; i++) free(g.gen_pools[i].key);
     free(g.gen_pools);
+    for (size_t i = 0; i < g.res_type_count; i++) free(g.res_types[i].key);
     free(g.res_types);
     free(g.loop_depths);
     free(g.loop_handlers);
