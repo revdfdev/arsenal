@@ -326,6 +326,8 @@ static int build_binary(const char *argv0, const Program *prog, const char *out_
         "-D_FORTIFY_SOURCE=2",
         "-fPIE",
         "-fwrapv",
+        "-Werror=incompatible-pointer-types", /* a wrong type is a compiler bug: never run it */
+        "-Werror=int-conversion",
         "-pie",
         "-Wl,-z,relro,-z,now",
         "-Wl,-z,noexecstack",

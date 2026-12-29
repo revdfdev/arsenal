@@ -101,7 +101,7 @@ expect_no_program() {
     local substr="$2"
     local output="tests/.tmp/no_program"
     local out
-    rm -f "$output"
+        rm -f "$output"
     if ! out=$("$BIN" check "$file" 2>&1); then
         echo "FAIL no program $file: check failed: $out"
         FAIL=$((FAIL + 1))
@@ -251,6 +251,13 @@ expect_err tests/err_zero_in_text.ars "text cannot contain a zero byte ('\\0')"
 expect_err tests/err_hex_zero_in_text.ars "text cannot contain a zero byte ('\\x')"
 expect_err tests/err_bad_hex_escape.ars "invalid escape '\\x' in text"
 expect_err tests/err_bad_unicode_escape.ars "invalid escape '\\u' in text"
+expect_err tests/err_unhandled_method.ars "fallible value must be handled with 'else' before use"
+expect_err tests/err_unhandled_element.ars "fallible value must be handled with 'else' before use"
+expect_err tests/err_unhandled_if.ars "fallible value must be handled with 'else' before use"
+expect_err tests/err_unhandled_while.ars "fallible value must be handled with 'else' before use"
+expect_err tests/err_unhandled_index.ars "fallible value must be handled with 'else' before use"
+expect_err tests/err_unhandled_argument.ars "fallible value must be handled with 'else' before use"
+expect_err tests/err_unhandled_defer.ars "fallible value must be handled with 'else' before use"
 expect_err tests/err_number_too_big.ars "integer literal out of range"
 expect_err tests/err_number_too_big_minus.ars "integer literal out of range"
 expect_err tests/err_compare_nothing.ars "cannot compare the result of a function that returns nothing"

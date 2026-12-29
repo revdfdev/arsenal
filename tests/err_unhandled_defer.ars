@@ -1,0 +1,26 @@
+fn rows(ok: bool) -> []int! {
+    if ok {
+        return []int()
+    }
+    return fail("no rows")
+}
+
+fn flag(ok: bool) -> bool! {
+    if ok {
+        return true
+    }
+    return fail("no flag")
+}
+
+fn number(ok: bool) -> int! {
+    if ok {
+        return 0
+    }
+    return fail("no number")
+}
+
+fn main() {
+    var xs = []int()
+    xs.push(1)
+    defer number(false)
+}

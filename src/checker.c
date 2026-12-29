@@ -765,9 +765,20 @@ static bool reads_plain_field(Checker *c, const Expr *e) {
 
 static TypeRef *check_expr_kind(Checker *c, Expr *e, bool consume_move);
 
-static TypeRef *check_expr(Checker *c, Expr *e, bool consume_move) {
+/* For the few places that deal with an error themselves. */
+static TypeRef *check_fallible_expr(Checker *c, Expr *e, bool consume_move) {
     TypeRef *type = check_expr_kind(c, e, consume_move);
     if (type && e->kind == EXPR_CALL && !check_call_references(c, e)) return NULL;
+    return type;
+}
+
+/* Everywhere else a value that may be an error cannot be used. */
+static TypeRef *check_expr(Checker *c, Expr *e, bool consume_move) {
+    TypeRef *type = check_fallible_expr(c, e, consume_move);
+    if (type && type->can_fail) {
+        fail_at(c, e->line, e->col, "fallible value must be handled with 'else' before use");
+        return NULL;
+    }
     return type;
 }
 
@@ -982,10 +993,6 @@ static TypeRef *check_expr_kind(Checker *c, Expr *e, bool consume_move) {
         case EXPR_UNARY: {
             TypeRef *op = check_expr(c, e->as.unary.operand, false);
             if (!op) return NULL;
-            if (op->can_fail) {
-                fail_at(c, e->line, e->col, "fallible value must be handled with 'else' before use");
-                return NULL;
-            }
             if (e->as.unary.op == UN_NEG) {
                 if (op->kind != TY_INT || op->borrow != BORROW_NONE) {
                     fail_at(c, e->line, e->col, "unary '-' requires an 'int'");
@@ -1004,10 +1011,6 @@ static TypeRef *check_expr_kind(Checker *c, Expr *e, bool consume_move) {
             TypeRef *lt = check_expr(c, e->as.binary.left, false);
             TypeRef *rt = check_expr(c, e->as.binary.right, false);
             if (!lt || !rt) return NULL;
-            if (lt->can_fail || rt->can_fail) {
-                fail_at(c, e->line, e->col, "fallible value must be handled with 'else' before use");
-                return NULL;
-            }
             switch (e->as.binary.op) {
                 case BIN_ADD:
                     if (lt->kind == TY_STR && rt->kind == TY_STR &&
@@ -1075,10 +1078,6 @@ static TypeRef *check_expr_kind(Checker *c, Expr *e, bool consume_move) {
             if (reads_plain_field(c, e)) c->plain_read = e->as.field.object;
             TypeRef *ot = check_expr(c, e->as.field.object, false);
             if (!ot) return NULL;
-            if (ot->can_fail) {
-                fail_at(c, e->line, e->col, "fallible value must be handled with 'else' before use");
-                return NULL;
-            }
             if (ot->kind != TY_STRUCT) {
                 fail_at(c, e->line, e->col, "field access requires a struct");
                 return NULL;
@@ -1177,7 +1176,7 @@ static TypeRef *check_expr_kind(Checker *c, Expr *e, bool consume_move) {
                     fail_at(c, e->line, e->col, "'print' expects 1 argument");
                     return NULL;
                 }
-                TypeRef *at = check_expr(c, e->as.call.args[0], false);
+                TypeRef *at = check_fallible_expr(c, e->as.call.args[0], false);
                 if (!at) return NULL;
                 if (at->can_fail) {
                     fail_at(c, e->line, e->col, "fallible value must be handled with 'else' before printing");
@@ -1675,7 +1674,7 @@ static void check_stmt(Checker *c, Stmt *s) {
     switch (s->kind) {
         case STMT_LET:
         case STMT_VAR: {
-            TypeRef *init_t = check_expr(c, s->as.var_decl.init, true);
+            TypeRef *init_t = check_fallible_expr(c, s->as.var_decl.init, true);
             if (!init_t) return;
             if (init_t->kind == TY_VOID && !init_t->can_fail) {
                 fail_at(c, s->line, s->col, "cannot bind void expression to variable");
@@ -1875,7 +1874,7 @@ static void check_stmt(Checker *c, Stmt *s) {
         }
 
         case STMT_EXPR: {
-            TypeRef *et = check_expr(c, s->as.expr.expr, false);
+            TypeRef *et = check_fallible_expr(c, s->as.expr.expr, false);
             if (et && et->can_fail) {
                 fail_at(c, s->line, s->col,
                         "fallible call result must be handled with 'let x = ... else err { ... }'");
@@ -1896,7 +1895,7 @@ static void check_stmt(Checker *c, Stmt *s) {
                 fail_at(c, s->line, s->col, "non-void function must return a value");
                 return;
             }
-            TypeRef *rt = check_expr(c, s->as.ret.value, true);
+            TypeRef *rt = check_fallible_expr(c, s->as.ret.value, true);
             if (!rt) return;
             if (!c->cur_fn->ret_type->can_fail && rt->can_fail) {
                 fail_at(c, s->line, s->col,
