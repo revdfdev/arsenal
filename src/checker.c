@@ -12,7 +12,7 @@ typedef struct VarEntry {
     bool is_mut;        /* var or write-borrowed param */
     bool is_moved;
     bool is_gen_slot;   /* local stored in an ArsGenPool slot */
-    int move_line;
+    int move_line;      /* negative if a 'defer' gives it away when it runs */
     int move_number;    /* Checker.move_count at the last move */
     int scope_depth;
 } VarEntry;
@@ -49,7 +49,7 @@ typedef struct CheckedLoop {
 
 typedef struct DeferredCall {
     Expr *call;
-    int *own_moves;         /* line where the call itself moves each variable, 0 = it does not */
+    int *own_moves;         /* move_line of each variable the call itself moves, 0 = it does not */
     size_t var_count;       /* variables declared before the 'defer' */
     int scope_depth;
 } DeferredCall;
@@ -320,8 +320,10 @@ static bool merge_state(MoveState *into, const MoveState *from) {
     bool grew = !into->reachable;
     into->reachable = true;
     for (size_t i = 0; i < into->count; i++) {
-        if (from->move_lines[i] != 0 && into->move_lines[i] == 0) grew = true;
-        if (from->move_lines[i] > into->move_lines[i]) into->move_lines[i] = from->move_lines[i];
+        if (from->move_lines[i] == 0) continue;
+        if (into->move_lines[i] != 0 && from->move_lines[i] <= into->move_lines[i]) continue;
+        if (into->move_lines[i] <= 0) grew = true;
+        into->move_lines[i] = from->move_lines[i];
     }
     if (from->link_count == 0) return grew;
     if (from->link_count == into->link_count &&
@@ -369,7 +371,7 @@ static void fail_moved(Checker *c, const VarEntry *variable, int line, int col) 
     } else if (c->in_next_round) {
         message = "'%.*s' was moved at line %d in an earlier round of the loop";
     }
-    fail_at(c, line, col, message, (int)variable->len, variable->name, variable->move_line);
+    fail_at(c, line, col, message, (int)variable->len, variable->name, abs(variable->move_line));
 }
 
 /* A deferred call may still read a moved struct that kept its value. */
@@ -549,10 +551,10 @@ static bool check_not_emptied(Checker *c, const VarEntry *holder, bool *set, int
         if (holder) {
             fail_at(c, line, col, "'%.*s' refers to '%.*s', which was moved at line %d%s",
                     (int)holder->len, holder->name, (int)source->len, source->name,
-                    source->move_line, when);
+                    abs(source->move_line), when);
         } else {
             fail_at(c, line, col, "this refers to '%.*s', which was moved at line %d%s",
-                    (int)source->len, source->name, source->move_line, when);
+                    (int)source->len, source->name, abs(source->move_line), when);
         }
         return false;
     }
@@ -2075,6 +2077,7 @@ static void check_stmt(Checker *c, Stmt *s) {
             int *own_moves = before.move_lines;
             for (size_t i = 0; i < c->var_count; i++) {
                 bool moved_here = c->vars[i].is_moved && own_moves[i] == 0;
+                if (moved_here) c->vars[i].move_line = -c->vars[i].move_line;
                 own_moves[i] = moved_here ? c->vars[i].move_line : 0;
             }
             free(before.links);

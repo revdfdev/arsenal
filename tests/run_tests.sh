@@ -130,6 +130,7 @@ expect_run tests/ok_struct_owns_pipe.ars "5"
 expect_run tests/ok_struct_cleanup.ars $'2\n6\n3\n4\nitems\n4\n0\n2\n9\nno store'
 expect_run tests/ok_references_everywhere.ars $'30\n7\n7\ntrue'
 expect_run tests/ok_long_names.ars $'6\n5\nab'
+expect_run tests/ok_defer_gives_away.ars $'1\n1'
 expect_run tests/ok_use_then_give_away.ars $'true\ntrue\n33\n34\n1\n1\n0\n1'
 expect_run tests/ok_struct_closes_files.ars "300"
 expect_run tests/ok_struct_into_container.ars $'1\ntrue\n3\n4'
@@ -284,6 +285,7 @@ expect_err tests/err_index_after_give_away.ars "use of moved variable 'row' (mov
 expect_err tests/err_receiver_after_give_away.ars "use of moved variable 'row' (moved at line 9)"
 expect_err tests/err_list_after_give_away.ars "use of moved variable 'row' (moved at line 9)"
 expect_err tests/err_fail_not_returned.ars "'fail' can only be used as 'return fail(...)'"
+expect_err tests/err_moved_twice_on_a_line.ars "'numbers' was moved at line 7, before this 'defer' runs"
 expect_err tests/err_field_given_twice.ars "field 'apples' is given twice"
 expect_err tests/err_number_too_big.ars "integer literal out of range"
 expect_err tests/err_number_too_big_minus.ars "integer literal out of range"
