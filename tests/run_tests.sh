@@ -293,6 +293,8 @@ expect_run_err tests/err_too_big_subtract.ars "arsenal runtime error: number too
 expect_run_err tests/err_too_big_multiply.ars "arsenal runtime error: number too big: the result does not fit in an int"
 expect_run_err tests/err_too_big_minus.ars "arsenal runtime error: number too big: the result does not fit in an int"
 expect_run_err tests/err_too_big_minus_literal.ars "number too big"
+expect_run_err tests/err_send_closed_pipe.ars "cannot send: the pipe is closed"
+expect_run_err tests/err_send_pipe_closed_while_waiting.ars "cannot send: the pipe is closed"
 expect_run_err tests/err_div_zero.ars "division by zero"
 
 # Code that is far too long gets an error, not a crash

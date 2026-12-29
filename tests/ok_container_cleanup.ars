@@ -40,11 +40,11 @@ fn round(path: str) -> bool! {
         return fail(err)
     }
     queue.send(fifth)
-    queue.close()
     let sixth = open_log(path) else err {
         return fail(err)
     }
     queue.send(sixth)
+    queue.close()
 
     var groups = []Group()
     groups.push(Group { logs: logs })

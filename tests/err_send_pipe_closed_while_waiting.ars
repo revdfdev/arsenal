@@ -1,0 +1,14 @@
+fn main() {
+    let line = pipe(str, 1)
+    let ready = pipe(int, 1)
+    line.send("fi" + "rst")
+    spawn close_later(line, ready)
+    ready.send(1)
+    line.send("sec" + "ond")
+    print("not reached")
+}
+
+fn close_later(line: pipe str, ready: pipe int) {
+    ready.take()
+    line.close()
+}

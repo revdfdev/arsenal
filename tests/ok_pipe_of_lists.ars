@@ -58,7 +58,6 @@ fn main() {
     print(after_close.len())
     after_close.push(3)
     print(after_close[0])
-    rows.send(make_row(1))
 
     let maps = pipe(map[str]str, 2)
     var names = map[str]str()

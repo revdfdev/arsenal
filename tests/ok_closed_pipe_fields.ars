@@ -63,7 +63,6 @@ fn use(value: write Everything) {
         return
     }
     print(point.size)
-    value.queue.send(1)
     print(value.queue.take())
     print(value.connection.write("x"))
     print(value.log.write("x"))

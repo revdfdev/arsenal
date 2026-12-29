@@ -690,9 +690,9 @@ static void emit_pipe_helpers(Codegen *g) {
         "static inline ars_int ars_take_int(ArsPipe *p) { ars_int v = 0; ars_pipe_take(p, &v); return v; }\n"
         "static inline void ars_send_bool(ArsPipe *p, bool v) { ars_pipe_send(p, &v); }\n"
         "static inline bool ars_take_bool(ArsPipe *p) { bool v = false; ars_pipe_take(p, &v); return v; }\n"
-        "static inline void ars_send_str(ArsPipe *p, ars_str v) { if (!ars_pipe_send(p, &v)) ars_str_release(v); }\n"
+        "static inline void ars_send_str(ArsPipe *p, ars_str v) { ars_pipe_send(p, &v); }\n"
         "static inline ars_str ars_take_str(ArsPipe *p) { ars_str v = ARS_LIT(\"\"); ars_pipe_take(p, &v); return ars_str_temp(v); }\n"
-        "static inline void ars_send_pipe(ArsPipe *p, ArsPipe *v) { ars_pipe_retain(v); if (!ars_pipe_send(p, &v)) ars_pipe_release(v); }\n"
+        "static inline void ars_send_pipe(ArsPipe *p, ArsPipe *v) { ars_pipe_retain(v); ars_pipe_send(p, &v); }\n"
         "static inline ArsPipe *ars_take_pipe(ArsPipe *p) { ArsPipe *v = NULL; ars_pipe_take(p, &v); return v; }\n"
         "static inline void ars_push_int(ArsList *l, ars_int v) { ars_list_push(l, &v); }\n"
         "static inline void ars_push_bool(ArsList *l, bool v) { ars_list_push(l, &v); }\n"
@@ -702,10 +702,10 @@ static void emit_pipe_helpers(Codegen *g) {
         const StructDecl *sd = g->prog->structs[i];
         bool needs_setup = struct_holds_container(g->prog, sd);
         fprintf(g->out,
-            "static inline void ars_send_s_%.*s(ArsPipe *p, ars_s_%.*s v) { if (!ars_pipe_send(p, &v)) ars_drop_s_%.*s(&v); }\n"
+            "static inline void ars_send_s_%.*s(ArsPipe *p, ars_s_%.*s v) { ars_pipe_send(p, &v); }\n"
             "static inline ars_s_%.*s ars_take_s_%.*s(ArsPipe *p) { ars_s_%.*s v = {0}; if (!ars_pipe_take(p, &v)) %s_s_%.*s(%s); return v; }\n"
             "static inline void ars_push_s_%.*s(ArsList *l, ars_s_%.*s v) { ars_list_push(l, &v); }\n",
-            (int)sd->name_len, sd->name, (int)sd->name_len, sd->name, (int)sd->name_len, sd->name,
+            (int)sd->name_len, sd->name, (int)sd->name_len, sd->name,
             (int)sd->name_len, sd->name, (int)sd->name_len, sd->name, (int)sd->name_len, sd->name,
             needs_setup ? "v = ars_empty" : "(void)ars_move", (int)sd->name_len, sd->name,
             needs_setup ? "" : "&v",
@@ -731,8 +731,8 @@ static void emit_container_helpers(FILE *out) {
     }
     /* Pipes carry only what may go to another task. */
     for (size_t i = 0; i < 3; i++) {
-        fprintf(out, "static inline void ars_send_%s(ArsPipe *p, %s v) { if (!ars_pipe_send(p, &v)) %s(&v); }\n",
-                kinds[i].kind, kinds[i].c_type, kinds[i].drop);
+        fprintf(out, "static inline void ars_send_%s(ArsPipe *p, %s v) { ars_pipe_send(p, &v); }\n",
+                kinds[i].kind, kinds[i].c_type);
     }
     fputs("static inline ArsList ars_take_list(ArsPipe *p, ArsList empty) { ars_pipe_take(p, &empty); return empty; }\n"
           "static inline ArsMap ars_take_map(ArsPipe *p, ArsMap empty) { ars_pipe_take(p, &empty); return empty; }\n"

@@ -1,0 +1,8 @@
+fn main() {
+    let line = pipe(int, 1)
+    line.send(1)
+    line.close()
+    print(line.take())
+    line.send(2)
+    print("not reached")
+}

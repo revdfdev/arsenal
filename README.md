@@ -27,7 +27,6 @@ Arsenal does not claim to replace Rust, C, Zig, or Go.
 
 **The mistakes half:** not kept yet. These still pass without an error; [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise) has the details:
 
-- `send` on a closed pipe
 - `take` on a closed, empty pipe
 - ignoring a failed write
 - waiting forever on a pipe

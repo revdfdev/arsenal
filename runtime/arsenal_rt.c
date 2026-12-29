@@ -694,22 +694,21 @@ void ars_pipe_release(ArsPipe *p) {
     }
 }
 
-bool ars_pipe_send(ArsPipe *p, const void *elem) {
-    if (!p || !elem) return false;
+void ars_pipe_send(ArsPipe *p, const void *elem) {
+    if (!p) ars_fatal("cannot send: the pipe is closed");
     pthread_mutex_lock(&p->mu);
     while (p->count == p->cap && !p->closed) {
         pthread_cond_wait(&p->not_full, &p->mu);
     }
     if (p->closed) {
         pthread_mutex_unlock(&p->mu);
-        return false;
+        ars_fatal("cannot send: the pipe is closed");
     }
     memcpy(p->buf + (p->tail * p->elem_size), elem, p->elem_size);
     p->tail = (p->tail + 1) % p->cap;
     p->count++;
     pthread_cond_signal(&p->not_empty);
     pthread_mutex_unlock(&p->mu);
-    return true;
 }
 
 bool ars_pipe_take(ArsPipe *p, void *out_elem) {

@@ -163,7 +163,7 @@ ArsPipe *ars_pipe_new(size_t elem_size, size_t capacity);
 ArsPipe *ars_pipe_owning(ArsPipe *p, ars_drop_fn drop);
 ArsPipe *ars_pipe_retain(ArsPipe *p);
 void ars_pipe_release(ArsPipe *p);
-bool ars_pipe_send(ArsPipe *p, const void *elem);
+void ars_pipe_send(ArsPipe *p, const void *elem);
 bool ars_pipe_take(ArsPipe *p, void *out_elem);
 void ars_pipe_close(ArsPipe *p);
 
