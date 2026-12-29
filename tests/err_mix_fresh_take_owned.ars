@@ -1,0 +1,19 @@
+struct P { name: str, tags: []str }
+struct T { team: str, people: []P }
+
+fn mk(n: str) -> P {
+    var t = []str()
+    t.push(n + "!")
+    return P { name: n + "", tags: t }
+}
+
+fn team() -> T {
+    var ps = []P()
+    ps.push(mk("w"))
+    return T { team: "t" + "t", people: ps }
+}
+
+fn main() {
+    let ps = team().people
+    print(ps.len())
+}

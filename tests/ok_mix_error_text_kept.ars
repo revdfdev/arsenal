@@ -1,0 +1,25 @@
+struct P { name: str, tags: []str }
+struct T { team: str, people: []P }
+
+fn mk(n: str) -> P {
+    var t = []str()
+    t.push(n + "!")
+    return P { name: n + "", tags: t }
+}
+
+fn f(p: P) -> int! {
+    if p.name == "bad" { return fail(p.name + p.tags[0]) }
+    return 1
+}
+
+fn main() {
+    let a = f(mk("bad")) else e {
+        print(e)
+        let b = f(mk("bad" + "")) else e {
+            print(e + "2")
+            return
+        }
+        return
+    }
+    print(a)
+}

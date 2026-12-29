@@ -1,0 +1,10 @@
+fn main() {
+    var a = []int()
+    a.push(1)
+    var b = []int()
+    let t = a
+    a = b
+    b = t
+    print(a.len())
+    print(b.len())
+}

@@ -1,0 +1,14 @@
+struct H { r: read []int }
+
+fn main() {
+    var a = []int()
+    a.push(1)
+    var h = H { r: read a }
+    if true {
+        var b = []int()
+        b.push(2)
+        h = H { r: read b }
+        print(h.r[0])
+    }
+    print(h.r[0])
+}

@@ -190,6 +190,52 @@ expect_run_limited tests/ok_many_tasks.ars $'5000\n200\n7' 8000000
 expect_run_limited tests/ok_string_memory.ars $'1000000\n300000\nab!\nchanged!\nc!\ntrue\nv2\noldestoldest\nnewer\nabc?\nmn.\ntoo long: abcd/too long: abcd' 40000
 expect_run_limited tests/ok_return_referenced_value.ars "11000000" 40000
 expect_run tests/ok_tcp.ars $'true\npong'
+expect_run tests/ok_mix_swap_strings.ars $'b2a1'
+expect_run tests/ok_mix_swap_lists.ars $'0\n1'
+expect_run tests/ok_mix_swap_elements.ars $'bbaa'
+expect_run tests/ok_mix_replace_in_loop.ars $'abbbbbabbbbb!'
+expect_run tests/ok_mix_push_field_of_same.ars $'aa!'
+expect_run tests/ok_mix_map_overwrite_self.ars $'v1\n1'
+expect_run tests/ok_mix_map_key_from_value.ars $'true\nfalse'
+expect_run tests/ok_mix_map_grow.ars $'500\ntrue\nfalse'
+expect_run tests/ok_mix_map_negative_keys.ars $'9'
+expect_run tests/ok_mix_map_empty_key.ars $'4'
+expect_run tests/ok_mix_nested_struct_replace.ars $'xt\n0'
+expect_run tests/ok_mix_early_return_loop.ars $'1\n1\n1\n3'
+expect_run tests/ok_mix_defer_order.ars $'4\n3\n5\n2\n1'
+expect_run tests/ok_mix_defer_in_loop_continue.ars $'10\n1\n2\n10\n3'
+expect_run tests/ok_mix_defer_break.ars $'cd\n1'
+expect_run tests/ok_mix_return_defer_changes.ars $'ok'
+expect_run tests/ok_mix_error_text_kept.ars $'badbad!\nbadbad!2'
+expect_run tests/ok_mix_error_pass_up.ars $'abc'
+expect_run tests/ok_mix_error_in_loop.ars $'evodevod'
+expect_run tests/ok_mix_handler_break.ars $'4'
+expect_run tests/ok_mix_recursion_lists.ars $'1000'
+expect_run tests/ok_mix_tree.ars $'22\n3\n0'
+expect_run tests/ok_mix_aliased_writes.ars $'abxababx'
+expect_run tests/ok_mix_aliased_replace.ars $'nw'
+expect_run tests/ok_mix_ref_string_replaced.ars $'cd'
+expect_run tests/ok_mix_ref_list_regrown.ars $'999\n0'
+expect_run tests/ok_mix_pipe_of_pipes.ars $'7'
+expect_run tests/ok_mix_pipe_struct_text.ars $'100\npipe is closed'
+expect_run tests/ok_mix_spawn_many_text.ars $'160'
+expect_run tests/ok_mix_spawn_struct.ars $'4'
+expect_run tests/ok_mix_spawn_name_and_value.ars $'aa'
+expect_run tests/ok_mix_big_numbers.ars $'9223372036854775807\n-9223372036854775808\n-4611686018427387904\n-3\n-1'
+expect_run tests/ok_mix_shadow_param.ars $'a12\na1'
+expect_run tests/ok_mix_shadow_moved.ars $'1\n0'
+expect_run tests/ok_mix_condition_text.ars $'3'
+expect_run tests/ok_mix_fresh_chains.ars $'w!tt\n2\nw'
+expect_run tests/ok_mix_struct_in_call_twice.ars $'mnmn!'
+expect_run tests/ok_mix_update_from_old.ars $'m!m\n0'
+expect_run tests/ok_mix_utf8.ars $'é漢\n5'
+expect_run tests/ok_mix_long_text.ars $'131072'
+expect_run tests/ok_mix_compare_text.ars $'true\nfalse\ntrue'
+expect_run tests/ok_mix_file_twice_closed.ars $'true\nfalse'
+expect_run tests/ok_mix_file_moved_then_read.ars $'true'
+expect_run tests/ok_mix_zero_capacity_pipe.ars $'1'
+expect_run tests/ok_mix_empty_struct.ars $'2\n1'
+expect_run tests/ok_mix_main_recursive.ars $'1'
 
 expect_no_program tests/ok_no_main.ars "tests/ok_no_main.ars: error: a program needs a 'main' function"
 expect_no_program tests/pkg_library "tests/pkg_library: error: a program needs a 'main' function"
@@ -306,6 +352,16 @@ expect_err tests/err_read_only_assign_let_field.ars "cannot mutate element of a 
 expect_err tests/err_read_only_assign_input_field.ars "cannot mutate element of a list reached through a 'read' reference"
 expect_err tests/err_read_only_assign_element.ars "cannot mutate element of a list reached through a 'read' reference"
 expect_err tests/err_read_only_assign_call.ars "cannot mutate element of a list reached through a 'read' reference"
+expect_err tests/err_mix_swap_inner_lists.ars "cannot move an element that owns memory out of a list; use it in place"
+expect_err tests/err_mix_tree_into_itself.ars "use of moved variable 't' (moved at line 5)"
+expect_err tests/err_mix_list_into_itself_by_ref.ars "cannot use or borrow 't' after moving it in the same call"
+expect_err tests/err_mix_send_name_after.ars "use of moved variable 'p' (moved at line 13)"
+expect_err tests/err_mix_move_in_branch.ars "use of moved variable 'x' (moved at line 5)"
+expect_err tests/err_mix_move_in_loop.ars "'x' was moved at line 7 in an earlier round of the loop"
+expect_err tests/err_mix_short_circuit_move.ars "use of moved variable 'x' (moved at line 5)"
+expect_err tests/err_mix_fresh_take_owned.ars "cannot move 'people' out of a struct; use it in place or borrow the whole struct"
+expect_err tests/err_mix_struct_after_move.ars "use of moved variable 'p' (moved at line 14)"
+expect_err tests/err_mix_rebuild_struct_keeping_list.ars "cannot move 'tags' out of a struct; use it in place or borrow the whole struct"
 
 expect_run_err tests/err_gen_stale.ars "use after free: stale reference"
 expect_run_err tests/err_pass_stale_reference.ars "use after free: stale reference"
@@ -341,6 +397,12 @@ expect_run_err tests/err_stuck_send.ars "stuck: every task is waiting on a pipe,
 expect_run_err tests/err_stuck_tasks.ars "stuck: every task is waiting on a pipe, and none can go on"
 expect_run_err tests/err_stuck_after_last_task.ars "stuck: every task is waiting on a pipe, and none can go on"
 expect_run_err tests/err_div_zero.ars "division by zero"
+expect_run_err tests/err_mix_ref_outlives_block.ars "use after free: stale reference"
+expect_run_err tests/err_mix_ref_outlives_function.ars "use after free: stale reference"
+expect_run_err tests/err_mix_min_div.ars "number too big: the result does not fit in an int"
+expect_run_err tests/err_mix_min_mod.ars "number too big: the result does not fit in an int"
+expect_run_err tests/err_mix_index_negative.ars "index out of bounds"
+expect_run_err tests/err_mix_index_huge.ars "index out of bounds"
 
 # Code that is far too long gets an error, not a crash
 expect_too_long() {

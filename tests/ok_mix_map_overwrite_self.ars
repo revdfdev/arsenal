@@ -1,0 +1,10 @@
+fn main() {
+    var x = map[str]str()
+    x.set("k", "v" + "1")
+    let v = x.get("k") else e { return }
+    x.set("k", v + v)
+    x.set(v, v)
+    x.del("k")
+    print(v)
+    print(x.len())
+}

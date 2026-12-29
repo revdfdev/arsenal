@@ -1,0 +1,16 @@
+struct B { n: int, s: str }
+
+fn bump(b: write B) {
+    b.n = b.n + 1
+    b.s = "x" + "y"
+}
+
+fn f() -> str {
+    var b = B { n: 1, s: "o" + "k" }
+    defer bump(write b)
+    return b.s
+}
+
+fn main() {
+    print(f())
+}

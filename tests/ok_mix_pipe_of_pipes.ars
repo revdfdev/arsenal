@@ -1,0 +1,14 @@
+fn w(q: pipe pipe int) {
+    let p = q.take() else e { return }
+    p.send(7)
+    p.close()
+}
+
+fn main() {
+    let q = pipe(pipe int, 1)
+    let p = pipe(int, 1)
+    q.send(p)
+    spawn w(q)
+    let v = p.take() else e { return }
+    print(v)
+}

@@ -1,0 +1,13 @@
+struct L { f: file }
+
+fn main() {
+    var f = open_file("tests/.tmp/mix_t2.txt", "w") else e { return }
+    var l = L { f: f }
+    print(l.f.write("abc"))
+    l.f = open_file2()
+}
+
+fn open_file2() -> file {
+    let f = open_file("tests/.tmp/mix_t2.txt", "r") else e { return open_file2() }
+    return f
+}

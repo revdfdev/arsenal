@@ -1,0 +1,31 @@
+struct N { v: int, kids: []N }
+
+fn grow(d: int) -> N {
+    var k = []N()
+    if d > 0 {
+        k.push(grow(d - 1))
+        k.push(grow(d - 1))
+    }
+    return N { v: d, kids: k }
+}
+
+fn sum(n: read N) -> int {
+    var t = n.v
+    var i = 0
+    for i < n.kids.len() {
+        t = t + leaf(n, i)
+        i = i + 1
+    }
+    return t
+}
+
+fn leaf(n: read N, i: int) -> int { return n.kids[i].v }
+
+fn main() {
+    var t = grow(8)
+    print(sum(read t))
+    t.kids[0].kids[1].kids.push(grow(1))
+    print(t.kids[0].kids[1].kids.len())
+    t = grow(0)
+    print(t.kids.len())
+}

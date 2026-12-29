@@ -1,0 +1,11 @@
+fn f(s: str) -> str {
+    if true {
+        let s = s + "2"
+        print(s)
+    }
+    return s
+}
+
+fn main() {
+    print(f("a" + "1"))
+}

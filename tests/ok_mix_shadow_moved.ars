@@ -1,0 +1,11 @@
+fn eat(x: []int) -> int { return x.len() }
+
+fn main() {
+    var x = []int()
+    if true {
+        var x = []int()
+        x.push(1)
+        print(eat(x))
+    }
+    print(eat(x))
+}

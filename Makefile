@@ -18,7 +18,7 @@ HEADERS := \
 
 BIN := arsenal
 
-.PHONY: all clean test sanitize fuzz bench
+.PHONY: all clean test sanitize fuzz random bench
 
 all: $(BIN)
 
@@ -33,6 +33,9 @@ sanitize: $(BIN)
 
 fuzz: $(BIN)
 	python3 tests/fuzz.py
+
+random: $(BIN)
+	python3 tests/random_programs.py
 
 bench: $(BIN)
 	python3 bench/run.py

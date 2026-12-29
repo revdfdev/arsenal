@@ -1,0 +1,13 @@
+fn both(a: write []str, b: write []str) {
+    a.push(b[0])
+    b[0] = a[0] + "x"
+    a.push(b[0])
+}
+
+fn main() {
+    var x = []str()
+    x.push("a" + "b")
+    let r = write x
+    both(r, r)
+    print(x[0] + x[1] + x[2])
+}

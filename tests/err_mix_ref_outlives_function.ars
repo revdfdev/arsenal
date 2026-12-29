@@ -1,0 +1,9 @@
+fn f() -> read []int {
+    var a = []int()
+    return read a
+}
+
+fn main() {
+    let r = f()
+    print(r.len())
+}

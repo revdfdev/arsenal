@@ -1,0 +1,8 @@
+fn main() {
+    var x = map[str]str()
+    var k = "a" + "b"
+    x.set(k, k)
+    k = "z" + "z"
+    print(x.has("ab"))
+    print(x.has(k))
+}

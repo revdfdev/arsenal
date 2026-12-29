@@ -1,0 +1,11 @@
+fn build(n: int) -> []int {
+    if n == 0 { return []int() }
+    var r = build(n - 1)
+    r.push(n)
+    return r
+}
+
+fn main() {
+    let r = build(500)
+    print(r.len() + r[499])
+}

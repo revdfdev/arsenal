@@ -1,0 +1,7 @@
+fn eat(x: []int) -> bool { return true }
+
+fn main() {
+    var x = []int()
+    if false && eat(x) { print(1) }
+    print(x.len())
+}

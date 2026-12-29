@@ -1,0 +1,8 @@
+fn main() {
+    var a = "a" + "1"
+    var b = "b" + "2"
+    let t = a
+    a = b
+    b = t
+    print(a + b)
+}

@@ -1,0 +1,38 @@
+struct P { name: str, tags: []str }
+struct T { team: str, people: []P }
+
+fn mk(n: str) -> P {
+    var t = []str()
+    t.push(n + "!")
+    return P { name: n + "", tags: t }
+}
+
+fn w(o: pipe P) {
+    var i = 0
+    for i < 50 {
+        o.send(mk("n"))
+        i = i + 1
+    }
+    o.close()
+}
+
+fn main() {
+    let o = pipe(P, 3)
+    spawn w(o)
+    var n = 0
+    var i = 0
+    for i < 50 {
+        let p = o.take() else e {
+            print(e)
+            return
+        }
+        n = n + p.tags[0].len()
+        i = i + 1
+    }
+    print(n)
+    let z = o.take() else e {
+        print(e)
+        return
+    }
+    print(z.name)
+}

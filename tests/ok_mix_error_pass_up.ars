@@ -1,0 +1,16 @@
+fn a() -> str! { return fail("a" + "b") }
+
+fn b() -> str! { return a() }
+
+fn c() -> int! {
+    let x = b() else e { return fail(e + "c") }
+    return x.len()
+}
+
+fn main() {
+    let x = c() else e {
+        print(e)
+        return
+    }
+    print(x)
+}

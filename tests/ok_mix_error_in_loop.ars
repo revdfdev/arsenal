@@ -1,0 +1,19 @@
+fn f(n: int) -> str! {
+    if n % 2 == 0 { return fail("e" + "v") }
+    return "o" + "d"
+}
+
+fn g(n: int) -> str {
+    let r = f(n) else e { return e }
+    return r
+}
+
+fn main() {
+    var i = 0
+    var s = ""
+    for i < 4 {
+        s = s + g(i)
+        i = i + 1
+    }
+    print(s)
+}

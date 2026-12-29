@@ -1,0 +1,15 @@
+fn f() -> int! { return fail("x" + "y") }
+
+fn main() {
+    var n = 0
+    for true {
+        let s = "k" + "l"
+        let v = f() else e {
+            n = e.len() + s.len()
+            if true { break }
+            return
+        }
+        n = v
+    }
+    print(n)
+}

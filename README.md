@@ -70,6 +70,7 @@ make
 make test
 make sanitize  # the test programs under memory and thread checks
 make fuzz      # broken programs; needs Python 3
+make random    # random programs with known answers; needs Python 3
 make bench     # speed against C; needs Python 3
 ```
 

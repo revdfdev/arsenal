@@ -1,0 +1,14 @@
+struct P { name: str, tags: []str }
+struct T { team: str, people: []P }
+
+fn mk(n: str) -> P {
+    var t = []str()
+    t.push(n + "!")
+    return P { name: n + "", tags: t }
+}
+
+fn main() {
+    var i = 0
+    for mk("a").tags[0] + "z" == "a!z" && i < 3 { i = i + 1 }
+    print(i)
+}

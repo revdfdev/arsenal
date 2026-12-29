@@ -1,0 +1,8 @@
+struct N { v: int, kids: []N }
+
+fn add(t: write N, n: N) { t.kids.push(n) }
+
+fn main() {
+    var t = N { v: 1, kids: []N() }
+    add(write t, t)
+}
