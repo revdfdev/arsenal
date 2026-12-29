@@ -128,6 +128,7 @@ expect_run tests/ok_move_list.ars $'20\n15\n123'
 expect_run tests/ok_struct_owns_list.ars "42"
 expect_run tests/ok_struct_owns_pipe.ars "5"
 expect_run tests/ok_struct_cleanup.ars $'2\n6\n3\n4\nitems\n4\n0\n2\n9\nno store'
+expect_run tests/ok_use_then_give_away.ars $'true\ntrue\n33\n34\n1\n1\n0\n1'
 expect_run tests/ok_struct_closes_files.ars "300"
 expect_run tests/ok_struct_into_container.ars $'1\ntrue\n3\n4'
 expect_run tests/ok_container_cleanup.ars "300"
@@ -276,6 +277,9 @@ expect_err tests/err_ignored_defer_write.ars "the result of 'write' must be used
 expect_err tests/err_ignored_field_write.ars "the result of 'write' must be used"
 expect_err tests/err_ignored_returned_write.ars "the result of 'write' must be used"
 expect_err tests/err_ignored_socket_write.ars "the result of 'write' must be used"
+expect_err tests/err_index_after_give_away.ars "use of moved variable 'row' (moved at line 5)"
+expect_err tests/err_receiver_after_give_away.ars "use of moved variable 'row' (moved at line 9)"
+expect_err tests/err_list_after_give_away.ars "use of moved variable 'row' (moved at line 9)"
 expect_err tests/err_field_given_twice.ars "field 'apples' is given twice"
 expect_err tests/err_number_too_big.ars "integer literal out of range"
 expect_err tests/err_number_too_big_minus.ars "integer literal out of range"

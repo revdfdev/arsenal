@@ -1,0 +1,10 @@
+fn count(row: []int) -> int {
+    return row.len()
+}
+
+fn main() {
+    var rows = [][]int()
+    rows.push([]int())
+    var row = []int()
+    rows[row.len()].push(count(row))
+}

@@ -13,6 +13,7 @@ typedef struct VarEntry {
     bool is_moved;
     bool is_gen_slot;   /* local stored in an ArsGenPool slot */
     int move_line;
+    int move_number;    /* Checker.move_count at the last move */
     int scope_depth;
 } VarEntry;
 
@@ -75,6 +76,7 @@ typedef struct Checker {
     bool path_ended;        /* after 'return', 'break', 'continue' or an endless loop */
     FnDecl *cur_fn;
     int next_spawn_id;
+    int move_count;
 } Checker;
 
 static void *xcalloc(size_t n, size_t sz) {
@@ -261,6 +263,7 @@ static void declare_var(Checker *c, const char *name, size_t len, TypeRef *ty,
     v->is_moved = false;
     v->is_gen_slot = false;
     v->move_line = 0;
+    v->move_number = 0;
     v->scope_depth = c->scope_depth;
 }
 
@@ -575,12 +578,45 @@ static bool check_still_there(Checker *c, const Expr *e) {
     return true;
 }
 
+/* Method arguments run before the receiver. Fails if they gave away a variable
+ * that the receiver still reads, such as in rows[row.len()].push(row). */
+static bool check_unmoved_since(Checker *c, const Expr *e, int moves_before) {
+    switch (e->kind) {
+        case EXPR_BORROW: return check_unmoved_since(c, e->as.borrow.target, moves_before);
+        case EXPR_IDENT: {
+            const VarEntry *variable = find_var(c, e->as.ident.name, e->as.ident.len);
+            if (is_gone(c, variable) && variable->move_number > moves_before) {
+                fail_moved(c, variable, e->line, e->col);
+                return false;
+            }
+            return c->move_count == moves_before || variable->type->borrow == BORROW_NONE ||
+                   check_referents(c, variable, e->line, e->col);
+        }
+        case EXPR_UNARY: return check_unmoved_since(c, e->as.unary.operand, moves_before);
+        case EXPR_BINARY:
+            return check_unmoved_since(c, e->as.binary.left, moves_before) &&
+                   check_unmoved_since(c, e->as.binary.right, moves_before);
+        case EXPR_FIELD: return check_unmoved_since(c, e->as.field.object, moves_before);
+        case EXPR_INDEX:
+            return check_unmoved_since(c, e->as.index.object, moves_before) &&
+                   check_unmoved_since(c, e->as.index.index, moves_before);
+        case EXPR_CALL:
+            if (e->as.call.is_method && !check_unmoved_since(c, e->as.call.receiver, moves_before)) return false;
+            for (size_t i = 0; i < e->as.call.arg_count; i++) {
+                if (!check_unmoved_since(c, e->as.call.args[i], moves_before)) return false;
+            }
+            return true;
+        default: return true;
+    }
+}
+
 /* After the arguments: a later one may have moved what an earlier one refers
  * to, and the call may store a reference through a 'write' one. */
 static bool check_call_references(Checker *c, const Expr *call) {
     if (call->as.call.is_method) {
         if (call->as.call.arg_count == 0) return true;
         const Expr *receiver = call->as.call.receiver;
+        if (!check_unmoved_since(c, receiver, call->as.call.moves_before)) return false;
         if (!check_still_there(c, receiver)) return false;
         const Expr *stored = call->as.call.args[call->as.call.arg_count - 1];
         link_stored_value(c, receiver, stored);
@@ -915,6 +951,7 @@ static TypeRef *check_expr_kind(Checker *c, Expr *e, bool consume_move) {
                         "list index must be an 'int'");
                 return NULL;
             }
+            if (!check_still_there(c, e->as.index.object)) return NULL;
             if (consume_move && ot->elem->kind != TY_PIPE && type_owns(c->prog, ot->elem)) {
                 fail_at(c, e->line, e->col,
                         "cannot move an element that owns memory out of a list; use it in place");
@@ -939,6 +976,7 @@ static TypeRef *check_expr_kind(Checker *c, Expr *e, bool consume_move) {
             if (consume_move && is_move_type(v->type)) {
                 v->is_moved = true;
                 v->move_line = e->line;
+                v->move_number = ++c->move_count;
             }
             e->as.ident.is_gen_slot = v->is_gen_slot;
             return set_resolved(e, res);
@@ -1274,6 +1312,7 @@ static TypeRef *check_expr_kind(Checker *c, Expr *e, bool consume_move) {
                 TypeRef *rt = check_expr(c, callee->as.field.object, false);
                 if (!rt) return NULL;
                 e->as.call.is_method = true;
+                e->as.call.moves_before = c->move_count;
                 e->as.call.receiver = callee->as.field.object;
                 e->as.call.method_name = callee->as.field.name;
                 e->as.call.method_len = callee->as.field.len;
@@ -1847,8 +1886,9 @@ static void check_stmt(Checker *c, Stmt *s) {
                             (int)v->len, v->name);
                     return;
                 }
-                TypeRef *ft = check_expr(c, target, false);
+                /* The value runs before the target. */
                 TypeRef *vt = check_expr(c, s->as.assign.value, true);
+                TypeRef *ft = check_expr(c, target, false);
                 if (!ft || !vt) return;
                 if (!types_equal_base(ft, vt) || vt->borrow != ft->borrow) {
                     fail_at(c, s->line, s->col, "field assignment type mismatch");
@@ -1860,7 +1900,6 @@ static void check_stmt(Checker *c, Stmt *s) {
                         s->as.assign.value->as.borrow.emit_gen_ref = true;
                     }
                 }
-                if (!check_still_there(c, obj)) return;
                 link_stored_value(c, obj, s->as.assign.value);
             } else if (target->kind == EXPR_INDEX) {
                 Expr *obj = target->as.index.object;
@@ -1889,15 +1928,15 @@ static void check_stmt(Checker *c, Stmt *s) {
                         return;
                     }
                 }
-                TypeRef *et = check_expr(c, target, false);
-                if (!et || !check_can_change_inside(c, obj, target, "mutate element of", "list")) return;
+                /* The value runs before the target. */
                 TypeRef *vt = check_expr(c, s->as.assign.value, true);
                 if (!vt) return;
+                TypeRef *et = check_expr(c, target, false);
+                if (!et || !check_can_change_inside(c, obj, target, "mutate element of", "list")) return;
                 if (!types_equal_base(et, vt) || vt->borrow != BORROW_NONE) {
                     fail_at(c, s->line, s->col, "list element assignment type mismatch");
                     return;
                 }
-                if (!check_still_there(c, obj)) return;
                 link_stored_value(c, obj, s->as.assign.value);
             } else {
                 fail_at(c, target->line, target->col, "invalid assignment target");

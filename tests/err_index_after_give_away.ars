@@ -1,0 +1,6 @@
+fn main() {
+    var rows = [][]int()
+    rows.push([]int())
+    var row = []int()
+    rows[row.len()] = row
+}

@@ -1,0 +1,45 @@
+struct Person { name: str, tags: []int }
+struct Box { items: []int }
+struct Shelf { count: int, box: Box }
+
+fn list_of(count: int) -> []int {
+    var items = []int()
+    for items.len() < count {
+        items.push(items.len())
+    }
+    return items
+}
+
+fn show(count: int, box: Box) {
+    print(count * 10 + box.items.len())
+}
+
+fn noted(value: int) -> int {
+    print(value)
+    return value
+}
+
+fn main() {
+    var people = map[str]Person()
+    let person = Person { name: "a" + "nn", tags: []int() }
+    people.set(person.name, person)
+    print(people.has("ann"))
+
+    var boxes = map[int]Box()
+    let two = list_of(2)
+    boxes.set(two.len(), Box { items: two })
+    print(boxes.has(2))
+
+    let three = list_of(3)
+    show(three.len(), Box { items: three })
+    let four = list_of(4)
+    show(four[3], Box { items: four })
+    let one = list_of(1)
+    let shelf = Shelf { count: one.len(), box: Box { items: one } }
+    print(shelf.count)
+
+    var rows = [][]int()
+    rows.push(list_of(1))
+    rows.push(list_of(2))
+    print(rows[noted(1)][noted(0) + 1])
+}

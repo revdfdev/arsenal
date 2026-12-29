@@ -998,21 +998,43 @@ typedef struct OrderCheck {
     bool reads;     /* something other than a plain variable or borrow */
 } OrderCheck;
 
+/* Does building this value give away a variable, other than in a call? */
+static bool gives_away(const Expr *expression, const TypeRef *type) {
+    if (expression->kind == EXPR_IDENT) {
+        return type && type->borrow == BORROW_NONE && (move_function(type) || type->kind == TY_STRUCT);
+    }
+    if (expression->kind != EXPR_STRUCT_LIT) return false;
+    for (size_t i = 0; i < expression->as.struct_lit.init_count; i++) {
+        const Expr *value = expression->as.struct_lit.inits[i].value;
+        if (gives_away(value, value->resolved_type)) return true;
+    }
+    return false;
+}
+
 static void order_add(OrderCheck *order, const Expr *expression, const TypeRef *type) {
     if (is_literal(expression)) return;
     order->values++;
     if (contains_call(expression)) order->call = true;
-    if (expression->kind == EXPR_IDENT) {
-        if (type && type->borrow == BORROW_NONE && (move_function(type) || type->kind == TY_STRUCT)) {
-            order->move = true;
-        }
-    } else if (expression->kind != EXPR_BORROW) {
-        order->reads = true;
-    }
+    if (gives_away(expression, type)) order->move = true;
+    if (expression->kind != EXPR_IDENT && expression->kind != EXPR_BORROW) order->reads = true;
 }
 
 static bool order_matters(const OrderCheck *order) {
     return order->values >= 2 && (order->call || (order->move && order->reads));
+}
+
+/* Evaluates the indexes and calls in a place such as rows[f()][g()] in order. */
+static void hoist_place(Codegen *g, const Expr *place) {
+    if (find_hoist(g, place)) return;
+    if (place->kind == EXPR_FIELD) {
+        hoist_place(g, place->as.field.object);
+    } else if (place->kind == EXPR_INDEX) {
+        const Expr *index = place->as.index.index;
+        hoist_place(g, place->as.index.object);
+        if (!is_literal(index) && !find_hoist(g, index)) hoist(g, index, index->resolved_type, false);
+    } else if (place->kind == EXPR_CALL && place->resolved_type->borrow != BORROW_NONE) {
+        hoist(g, place, place->resolved_type, false);
+    }
 }
 
 static void end_hoists(Codegen *g, size_t hoist_start) {
@@ -1329,9 +1351,10 @@ static void emit_expression(Codegen *g, const Expr *e) {
             fputs("(*((", out);
             emit_type_base(out, ot->elem);
             fputs(" *)", out);
-            /* The index may resize the list that holds obj: run it first. */
-            if (obj->kind != EXPR_IDENT && contains_call(e->as.index.index)) {
+            /* The index may resize the list that holds obj: find obj after it. */
+            if (obj->kind != EXPR_IDENT && contains_call(e->as.index.index) && !find_hoist(g, e->as.index.index)) {
                 fputc('(', out);
+                hoist_place(g, obj);
                 hoist(g, e->as.index.index, e->as.index.index->resolved_type, false);
             }
             fputs("ars_list_at(", out);
@@ -1408,11 +1431,11 @@ static void emit_expression(Codegen *g, const Expr *e) {
                 const Expr *recv = e->as.call.receiver;
                 const TypeRef *rt = recv->resolved_type;
                 /* Arguments may resize the list that holds recv: run them first. */
-                bool argument_has_call = false;
+                OrderCheck order = {0};
                 for (size_t i = 0; i < e->as.call.arg_count; i++) {
-                    if (contains_call(e->as.call.args[i])) argument_has_call = true;
+                    order_add(&order, e->as.call.args[i], e->as.call.args[i]->resolved_type);
                 }
-                if (argument_has_call) {
+                if (order.call || order_matters(&order)) {
                     fputc('(', out);
                     for (size_t i = 0; i < e->as.call.arg_count; i++) {
                         const Expr *argument = e->as.call.args[i];

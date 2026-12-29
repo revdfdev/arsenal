@@ -158,6 +158,7 @@ struct Expr {
             bool is_method;
             const char *method_name;
             size_t method_len;
+            int moves_before;       /* checker: how many moves were made before the arguments */
             Expr *receiver;
         } call;
         struct {
