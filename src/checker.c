@@ -1124,6 +1124,14 @@ static TypeRef *check_expr_kind(Checker *c, Expr *e, bool consume_move) {
                             (int)sd->name_len, sd->name, (int)fi->name_len, fi->name);
                     return NULL;
                 }
+                /* Naming one field twice would leave another one without a value. */
+                for (size_t earlier = 0; earlier < i; earlier++) {
+                    const FieldInit *other = &e->as.struct_lit.inits[earlier];
+                    if (!str_eq(other->name, other->name_len, fi->name, fi->name_len)) continue;
+                    fail_at(c, fi->line, fi->col, "field '%.*s' is given twice",
+                            (int)fi->name_len, fi->name);
+                    return NULL;
+                }
                 TypeRef *vt = check_expr(c, fi->value, true);
                 if (!vt) return NULL;
                 if (!types_equal_base(vt, f->type) || vt->borrow != f->type->borrow) {

@@ -276,6 +276,7 @@ expect_err tests/err_ignored_defer_write.ars "the result of 'write' must be used
 expect_err tests/err_ignored_field_write.ars "the result of 'write' must be used"
 expect_err tests/err_ignored_returned_write.ars "the result of 'write' must be used"
 expect_err tests/err_ignored_socket_write.ars "the result of 'write' must be used"
+expect_err tests/err_field_given_twice.ars "field 'apples' is given twice"
 expect_err tests/err_number_too_big.ars "integer literal out of range"
 expect_err tests/err_number_too_big_minus.ars "integer literal out of range"
 expect_err tests/err_compare_nothing.ars "cannot compare the result of a function that returns nothing"
