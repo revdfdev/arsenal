@@ -5,9 +5,13 @@ fn handle_conn(conn: sock) {
         return
     }
     if msg == "ping" {
-        conn.write("pong")
+        if !conn.write("pong") {
+            print("failed")
+        }
     } else {
-        conn.write("bad")
+        if !conn.write("bad") {
+            print("failed")
+        }
     }
 }
 

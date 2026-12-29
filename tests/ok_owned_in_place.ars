@@ -21,7 +21,9 @@ fn ping() {
         print(err)
         return
     }
-    client.write("ping")
+    if !client.write("ping") {
+        print("failed")
+    }
 }
 
 fn main() {
@@ -39,7 +41,9 @@ fn main() {
     print(store.log.write("hi"))
     store.log.close()
     print(read_file(path))
-    remove_file(path)
+    if !remove_file(path) {
+        print("failed")
+    }
 
     var stores = []Store()
     stores.push(store)

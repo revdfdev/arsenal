@@ -7,7 +7,9 @@ fn save() {
         print(err)
         return
     }
-    log.write("closed by its owner")
+    if !log.write("closed by its owner") {
+        print("failed")
+    }
     let report = Report { log: log }
     print("saved")
 }

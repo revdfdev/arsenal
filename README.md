@@ -27,7 +27,6 @@ Arsenal does not claim to replace Rust, C, Zig, or Go.
 
 **The mistakes half:** not kept yet. These still pass without an error; [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise) has the details:
 
-- ignoring a failed write
 - one task waiting forever on a pipe while others keep running
 
 **Speed against C**, with every check on. Measured on 2026-12-29 with GCC 13.3 on an Intel i5-4300M laptop, best of five runs. `make bench` repeats it, and the programs are in [bench/](bench/).

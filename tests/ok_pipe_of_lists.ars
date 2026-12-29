@@ -18,7 +18,9 @@ fn answer(clients: pipe sock) {
         print(err)
         return
     }
-    client.write("hello")
+    if !client.write("hello") {
+        print("failed")
+    }
     client.close()
 }
 

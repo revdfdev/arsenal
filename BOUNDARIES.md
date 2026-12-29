@@ -12,7 +12,6 @@ This is the only promise Arsenal makes. A feature that weakens it does not go in
 
 No way to use freed or out-of-bounds memory is known today. These mistakes still pass without an error. The tests do not cover everything, so there may be more.
 
-- **Ignored results:** `write_file`, `append_file`, `remove_file`, and `write` return `false` when they fail, for example on a closed file, but a program may ignore it.
 - **Some tasks waiting forever:** if a task waits on a pipe that nobody will use again while another task keeps running, nothing reports it.
 
 ## Frozen Syntax Decisions
@@ -35,6 +34,7 @@ No way to use freed or out-of-bounds memory is known today. These mistakes still
 - `read box.field` borrows `box` and reads the field through it, so the result is a copy of the field, not a reference to it. A reference always refers to a whole variable.
 - Equality: `==` and `!=` compare values, never addresses. `read` and `write` references to `int`, `bool`, and `str` compare what they refer to, in any mix and against plain values. Two pipes are equal when they are the same pipe. Comparing structs, arenas, lists, maps, files, or sockets is rejected, and so is comparing different types. No operator tells whether two references refer to the same variable.
 - Immutability rules: rejects assigning to `let`, mutating through `read`, calling `list.push`, `map.set`/`del`, or `file.write` on `let` or `read`. The same goes for a value reached through a struct field, a list element, or a function result. The nearest reference decides: a `write` reference stored in a struct can be used even when the struct is `let` or lent with `read`.
+- Results that must be used: rejects calling `write_file`, `append_file`, `remove_file`, or `write` on a file or socket without using the `true` or `false` it returns, also in `defer`.
 - Concurrency isolation: rejects passing `read`/`write` references directly or nested inside `struct`/`[]T`/`map` into `spawn` or `pipe`. Rejects passing `arena` or `file` into `spawn` or `pipe`, also inside a list, map or struct: they stay in the task that made them.
 - Error handling enforcement: a `T!` value can only be handled with `let`/`var` and `else`, or returned from a function that can fail itself; any other use is rejected; rejects `fail(...)` outside `-> T!`.
 - Programs: `build` and `run` need a `main` function without inputs. `check` and `emit` accept code without one, so a file or folder can hold only helpers.

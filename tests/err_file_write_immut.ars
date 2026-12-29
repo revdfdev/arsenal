@@ -3,6 +3,6 @@ fn main() {
         print(err)
         return
     }
-    f.write("nope")
+    print(f.write("nope"))
     f.close()
 }

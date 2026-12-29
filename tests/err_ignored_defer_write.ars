@@ -1,0 +1,12 @@
+struct Book { log: file }
+
+fn same(log: write file) -> write file {
+    return log
+}
+
+fn main() {
+    var log = open_file("tests/.tmp/x.txt", "w") else err {
+        return
+    }
+    defer log.write("x")
+}

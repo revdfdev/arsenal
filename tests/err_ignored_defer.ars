@@ -1,0 +1,3 @@
+fn main() {
+    defer remove_file("tests/.tmp/x.txt")
+}

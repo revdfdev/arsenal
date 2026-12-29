@@ -1650,6 +1650,27 @@ static void check_loop(Checker *c, Stmt *s) {
     free_move_state(&paths.next_round);
 }
 
+/* These return false when they fail, and nothing else tells the program. */
+static void check_result_used(Checker *c, const Expr *call) {
+    if (call->kind != EXPR_CALL) return;
+    static const char *const functions[] = {"write_file", "append_file", "remove_file"};
+    const Expr *callee = call->as.call.callee;
+    const char *ignored = NULL;
+    if (callee->kind == EXPR_IDENT) {
+        for (size_t i = 0; i < sizeof(functions) / sizeof(functions[0]); i++) {
+            if (str_eq(callee->as.ident.name, callee->as.ident.len, functions[i], strlen(functions[i]))) {
+                ignored = functions[i];
+            }
+        }
+    } else if (callee->kind == EXPR_FIELD && callee->as.field.object->resolved_type &&
+               str_eq(callee->as.field.name, callee->as.field.len, "write", 5)) {
+        TypeKind kind = callee->as.field.object->resolved_type->kind;
+        if (kind == TY_FILE || kind == TY_SOCK) ignored = "write";
+    }
+    if (ignored) {
+        fail_at(c, call->line, call->col, "the result of '%s' must be used: it is false when this fails", ignored);
+    }
+}
 
 /* Checks a call again where it runs, with the moves made since the 'defer'. */
 static void check_deferred_call(Checker *c, const DeferredCall *deferred) {
@@ -1882,6 +1903,7 @@ static void check_stmt(Checker *c, Stmt *s) {
                 fail_at(c, s->line, s->col,
                         "fallible call result must be handled with 'let x = ... else err { ... }'");
             }
+            if (et) check_result_used(c, s->as.expr.expr);
             break;
         }
 
@@ -1981,7 +2003,7 @@ static void check_stmt(Checker *c, Stmt *s) {
                 return;
             }
             MoveState before = current_state(c);
-            check_expr(c, s->as.defer_stmt.call, false);
+            if (check_expr(c, s->as.defer_stmt.call, false)) check_result_used(c, s->as.defer_stmt.call);
             int *own_moves = before.move_lines;
             for (size_t i = 0; i < c->var_count; i++) {
                 bool moved_here = c->vars[i].is_moved && own_moves[i] == 0;

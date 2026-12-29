@@ -27,7 +27,9 @@ fn main() {
     }
     print(taken)
     let path = "tests/.tmp/ars_return_owned.txt"
-    write_file(path, "line")
+    if !write_file(path, "line") {
+        print("failed")
+    }
     let log = open_log(path) else err {
         print(err)
         return
@@ -37,5 +39,7 @@ fn main() {
         return
     }
     print(line)
-    remove_file(path)
+    if !remove_file(path) {
+        print("failed")
+    }
 }
