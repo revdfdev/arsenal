@@ -1,0 +1,19 @@
+fn main() {
+    var xs = []int()
+    var i = 0
+    while i < 10000 {
+        xs.push(i)
+        i = i + 1
+    }
+    var sum = 0
+    var round = 0
+    while round < 100000 {
+        i = 0
+        while i < xs.len() {
+            sum = sum + xs[i]
+            i = i + 1
+        }
+        round = round + 1
+    }
+    print(sum)
+}

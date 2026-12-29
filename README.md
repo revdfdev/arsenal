@@ -21,6 +21,32 @@ Arsenal is an experimental, statically typed systems programming language and co
 
 Arsenal does not claim to replace Rust, C, Zig, or Go.
 
+## Progress
+
+**The memory half of the promise:** no known way to break it today.
+
+**The mistakes half:** not kept yet. These still pass without an error; [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise) has the details:
+
+- `send` on a closed pipe
+- `take` on a closed, empty pipe
+- ignoring a failed write
+- waiting forever on a pipe
+
+**Speed against C**, with every check on. Measured on 2026-12-29 with GCC 13.3 on an Intel i5-4300M laptop, best of five runs. `make bench` repeats it, and the programs are in [bench/](bench/).
+
+| Program | C `-O2` | C `-O3` | Arsenal | |
+|---|---|---|---|---|
+| `arithmetic` | 1.42 s | 1.43 s | 1.43 s | same |
+| `primes` | 0.61 s | 0.63 s | 0.68 s | slower |
+| `recursion` | 1.14 s | 0.93 s | 0.80 s | faster |
+| `text` | 0.28 s | 0.28 s | 0.36 s | slower |
+| `list_sum` | 0.21 s | 0.16 s | 0.43 s | 2 to 3 times slower |
+| `fib` | 0.70 s | 0.74 s | 0.00 s | not a real result |
+
+- `list_sum` is slow because every list access and every addition is checked, so the C compiler cannot add several numbers at once.
+- In `fib` the C compiler sees that the same calls repeat and skips them. The answer is right, but it says nothing about speed.
+- These are six small programs on one laptop. They do not show how a real program would do.
+
 ## Documentation & Entry Points
 
 - [ROADMAP.md](ROADMAP.md) — what comes first, what waits, and explicit non-goals.
@@ -35,7 +61,7 @@ Arsenal does not claim to replace Rust, C, Zig, or Go.
 - Recursive-descent parser (nesting cap 256): [src/parser.c](src/parser.c)
 - Type, ownership, borrow, escape, error-union, and concurrency checker: [src/checker.c](src/checker.c)
 - ISO C11 code generator: [src/codegen.c](src/codegen.c)
-- C11 runtime (`arena`, generational slot pool, `[]T`, `map[K]V`, `pipe`, `spawn`, `str`, `file`, `sock`, checked `div`/`mod`): [runtime/arsenal_rt.h](runtime/arsenal_rt.h), [runtime/arsenal_rt.c](runtime/arsenal_rt.c)
+- C11 runtime (`arena`, generational slot pool, `[]T`, `map[K]V`, `pipe`, `spawn`, `str`, `file`, `sock`, checked arithmetic): [runtime/arsenal_rt.h](runtime/arsenal_rt.h), [runtime/arsenal_rt.c](runtime/arsenal_rt.c)
 
 ## Prerequisites, Build & Test
 
@@ -46,6 +72,7 @@ make
 make test
 make sanitize  # the test programs under memory and thread checks
 make fuzz      # broken programs; needs Python 3
+make bench     # speed against C; needs Python 3
 ```
 
 ## Your First Arsenal Program

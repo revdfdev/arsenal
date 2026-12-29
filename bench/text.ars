@@ -1,0 +1,15 @@
+fn main() {
+    var words = []str()
+    words.push("alpha")
+    words.push("beta")
+    words.push("gamma")
+    words.push("delta")
+    var total = 0
+    var i = 0
+    while i < 10000000 {
+        let pair = words[i % 4] + words[(i + 1) % 4]
+        total = total + pair.len()
+        i = i + 1
+    }
+    print(total)
+}

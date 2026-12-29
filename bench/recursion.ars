@@ -1,0 +1,15 @@
+fn count(n: int, depth: int) -> int {
+    if depth == 0 {
+        return n % 7
+    }
+    let a = count(n * 3 + 1, depth - 1)
+    let b = count(n + 5, depth - 1)
+    if a > b {
+        return a - b
+    }
+    return b - a + 1
+}
+
+fn main() {
+    print(count(1, 28))
+}
