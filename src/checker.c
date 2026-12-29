@@ -361,47 +361,53 @@ static bool is_gone(const Checker *c, const VarEntry *variable) {
            (!c->running_defer || is_emptied_by_move(c, variable->type));
 }
 
-static bool type_contains_borrow_rec(const Checker *c, const TypeRef *t, bool only_write,
-                                     const StructDecl **visited, size_t *vis_count,
-                                     size_t vis_cap) {
+typedef bool (*TypeTest)(const TypeRef *t);
+
+/* Whether the type, or anything inside it, passes the test. 'visited' has one
+ * bool per struct and is made when the first struct is met. */
+static bool type_contains_rec(const Checker *c, const TypeRef *t, TypeTest test, bool **visited) {
     if (!t) return false;
-    if (t->borrow == BORROW_MUT || (t->borrow != BORROW_NONE && !only_write)) return true;
-    if (t->kind == TY_LIST || t->kind == TY_PIPE) {
-        return type_contains_borrow_rec(c, t->elem, only_write, visited, vis_count, vis_cap);
-    }
+    if (test(t)) return true;
+    if (t->kind == TY_LIST || t->kind == TY_PIPE) return type_contains_rec(c, t->elem, test, visited);
     if (t->kind == TY_MAP) {
-        return type_contains_borrow_rec(c, t->key, only_write, visited, vis_count, vis_cap) ||
-               type_contains_borrow_rec(c, t->elem, only_write, visited, vis_count, vis_cap);
+        return type_contains_rec(c, t->key, test, visited) || type_contains_rec(c, t->elem, test, visited);
     }
-    if (t->kind == TY_STRUCT) {
-        StructDecl *sd = find_struct(c, t->name, t->name_len);
-        if (!sd) return false;
-        for (size_t i = 0; i < *vis_count; i++) {
-            if (visited[i] == sd) return false;
-        }
-        if (*vis_count < vis_cap) {
-            visited[(*vis_count)++] = sd;
-        }
-        for (size_t i = 0; i < sd->field_count; i++) {
-            if (type_contains_borrow_rec(c, sd->fields[i].type, only_write, visited,
-                                         vis_count, vis_cap)) {
-                return true;
-            }
-        }
+    if (t->kind != TY_STRUCT) return false;
+    const StructDecl *struct_decl = find_struct(c, t->name, t->name_len);
+    if (!struct_decl) return false;
+    size_t position = 0;
+    while (c->prog->structs[position] != struct_decl) position++;
+    if (!*visited) *visited = xcalloc(c->prog->struct_count, sizeof(bool));
+    if ((*visited)[position]) return false;
+    (*visited)[position] = true;
+    for (size_t i = 0; i < struct_decl->field_count; i++) {
+        if (type_contains_rec(c, struct_decl->fields[i].type, test, visited)) return true;
     }
     return false;
 }
 
+static bool type_contains(const Checker *c, const TypeRef *t, TypeTest test) {
+    bool *visited = NULL;
+    bool found = type_contains_rec(c, t, test, &visited);
+    free(visited);
+    return found;
+}
+
+static bool is_reference(const TypeRef *t) { return t->borrow != BORROW_NONE; }
+static bool is_write_reference(const TypeRef *t) { return t->borrow == BORROW_MUT; }
+static bool is_file_or_arena(const TypeRef *t) { return t->kind == TY_FILE || t->kind == TY_ARENA; }
+
 static bool type_contains_borrow(const Checker *c, const TypeRef *t) {
-    const StructDecl *stack_vis[64];
-    size_t vis_count = 0;
-    return type_contains_borrow_rec(c, t, false, stack_vis, &vis_count, 64);
+    return type_contains(c, t, is_reference);
 }
 
 static bool type_contains_write(const Checker *c, const TypeRef *t) {
-    const StructDecl *stack_vis[64];
-    size_t vis_count = 0;
-    return type_contains_borrow_rec(c, t, true, stack_vis, &vis_count, 64);
+    return type_contains(c, t, is_write_reference);
+}
+
+/* These stay in the task that made them. */
+static bool must_stay_in_task(const Checker *c, const TypeRef *t) {
+    return type_contains(c, t, is_file_or_arena);
 }
 
 /* --- What references refer to. A set has one bool per variable. --- */
@@ -603,18 +609,12 @@ static bool check_call_references(Checker *c, const Expr *call) {
     return ok;
 }
 
-/* 'file' and 'arena' stay in the task that made them, also inside a list. */
-static bool must_stay_in_task(const TypeRef *t) {
-    while (t->kind == TY_LIST) t = t->elem;
-    return t->kind == TY_FILE || t->kind == TY_ARENA;
-}
-
 static bool validate_pipe_element(Checker *c, const TypeRef *elem, int line, int col) {
     if (type_contains_borrow(c, elem)) {
         fail_at(c, line, col, "pipe element type cannot contain a 'read'/'write' reference");
         return false;
     }
-    if (must_stay_in_task(elem)) {
+    if (must_stay_in_task(c, elem)) {
         fail_at(c, line, col, "a pipe cannot carry 'file' or 'arena'");
         return false;
     }
@@ -1650,6 +1650,7 @@ static void check_loop(Checker *c, Stmt *s) {
     free_move_state(&paths.next_round);
 }
 
+
 /* Checks a call again where it runs, with the moves made since the 'defer'. */
 static void check_deferred_call(Checker *c, const DeferredCall *deferred) {
     for (size_t i = 0; i < deferred->var_count; i++) {
@@ -2017,7 +2018,7 @@ static void check_stmt(Checker *c, Stmt *s) {
                             (int)fn->name_len, fn->name);
                     return;
                 }
-                if (must_stay_in_task(fn->params[i].type)) {
+                if (must_stay_in_task(c, fn->params[i].type)) {
                     fail_at(c, s->line, s->col,
                             "cannot pass 'arena' or 'file' into 'spawn'");
                     return;

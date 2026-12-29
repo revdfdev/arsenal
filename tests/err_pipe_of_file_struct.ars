@@ -1,0 +1,5 @@
+struct Log { output: file }
+fn main() {
+    let line = pipe(Log, 1)
+    line.close()
+}

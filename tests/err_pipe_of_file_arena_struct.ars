@@ -1,0 +1,5 @@
+struct Room { memory: arena }
+fn main() {
+    let line = pipe(Room, 1)
+    line.close()
+}

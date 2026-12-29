@@ -18,7 +18,7 @@
   Verified on `./arsenal`: PIE, Full RELRO (`BIND_NOW`), and stack canary (`__stack_chk_fail`).
 
 ### Runtime & Type/Borrow Safety
-- **Cross-thread borrow isolation (`CWE-362`):** recursive, cycle-safe `type_contains_borrow` blocks `read`/`write` references (directly or inside structs/`[]T`/`map`) from crossing `spawn` or `pipe`. `arena` and `file` are blocked from `spawn`.
+- **Cross-thread borrow isolation (`CWE-362`):** recursive, cycle-safe `type_contains_borrow` blocks `read`/`write` references (directly or inside structs/`[]T`/`map`) from crossing `spawn` or `pipe`. `arena` and `file` are blocked from `spawn` and `pipe` the same way.
 - **Shared reference pools (`CWE-362`):** `g_gen_mu` is held while a slot is taken or returned, and slot generations are atomic, so threads can save references at the same time (`ok_threads_save_refs`).
 - **Task lifetime (`CWE-362`, `CWE-400`):** `ars_runtime_join_all` waits for every task, including nested spawns, before cleanup. Finished threads are reused, and at most 64 wait idle, so short tasks do not pile up threads (`ok_many_tasks`).
 - **Memory safety (`CWE-416`, `CWE-415`, `CWE-125`, `CWE-787`):**

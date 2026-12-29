@@ -2,6 +2,10 @@ struct Log {
     log_file: file
 }
 
+struct Door {
+    visitor: sock
+}
+
 struct Group {
     logs: []Log
 }
@@ -13,7 +17,17 @@ fn open_log(path: str) -> Log! {
     return Log { log_file: log_file }
 }
 
-fn round(path: str) -> bool! {
+fn open_door(listener: read sock) -> Door! {
+    let caller = tcp_connect("127.0.0.1", 19879) else err {
+        return fail(err)
+    }
+    let visitor = listener.accept() else err {
+        return fail(err)
+    }
+    return Door { visitor: visitor }
+}
+
+fn round(path: str, listener: read sock) -> bool! {
     var logs = []Log()
     let first = open_log(path) else err {
         return fail(err)
@@ -35,15 +49,15 @@ fn round(path: str) -> bool! {
     by_name.set("gone", fourth)
     by_name.del("gone")
 
-    let queue = pipe(Log, 2)
-    let fifth = open_log(path) else err {
+    let queue = pipe(Door, 2)
+    let first_door = open_door(listener) else err {
         return fail(err)
     }
-    queue.send(fifth)
-    let sixth = open_log(path) else err {
+    queue.send(first_door)
+    let second_door = open_door(listener) else err {
         return fail(err)
     }
-    queue.send(sixth)
+    queue.send(second_door)
     queue.close()
 
     var groups = []Group()
@@ -60,10 +74,16 @@ fn new_log(path: str) -> Log {
 
 fn main() {
     let path = "tests/.tmp/ars_container_cleanup.txt"
-    write_file(path, "x")
+    if !write_file(path, "x") {
+        print("failed")
+    }
+    let listener = tcp_listen("127.0.0.1", 19879) else err {
+        print(err)
+        return
+    }
     var rounds = 0
     for rounds < 300 {
-        let one_left = round(path) else err {
+        let one_left = round(path, read listener) else err {
             print(err)
             return
         }
@@ -71,5 +91,7 @@ fn main() {
         rounds = rounds + 1
     }
     print(rounds)
-    remove_file(path)
+    if !remove_file(path) {
+        print("failed")
+    }
 }

@@ -1,0 +1,6 @@
+struct Log { output: file }
+struct Book { logs: []Log }
+fn main() {
+    let line = pipe(Book, 1)
+    line.close()
+}

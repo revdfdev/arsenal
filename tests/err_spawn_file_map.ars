@@ -1,0 +1,8 @@
+struct Log { output: file }
+fn work(value: map[str]Log) {
+    print(1)
+}
+
+fn run(value: map[str]Log) {
+    spawn work(value)
+}

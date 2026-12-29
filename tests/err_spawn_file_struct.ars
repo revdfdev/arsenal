@@ -1,0 +1,8 @@
+struct Log { output: file }
+fn work(value: Log) {
+    print(1)
+}
+
+fn run(value: Log) {
+    spawn work(value)
+}
