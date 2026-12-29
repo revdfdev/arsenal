@@ -263,6 +263,11 @@ expect_err tests/err_reference_stored_by_function.ars "refers to 'numbers', whic
 expect_err tests/err_reference_struct_text.ars "'reference' refers to 'person', which was moved at line"
 expect_err tests/err_push_after_move.ars "use of moved variable 'numbers'"
 expect_err tests/err_print.ars "undefined function 'print'; use 'say'"
+expect_err tests/err_own_builtin.ars "tests/err_own_builtin.ars:1:1: error: 'say' is a built-in function; choose another name"
+for name in fail read_file write_file append_file file_exists remove_file open_file tcp_listen tcp_connect; do
+    printf 'fn %s() {\n}\n' "$name" > "tests/.tmp/own_$name.ars"
+    expect_err "tests/.tmp/own_$name.ars" "'$name' is a built-in function; choose another name"
+done
 expect_err tests/err_missing_return.ars "function 'size' can end without returning a value"
 expect_err tests/err_missing_return_loop.ars "can end without returning a value"
 expect_err tests/err_missing_return_after_loop.ars "function 'find' can end without returning a value"

@@ -1,0 +1,6 @@
+fn say(text: str) {
+}
+
+fn main() {
+    say("hello")
+}

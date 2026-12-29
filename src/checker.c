@@ -210,6 +210,17 @@ static bool is_emptied_by_move(const Checker *c, const TypeRef *type) {
     return type_owns(c->prog, type) || (type->kind == TY_STRUCT && holds_strings(c->prog, type));
 }
 
+static bool is_builtin_function(const char *name, size_t len) {
+    static const char *const names[] = {
+        "say", "fail", "read_file", "write_file", "append_file", "file_exists",
+        "remove_file", "open_file", "tcp_listen", "tcp_connect",
+    };
+    for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+        if (str_eq(name, len, names[i], strlen(names[i]))) return true;
+    }
+    return false;
+}
+
 static FnDecl *find_fn(const Checker *c, const char *name, size_t len) {
     for (size_t i = 0; i < c->prog->fn_count; i++) {
         FnDecl *f = c->prog->fns[i];
@@ -2475,6 +2486,12 @@ bool check_program(Program *prog, CheckError *err) {
     /* 2. Validate function signatures (returned borrows become generational refs) */
     for (size_t i = 0; i < prog->fn_count && !err->has_error; i++) {
         FnDecl *fn = prog->fns[i];
+        /* A call would go to the built-in function, not to this one. */
+        if (is_builtin_function(fn->name, fn->name_len)) {
+            fail_at(&c, fn->line, fn->col, "'%.*s' is a built-in function; choose another name",
+                    (int)fn->name_len, fn->name);
+            goto done;
+        }
         for (size_t j = i + 1; j < prog->fn_count; j++) {
             if (str_eq(fn->name, fn->name_len,
                        prog->fns[j]->name, prog->fns[j]->name_len)) {
