@@ -23,11 +23,10 @@ Arsenal does not claim to replace Rust, C, Zig, or Go.
 
 ## Progress
 
-**The memory half of the promise:** no known way to break it today.
+**The memory half of the promise:** no known way to break it today. The last one was found and fixed on 2026-12-29: calling a method on a result that could be an error, such as `rows().len()`, used the error as if it were a list. There may be more.
 
 **The mistakes half:** not kept yet. These still pass without an error; [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise) has the details:
 
-- `take` on a closed, empty pipe
 - ignoring a failed write
 - one task waiting forever on a pipe while others keep running
 
@@ -152,7 +151,7 @@ Passing a directory compiles all regular `*.ars` files inside it (sorted alphabe
 - **Strings (`str`):** freed when their last user is done; `+` (concat), `==`/`!=` (content comparison), `.len() -> int`
 - **Files:** `read_file(path) -> str`, `write_file(path, text) -> bool`, `append_file(path, text) -> bool`, `file_exists(path) -> bool`, `remove_file(path) -> bool`; handles via `open_file(path, mode) -> file!` (`.read_line() -> str!`, `.read_all() -> str!`, `.write(text) -> bool`, `.close()`)
 - **TCP Sockets:** `tcp_listen(host, port) -> sock!`, `tcp_connect(host, port) -> sock!` (`.accept() -> sock!`, `.read(max_bytes) -> str!`, `.write(text) -> bool`, `.close()`)
-- **Concurrency & Arenas:** `pipe(T)`, `pipe(T, cap)` (`.send(val)`, `.take()`, `.close()`); `spawn fn(args...)`; `arena()`
+- **Concurrency & Arenas:** `pipe(T)`, `pipe(T, cap)` (`.send(val)`, `.take() -> T!`, `.close()`); `spawn fn(args...)`; `arena()`
 
 ### Operators
 - Arithmetic: `+`, `-`, `*`, `/`, `%`, unary `-` (checked at runtime: dividing by zero, or a result that does not fit in an `int`, stops the program)

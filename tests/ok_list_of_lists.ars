@@ -54,5 +54,9 @@ fn main() {
     var queues = []pipe int()
     queues.push(queue)
     queues[0].send(9)
-    print(queue.take())
+    let taken = queue.take() else err {
+        print(err)
+        return
+    }
+    print(taken)
 }

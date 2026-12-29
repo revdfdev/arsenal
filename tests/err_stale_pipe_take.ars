@@ -5,5 +5,9 @@ fn dangling() -> read pipe int {
 
 fn main() {
     let reference = dangling()
-    print(reference.take())
+    let taken = reference.take() else err {
+        print(err)
+        return
+    }
+    print(taken)
 }

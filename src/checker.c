@@ -1503,7 +1503,9 @@ static TypeRef *check_expr_kind(Checker *c, Expr *e, bool consume_move) {
                         fail_at(c, e->line, e->col, "pipe.take expects 0 arguments");
                         return NULL;
                     }
-                    return set_resolved(e, clone_type(rt->elem));
+                    TypeRef *taken = clone_type(rt->elem);
+                    taken->can_fail = true; /* the pipe may be closed and empty */
+                    return set_resolved(e, taken);
                 }
                 if (str_eq(callee->as.field.name, callee->as.field.len, "close", 5)) {
                     if (e->as.call.arg_count != 0) {

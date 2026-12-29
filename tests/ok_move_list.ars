@@ -28,6 +28,10 @@ fn main() {
     d.push(23)
     let out = pipe(int)
     spawn worker(d, out)
-    print(out.take())
+    let taken = out.take() else err {
+        print(err)
+        return
+    }
+    print(taken)
     out.close()
 }

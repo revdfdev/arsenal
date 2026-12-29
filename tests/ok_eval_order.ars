@@ -44,6 +44,14 @@ fn fill(values: write []int) -> int {
     return 5
 }
 
+fn next(queue: pipe int) -> int {
+    let number = queue.take() else err {
+        print(err)
+        return 0
+    }
+    return number
+}
+
 fn main() {
     let box = make_box()
     print(sum(box.numbers.len(), box))
@@ -55,10 +63,10 @@ fn main() {
     let queue = pipe(int, 2)
     queue.send(10)
     queue.send(3)
-    print(sub(queue.take(), queue.take()))
+    print(sub(next(queue), next(queue)))
     queue.send(10)
     queue.send(3)
-    print(queue.take() - queue.take())
+    print(next(queue) - next(queue))
 
     var values = []int()
     print(values.len() * 10 + bump(write values))

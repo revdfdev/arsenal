@@ -1,0 +1,4 @@
+fn main() {
+    let line = pipe(int, 1)
+    print(line.take())
+}

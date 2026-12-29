@@ -10,7 +10,11 @@ fn put_mutable(queue: write pipe int, value: int) {
 }
 
 fn get(queue: read pipe int) -> int {
-    return queue.take()
+    let taken = queue.take() else err {
+        print(err)
+        return 0
+    }
+    return taken
 }
 
 fn finish(queue: read pipe int) {
@@ -28,7 +32,11 @@ fn same(queue: read pipe int) -> read pipe int {
 
 fn through_owner(owner: read Owner) -> int {
     owner.queue.send(8)
-    return owner.queue.take()
+    let taken = owner.queue.take() else err {
+        print(err)
+        return 0
+    }
+    return taken
 }
 
 fn produce(queue: pipe int, count: int) {
@@ -49,7 +57,11 @@ fn count_all(count: int) -> int {
     var sum = 0
     var taken = 0
     for taken < count * 2 {
-        sum = sum + saved.take() + get(read queue)
+        let taken_2 = saved.take() else err {
+            print(err)
+            return 0
+        }
+        sum = sum + taken_2 + get(read queue)
         taken = taken + 1
     }
     return sum
@@ -61,19 +73,28 @@ fn lists() {
     var row = []int()
     row.push(9)
     saved.send(row)
-    let received = saved.take()
+    let received = saved.take() else err {
+        print(err)
+        return
+    }
     print(received[0])
     saved.close()
-    var empty = saved.take()
-    empty.push(10)
-    print(empty[0])
+    let empty = saved.take() else err {
+        print(err)
+        return
+    }
+    print(empty.len())
 }
 
 fn words() {
     let queue = pipe(str, 1)
     let saved = read queue
     saved.send("a" + "b")
-    print(saved.take())
+    let taken = saved.take() else err {
+        print(err)
+        return
+    }
+    print(taken)
     saved.send("lost" + "!")
     saved.close()
 }
@@ -83,9 +104,16 @@ fn pipes() {
     let inner = pipe(int, 1)
     let saved = read outer
     saved.send(inner)
-    let received = saved.take()
+    let received = saved.take() else err {
+        print(err)
+        return
+    }
     received.send(11)
-    print(inner.take())
+    let taken = inner.take() else err {
+        print(err)
+        return
+    }
+    print(taken)
 }
 
 fn main() {
@@ -96,17 +124,37 @@ fn main() {
 
     let saved = read queue
     saved.send(3)
-    print(saved.take())
+    let taken = saved.take() else err {
+        print(err)
+        return
+    }
+    print(taken)
     put(saved, 4)
     print(get(saved))
     put_again(read queue, 5)
-    print(queue.take() + queue.take())
+    let first_taken = queue.take() else err {
+        print(err)
+        return
+    }
+    let second_taken = queue.take() else err {
+        print(err)
+        return
+    }
+    print(first_taken + second_taken)
 
     let holder = Holder { queue: read queue }
     holder.queue.send(6)
-    print(holder.queue.take())
+    let taken_2 = holder.queue.take() else err {
+        print(err)
+        return
+    }
+    print(taken_2)
     same(read queue).send(7)
-    print(same(saved).take())
+    let taken_3 = same(saved).take() else err {
+        print(err)
+        return
+    }
+    print(taken_3)
     let owner = Owner { queue: queue }
     print(through_owner(read owner))
 
@@ -119,7 +167,14 @@ fn main() {
     finish(read queue)
     finish(saved)
     saved.close()
-    print(saved.take())
-    print(saved.take())
-    print(queue.take())
+    let taken_4 = saved.take() else err {
+        print(err)
+        return
+    }
+    print(taken_4)
+    let taken_5 = saved.take() else err {
+        print(err)
+        return
+    }
+    print(taken_5)
 }

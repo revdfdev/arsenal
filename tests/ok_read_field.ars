@@ -35,7 +35,11 @@ fn main() {
     write box.items.push(8)
     print(box.items.len())
     queue.send(5)
-    print(box.queue.take())
+    let taken = box.queue.take() else err {
+        print(err)
+        return
+    }
+    print(taken)
     let saved = read box
     let through = read saved.count
     box.count = 3

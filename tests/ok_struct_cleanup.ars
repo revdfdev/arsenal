@@ -78,7 +78,11 @@ fn main() {
     }
     let output = store.output
     spawn work(store)
-    print(output.take())
+    let taken = output.take() else err {
+        print(err)
+        return
+    }
+    print(taken)
     let none = try_store(false) else err {
         print(err)
         return

@@ -9,6 +9,9 @@ fn main() {
 }
 
 fn close_later(line: pipe str, ready: pipe int) {
-    ready.take()
+    let taken = ready.take() else err {
+        print(err)
+        return
+    }
     line.close()
 }

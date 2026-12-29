@@ -9,6 +9,14 @@ fn send_one(line: pipe int) {
 fn main() {
     let line = pipe(int, 1)
     spawn send_one(line)
-    print(line.take())
-    print(line.take())
+    let taken = line.take() else err {
+        print(err)
+        return
+    }
+    print(taken)
+    let taken_2 = line.take() else err {
+        print(err)
+        return
+    }
+    print(taken_2)
 }

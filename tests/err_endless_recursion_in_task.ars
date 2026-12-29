@@ -12,5 +12,9 @@ fn main() {
     print("before")
     let results = pipe(int, 1)
     spawn work(results)
-    print(results.take())
+    let taken = results.take() else err {
+        print(err)
+        return
+    }
+    print(taken)
 }

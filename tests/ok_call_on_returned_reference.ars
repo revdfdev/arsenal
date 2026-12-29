@@ -9,12 +9,20 @@ fn same_numbers(numbers: write []int) -> write []int {
 fn main() {
     let queue = pipe(int, 2)
     same_queue(read queue).send(4)
-    print(same_queue(read queue).take())
-    same_queue(read queue).close()
-    print(queue.take())
-
+    let taken = same_queue(read queue).take() else err {
+        print(err)
+        return
+    }
+    print(taken)
     var numbers = []int()
     same_numbers(write numbers).push(5)
     print(same_numbers(write numbers)[0])
     print(numbers.len())
+
+    same_queue(read queue).close()
+    let taken_2 = queue.take() else err {
+        print(err)
+        return
+    }
+    print(taken_2)
 }

@@ -131,8 +131,8 @@ expect_run tests/ok_struct_cleanup.ars $'2\n6\n3\n4\nitems\n4\n0\n2\n9\nno store
 expect_run tests/ok_struct_closes_files.ars "300"
 expect_run tests/ok_struct_into_container.ars $'1\ntrue\n3\n4'
 expect_run tests/ok_container_cleanup.ars "300"
-expect_run tests/ok_closed_pipe_struct.ars $'true\n0\ntrue'
-expect_run tests/ok_closed_pipe_fields.ars $'3\n4\n|\ncd\n5\n6\n7\nef\n9\n0\nfalse\nfalse\n0\n3\n4\n|\ncd\n5\n6\n7\nef\n9\n0\nfalse\nfalse\n0\n10\n23\n1'
+expect_run tests/ok_closed_pipe_struct.ars $'true\npipe is closed\ntrue'
+expect_run tests/ok_closed_pipe_fields.ars $'0\nint: pipe is closed\nbool: pipe is closed\nef\nstr: pipe is closed\nlist: pipe is closed\nmap: pipe is closed\nsock: pipe is closed\npipe: pipe is closed\nstruct: pipe is closed\n21\ncd\nowning struct: pipe is closed\nwhile waiting: pipe is closed'
 expect_run tests/ok_eval_order.ars $'2\n7\n7\n7\n1\n2\n7\n5'
 expect_run tests/ok_eval_order_refs.ars $'2\n2\na-ba\ntrue\n3\ntrue\n18\n4\n7\nab'
 expect_fast_check tests/ok_nested_loops.ars
@@ -152,18 +152,18 @@ expect_run tests/ok_file_io.ars $'true\ntrue\ntrue\ntrue\n11\ntrue\nfalse'
 expect_run tests/ok_sec_fixes.ars $'a??/b\n5\ntrue\ntrue\n2'
 expect_run tests/ok_list_of_lists.ars $'190\n106\nab\n7\n8\ntrue\n1\n9'
 expect_run tests/ok_list_closes_files.ars "200"
-expect_run tests/ok_pipe_of_lists.ars $'499500\n0\n3\ntrue\nhello\nfalse'
+expect_run tests/ok_pipe_of_lists.ars $'499500\ntrue\nhello\npipe is closed'
 expect_run tests/ok_pass_saved_reference.ars $'1\n2\n2\n2\n2\n33\n6\n2\n3'
 expect_run tests/ok_save_input_reference.ars $'3\n4\n8\n1\n6\n1\ntrue\nab\n2\ncd\nabcd\n2\nef\n8'
 expect_run tests/ok_reference_in_handler.ars $'5\n3\nbad!\n4\n4\nbad!\n4\nbad!'
-expect_run tests/ok_pipe_references.ars $'3\n3\n4\n11\n6\n7\n8\n20000\n9\n10\nab\n11\n12\n0\n0'
-expect_run tests/ok_call_on_returned_reference.ars $'4\n0\n5\n1'
+expect_run tests/ok_pipe_references.ars $'3\n3\n4\n11\n6\n7\n8\n20000\n9\npipe is closed\nab\n11\n12\npipe is closed'
+expect_run tests/ok_call_on_returned_reference.ars $'4\n5\n1\npipe is closed'
 expect_run tests/ok_reference_equality.ars $'true\nfalse\ntrue\nfalse\ntrue\ntrue\nfalse\ntrue\nfalse\ntrue\ntrue\nfalse\ntrue\ntrue\nfalse\ntrue\nfalse\ntrue\ntrue\nfalse\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue'
 expect_run tests/ok_pipe_equality.ars $'true\nfalse\ntrue\ntrue\nfalse\ntrue\nfalse\ntrue'
 expect_run tests/ok_change_through_paths.ars $'2\n5\ntrue\n4\n3\n9'
 expect_run tests/ok_methods_on_results.ars $'2\n5\n0\n2\n4\n2\n5\n2\n2\n1\ntrue\nfalse\n1\n0\n30\nannie!\nann\n3\nannann\nann\n9\n9\n9\n9\nfalse\ntrue\n9\n2\n2\nfalse\nyes\n2'
 expect_run tests/ok_text_escapes.ars $'tab\there\nquote " and \\ and ABé\n7'
-expect_run tests/ok_declarations.ars $'7\nd!\n1\ntrue\nd!\n0\n1\n4\n10\n-9223372036854775808\n-9223372036854775807'
+expect_run tests/ok_declarations.ars $'7\nd!\n1\ntrue\nd!\n1\n1\n4\n10\n-9223372036854775808\n-9223372036854775807'
 expect_run tests/ok_read_field.ars $'1\nab\n7\n7\n2\nchanged!\n1\n6\n2\n2\n2\n5\n2\n3\ntrue\nword'
 expect_run_limited tests/ok_results_stay_small.ars 2400000 40000
 expect_run tests/ok_handle_references.ars $'true\nline\ntrue'
@@ -258,6 +258,7 @@ expect_err tests/err_unhandled_while.ars "fallible value must be handled with 'e
 expect_err tests/err_unhandled_index.ars "fallible value must be handled with 'else' before use"
 expect_err tests/err_unhandled_argument.ars "fallible value must be handled with 'else' before use"
 expect_err tests/err_unhandled_defer.ars "fallible value must be handled with 'else' before use"
+expect_err tests/err_unhandled_take.ars "fallible value must be handled with 'else' before printing"
 expect_err tests/err_number_too_big.ars "integer literal out of range"
 expect_err tests/err_number_too_big_minus.ars "integer literal out of range"
 expect_err tests/err_compare_nothing.ars "cannot compare the result of a function that returns nothing"

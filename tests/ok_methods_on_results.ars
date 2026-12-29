@@ -54,7 +54,11 @@ fn window(items: read []int) -> Window {
 
 fn use(queue: pipe int) -> int {
     queue.send(9)
-    return queue.take()
+    let taken = queue.take() else err {
+        print(err)
+        return 0
+    }
+    return taken
 }
 
 fn same(queue: pipe int) -> pipe int {
@@ -115,10 +119,18 @@ fn pipes() {
     print(same(kept) == kept)
     let of_pipes = pipe(pipe int, 1)
     of_pipes.send(queue())
-    print(use(of_pipes.take()))
+    let taken = of_pipes.take() else err {
+        print(err)
+        return
+    }
+    print(use(taken))
     let of_lists = pipe([]int, 1)
     of_lists.send(numbers())
-    print(of_lists.take().len())
+    let taken_2 = of_lists.take() else err {
+        print(err)
+        return
+    }
+    print(taken_2.len())
     queue().send(1)
     post().queue.close()
 }

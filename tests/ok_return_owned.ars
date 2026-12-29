@@ -21,7 +21,11 @@ fn main() {
     let counts = make_map()
     print(counts.has("a"))
     let output = make_pipe()
-    print(output.take())
+    let taken = output.take() else err {
+        print(err)
+        return
+    }
+    print(taken)
     let path = "tests/.tmp/ars_return_owned.txt"
     write_file(path, "line")
     let log = open_log(path) else err {

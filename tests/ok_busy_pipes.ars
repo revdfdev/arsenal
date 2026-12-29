@@ -2,7 +2,11 @@
 fn pass_on(from: pipe int, to: pipe int, count: int) {
     var i = 0
     while i < count {
-        to.send(from.take() + 1)
+        let taken = from.take() else err {
+            print(err)
+            return
+        }
+        to.send(taken + 1)
         i = i + 1
     }
 }
@@ -19,7 +23,11 @@ fn add_up(line: pipe int, count: int, result: pipe int) {
     var sum = 0
     var i = 0
     while i < count {
-        sum = sum + line.take()
+        let taken = line.take() else err {
+            print(err)
+            return
+        }
+        sum = sum + taken
         i = i + 1
     }
     result.send(sum)
@@ -35,7 +43,11 @@ fn main() {
     var i = 0
     while i < 20000 {
         a.send(value)
-        value = c.take()
+        let taken = c.take() else err {
+            print(err)
+            return
+        }
+        value = taken
         i = i + 1
     }
     print(value)
@@ -47,5 +59,13 @@ fn main() {
     spawn produce(line, 10000)
     spawn add_up(line, 15000, result)
     spawn add_up(line, 15000, result)
-    print(result.take() + result.take())
+    let first_taken = result.take() else err {
+        print(err)
+        return
+    }
+    let second_taken = result.take() else err {
+        print(err)
+        return
+    }
+    print(first_taken + second_taken)
 }

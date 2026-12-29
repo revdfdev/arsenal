@@ -12,7 +12,11 @@ fn main() {
     var total = 0
     for count < 5000 {
         spawn work(done, 1)
-        total = total + done.take()
+        let taken = done.take() else err {
+            print(err)
+            return
+        }
+        total = total + taken
         count = count + 1
     }
     print(total)
@@ -29,16 +33,28 @@ fn main() {
     total = 0
     for count < 200 {
         gate.send(1)
-        total = total + answers.take()
+        let taken_2 = answers.take() else err {
+            print(err)
+            return
+        }
+        total = total + taken_2
         count = count + 1
     }
     print(total)
 
     // A task started by another task.
     spawn start_another(done, 7)
-    print(done.take())
+    let taken_3 = done.take() else err {
+        print(err)
+        return
+    }
+    print(taken_3)
 }
 
 fn pass_on(gate: pipe int, answers: pipe int) {
-    answers.send(gate.take())
+    let taken = gate.take() else err {
+        print(err)
+        return
+    }
+    answers.send(taken)
 }

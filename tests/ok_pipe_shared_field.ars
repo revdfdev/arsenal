@@ -15,6 +15,14 @@ fn main() {
     let fourth = job_output(read job)
     first.send(5)
     third.send(6)
-    print(second.take())
-    print(fourth.take())
+    let taken = second.take() else err {
+        print(err)
+        return
+    }
+    print(taken)
+    let taken_2 = fourth.take() else err {
+        print(err)
+        return
+    }
+    print(taken_2)
 }

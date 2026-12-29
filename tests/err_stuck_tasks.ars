@@ -1,5 +1,9 @@
 fn pass_on(from: pipe int, to: pipe int) {
-    to.send(from.take())
+    let taken = from.take() else err {
+        print(err)
+        return
+    }
+    to.send(taken)
 }
 
 fn main() {

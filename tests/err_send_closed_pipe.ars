@@ -2,7 +2,11 @@ fn main() {
     let line = pipe(int, 1)
     line.send(1)
     line.close()
-    print(line.take())
+    let taken = line.take() else err {
+        print(err)
+        return
+    }
+    print(taken)
     line.send(2)
     print("not reached")
 }

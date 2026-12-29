@@ -4,7 +4,10 @@ struct Chunk {
 }
 
 fn worker(p: pipe Chunk) {
-    let c = p.take()
+    let c = p.take() else err {
+        print(err)
+        return
+    }
     print(c.id)
     print(c.size)
 }

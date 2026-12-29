@@ -50,7 +50,11 @@ fn spawn_in_handler() -> int {
     let value = fails(1) else err {
         let results = pipe(int, 1)
         spawn work(results)
-        return results.take()
+        let taken = results.take() else err {
+            print(err)
+            return 0
+        }
+        return taken
     }
     return value
 }

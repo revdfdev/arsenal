@@ -1,5 +1,9 @@
 fn main() {
     let line = pipe(int, 1)
     print("before")
-    print(line.take())
+    let taken = line.take() else err {
+        print(err)
+        return
+    }
+    print(taken)
 }

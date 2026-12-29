@@ -12,7 +12,6 @@ This is the only promise Arsenal makes. A feature that weakens it does not go in
 
 No way to use freed or out-of-bounds memory is known today. These mistakes still pass without an error. The tests do not cover everything, so there may be more.
 
-- **`take` on a closed, empty pipe:** it gives `0` or an empty value, which looks the same as a real one.
 - **Ignored results:** `write_file`, `append_file`, `remove_file`, and `write` return `false` when they fail, for example on a closed file, but a program may ignore it.
 - **Some tasks waiting forever:** if a task waits on a pipe that nobody will use again while another task keeps running, nothing reports it.
 
@@ -37,7 +36,7 @@ No way to use freed or out-of-bounds memory is known today. These mistakes still
 - Equality: `==` and `!=` compare values, never addresses. `read` and `write` references to `int`, `bool`, and `str` compare what they refer to, in any mix and against plain values. Two pipes are equal when they are the same pipe. Comparing structs, arenas, lists, maps, files, or sockets is rejected, and so is comparing different types. No operator tells whether two references refer to the same variable.
 - Immutability rules: rejects assigning to `let`, mutating through `read`, calling `list.push`, `map.set`/`del`, or `file.write` on `let` or `read`. The same goes for a value reached through a struct field, a list element, or a function result. The nearest reference decides: a `write` reference stored in a struct can be used even when the struct is `let` or lent with `read`.
 - Concurrency isolation: rejects passing `read`/`write` references directly or nested inside `struct`/`[]T`/`map` into `spawn` or `pipe`. Rejects passing `arena` or `file` into `spawn` or `pipe`, also inside a list: they stay in the task that made them.
-- Error handling enforcement: rejects using a `T!` value in `let`/`var` (without `else`), expressions, `print`, `STMT_EXPR`, or returning it from a non-fallible function; rejects `fail(...)` outside `-> T!`.
+- Error handling enforcement: a `T!` value can only be handled with `let`/`var` and `else`, or returned from a function that can fail itself; any other use is rejected; rejects `fail(...)` outside `-> T!`.
 - Programs: `build` and `run` need a `main` function without inputs. `check` and `emit` accept code without one, so a file or folder can hold only helpers.
 - Structural safety: rejects by-value recursive struct cycles (reference cycles via `read`/`write` are allowed); rejects `break`/`continue` outside loops; caps parser nesting depth at `256`, one expression at `10000` operations in a row, and `else if` at `3000` branches.
 
@@ -46,8 +45,8 @@ No way to use freed or out-of-bounds memory is known today. These mistakes still
 - Calls nested too deeply stop the program with `out of stack: too many calls inside each other`, in the main program and in tasks (Linux). The guard page below the stack catches it, so calls cost nothing extra.
 - **Generational references:** stored/returned `read`/`write` references use `ArsGenRef` with `uint64_t` odd/even generation parity. Dereferencing after scope exit or slot reuse panics cleanly (`use after free: stale reference`).
 - **Evaluation order:** call arguments, struct fields, and operands are evaluated left to right. In an assignment the value is evaluated before the target, and method arguments before the receiver.
-- **Automatic cleanup:** `[]T`, `map[K]V`, `file`, `sock`, `arena`, and `pipe` values held in a local variable, directly or inside a struct, are freed/closed on scope exit (including on `return`, `break`, and `continue`), and a source variable is zeroed on move. Assigning a new value frees the old one. `take` on a closed and empty pipe gives an empty value that is ready to use, also for lists and maps inside structs. Lists, maps, and pipes free the structs they hold, and an unused return value is freed. A variable may reuse the name of one in an outer block; each is cleaned up on its own, and a `defer` keeps using the variable it was written for.
-- **Closed pipes:** `send` on a closed pipe stops the program with `cannot send: the pipe is closed`, also when the pipe closes while `send` is waiting for room.
+- **Automatic cleanup:** `[]T`, `map[K]V`, `file`, `sock`, `arena`, and `pipe` values held in a local variable, directly or inside a struct, are freed/closed on scope exit (including on `return`, `break`, and `continue`), and a source variable is zeroed on move. Assigning a new value frees the old one. Lists, maps, and pipes free the structs they hold, and an unused return value is freed. A variable may reuse the name of one in an outer block; each is cleaned up on its own, and a `defer` keeps using the variable it was written for.
+- **Closed pipes:** `send` on a closed pipe stops the program with `cannot send: the pipe is closed`, also when the pipe closes while `send` is waiting for room. `take` returns `T!`: what was sent before the close still arrives, then the error `pipe is closed`.
 - **Stuck programs:** when every task waits on a pipe, nothing can wake them, and the program stops with `stuck: every task is waiting on a pipe, and none can go on`.
 - **Bounds checking:** `[]T` indexing checks `idx < 0 || (size_t)idx >= len` and panics on out-of-bounds.
 - **Arithmetic safety:** `/` and `%` check for a divisor of `0`, and every operator, unary `-` included, stops the program with `number too big` when the result does not fit in an `int`.

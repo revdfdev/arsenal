@@ -608,107 +608,23 @@ static void emit_struct_helpers(Codegen *g) {
     g->indent = 0;
 }
 
-/* A zeroed list or map does not know the size of what it holds. */
-static bool holds_container(const Program *prog, const TypeRef *type) {
-    if (type->borrow != BORROW_NONE) return false;
-    if (type->kind != TY_STRUCT) return type->kind == TY_LIST || type->kind == TY_MAP;
-    for (size_t i = 0; i < prog->struct_count; i++) {
-        const StructDecl *struct_decl = prog->structs[i];
-        if (!str_eq(struct_decl->name, struct_decl->name_len, type->name, type->name_len)) continue;
-        for (size_t field_index = 0; field_index < struct_decl->field_count; field_index++) {
-            if (holds_container(prog, struct_decl->fields[field_index].type)) return true;
-        }
-    }
-    return false;
-}
-
-static bool struct_holds_container(const Program *prog, const StructDecl *struct_decl) {
-    const TypeRef type = { .kind = TY_STRUCT, .name = struct_decl->name, .name_len = struct_decl->name_len };
-    return holds_container(prog, &type);
-}
-
-static void emit_empty_list(Codegen *g, const TypeRef *elem);
-static void emit_map_new(Codegen *g, const TypeRef *key, const TypeRef *value);
-static void write_container_helpers(Codegen *g);
-
-/* ars_empty_s_X makes an X that owns nothing yet but is ready to use. Only for
- * structs with a list or map inside; for the others zero is enough. */
-static void emit_empty_struct_helpers(Codegen *g) {
-    FILE *out = g->out;
-    char *text = NULL;
-    size_t text_len = 0;
-    g->out = open_memstream(&text, &text_len);
-    if (!g->out) {
-        fprintf(stderr, "arsenal: out of memory\n");
-        exit(1);
-    }
-    for (size_t i = 0; i < g->prog->struct_count; i++) {
-        const StructDecl *struct_decl = g->prog->structs[i];
-        if (!struct_holds_container(g->prog, struct_decl)) continue;
-        fprintf(g->out, "static inline ars_s_%.*s ars_empty_s_%.*s(void);\n",
-                (int)struct_decl->name_len, struct_decl->name, (int)struct_decl->name_len, struct_decl->name);
-    }
-    for (size_t i = 0; i < g->prog->struct_count; i++) {
-        const StructDecl *struct_decl = g->prog->structs[i];
-        int name_len = (int)struct_decl->name_len;
-        if (!struct_holds_container(g->prog, struct_decl)) continue;
-        fprintf(g->out, "static inline ars_s_%.*s ars_empty_s_%.*s(void) {\n"
-                        "    ars_s_%.*s v = {0};\n    (void)ars_move_s_%.*s(&v);\n",
-                name_len, struct_decl->name, name_len, struct_decl->name,
-                name_len, struct_decl->name, name_len, struct_decl->name);
-        for (size_t field_index = 0; field_index < struct_decl->field_count; field_index++) {
-            const Field *field = &struct_decl->fields[field_index];
-            if (!holds_container(g->prog, field->type)) continue;
-            fputs("    v.", g->out);
-            emit_field_name(g->out, field->name, field->name_len);
-            fputs(" = ", g->out);
-            if (field->type->kind == TY_LIST) {
-                emit_empty_list(g, field->type->elem);
-            } else if (field->type->kind == TY_MAP) {
-                emit_map_new(g, field->type->key, field->type->elem);
-            } else {
-                fprintf(g->out, "ars_empty_s_%.*s()", (int)field->type->name_len, field->type->name);
-            }
-            fputs(";\n", g->out);
-        }
-        fputs("    return v;\n}\n", g->out);
-    }
-    if (fclose(g->out) != 0) {
-        fprintf(stderr, "arsenal: out of memory\n");
-        exit(1);
-    }
-    g->out = out;
-    write_container_helpers(g);
-    fwrite(text, 1, text_len, out);
-    free(text);
-}
-
 static void emit_pipe_helpers(Codegen *g) {
     /* Emit static inline helpers for built-in types and structs. */
     fprintf(g->out,
         "static inline void ars_send_int(ArsPipe *p, ars_int v) { ars_pipe_send(p, &v); }\n"
-        "static inline ars_int ars_take_int(ArsPipe *p) { ars_int v = 0; ars_pipe_take(p, &v); return v; }\n"
         "static inline void ars_send_bool(ArsPipe *p, bool v) { ars_pipe_send(p, &v); }\n"
-        "static inline bool ars_take_bool(ArsPipe *p) { bool v = false; ars_pipe_take(p, &v); return v; }\n"
         "static inline void ars_send_str(ArsPipe *p, ars_str v) { ars_pipe_send(p, &v); }\n"
-        "static inline ars_str ars_take_str(ArsPipe *p) { ars_str v = ARS_LIT(\"\"); ars_pipe_take(p, &v); return ars_str_temp(v); }\n"
         "static inline void ars_send_pipe(ArsPipe *p, ArsPipe *v) { ars_pipe_retain(v); ars_pipe_send(p, &v); }\n"
-        "static inline ArsPipe *ars_take_pipe(ArsPipe *p) { ArsPipe *v = NULL; ars_pipe_take(p, &v); return v; }\n"
         "static inline void ars_push_int(ArsList *l, ars_int v) { ars_list_push(l, &v); }\n"
         "static inline void ars_push_bool(ArsList *l, bool v) { ars_list_push(l, &v); }\n"
         "static inline void ars_push_str(ArsList *l, ars_str v) { ars_list_push(l, &v); }\n"
     );
     for (size_t i = 0; i < g->prog->struct_count; i++) {
         const StructDecl *sd = g->prog->structs[i];
-        bool needs_setup = struct_holds_container(g->prog, sd);
         fprintf(g->out,
             "static inline void ars_send_s_%.*s(ArsPipe *p, ars_s_%.*s v) { ars_pipe_send(p, &v); }\n"
-            "static inline ars_s_%.*s ars_take_s_%.*s(ArsPipe *p) { ars_s_%.*s v = {0}; if (!ars_pipe_take(p, &v)) %s_s_%.*s(%s); return v; }\n"
             "static inline void ars_push_s_%.*s(ArsList *l, ars_s_%.*s v) { ars_list_push(l, &v); }\n",
             (int)sd->name_len, sd->name, (int)sd->name_len, sd->name,
-            (int)sd->name_len, sd->name, (int)sd->name_len, sd->name, (int)sd->name_len, sd->name,
-            needs_setup ? "v = ars_empty" : "(void)ars_move", (int)sd->name_len, sd->name,
-            needs_setup ? "" : "&v",
             (int)sd->name_len, sd->name, (int)sd->name_len, sd->name);
     }
     fputc('\n', g->out);
@@ -734,9 +650,7 @@ static void emit_container_helpers(FILE *out) {
         fprintf(out, "static inline void ars_send_%s(ArsPipe *p, %s v) { ars_pipe_send(p, &v); }\n",
                 kinds[i].kind, kinds[i].c_type);
     }
-    fputs("static inline ArsList ars_take_list(ArsPipe *p, ArsList empty) { ars_pipe_take(p, &empty); return empty; }\n"
-          "static inline ArsMap ars_take_map(ArsPipe *p, ArsMap empty) { ars_pipe_take(p, &empty); return empty; }\n"
-          "static inline ArsSock ars_take_sock(ArsPipe *p) { ArsSock v = { .fd = -1 }; ars_pipe_take(p, &v); return v; }\n\n", out);
+    fputc('\n', out);
 }
 
 static void write_container_helpers(Codegen *g) {
@@ -783,13 +697,6 @@ static void open_list_new(Codegen *g, const TypeRef *elem) {
     fputs("ars_list_new(sizeof(", g->out);
     emit_type_base(g->out, elem);
     fputs("), ", g->out);
-}
-
-static void emit_empty_list(Codegen *g, const TypeRef *elem) {
-    bool owning = open_owning(g, elem, "ars_list_owning");
-    open_list_new(g, elem);
-    fputs("0)", g->out);
-    if (owning) close_owning(g, elem);
 }
 
 static void emit_map_new(Codegen *g, const TypeRef *key, const TypeRef *value) {
@@ -1655,16 +1562,9 @@ static void emit_expression(Codegen *g, const Expr *e) {
                     }
                     fputc(')', out);
                 } else if (str_eq(e->as.call.method_name, e->as.call.method_len, "take", 4)) {
+                    emit_type_key(key, sizeof(key), rt->elem);
                     fprintf(out, "ars_take_%s(", key);
                     emit_value(g, recv);
-                    /* What a closed pipe gives: an empty value of the right type. */
-                    if (rt->elem->kind == TY_LIST) {
-                        fputs(", ", out);
-                        emit_empty_list(g, rt->elem->elem);
-                    } else if (rt->elem->kind == TY_MAP) {
-                        fputs(", ", out);
-                        emit_map_new(g, rt->elem->key, rt->elem->elem);
-                    }
                     fputc(')', out);
                 } else if (str_eq(e->as.call.method_name, e->as.call.method_len, "close", 5)) {
                     fputs("ars_pipe_close(", out);
@@ -2255,6 +2155,7 @@ static void collect_res_stmt(Codegen *g, Stmt *s) {
     switch (s->kind) {
         case STMT_LET:
         case STMT_VAR:
+            if (s->as.var_decl.err_block) ensure_res_type(g, s->as.var_decl.init->resolved_type);
             collect_res_expr(g, s->as.var_decl.init);
             collect_res_block(g, s->as.var_decl.err_block);
             break;
@@ -2280,6 +2181,23 @@ static void collect_res_stmt(Codegen *g, Stmt *s) {
         case STMT_CONTINUE:
             break;
     }
+}
+
+/* Taking from a pipe gives an error once it is closed and empty. */
+static void emit_take_helpers(Codegen *g) {
+    for (size_t i = 0; i < g->res_type_count; i++) {
+        TypeKind kind = g->res_types[i].type.kind;
+        const char *key = g->res_types[i].key;
+        if (kind == TY_VOID || kind == TY_FILE || kind == TY_ARENA) continue; /* never in a pipe */
+        fprintf(g->out,
+            "static inline ars_res_%s ars_take_%s(ArsPipe *p) {\n"
+            "    ars_res_%s result = { .is_err = false };\n"
+            "    if (!ars_pipe_take(p, &result.as.ok)) return (ars_res_%s){ .is_err = true, .as.err = ARS_LIT(\"pipe is closed\") };\n"
+            "%s"
+            "    return result;\n}\n",
+            key, key, key, key, kind == TY_STR ? "    ars_str_temp(result.as.ok);\n" : "");
+    }
+    fputc('\n', g->out);
 }
 
 static void emit_map_helpers(Codegen *g) {
@@ -2354,7 +2272,7 @@ bool emit_c11(const Program *prog, FILE *out) {
     }
 
     emit_struct_helpers(&g);
-    emit_empty_struct_helpers(&g);
+    write_container_helpers(&g);
     emit_pipe_helpers(&g);
 
     /* Collect gen pools needed across program (zero emitted if unused). */
@@ -2406,6 +2324,7 @@ bool emit_c11(const Program *prog, FILE *out) {
         fprintf(out, "%s;\n\n", g.res_types[i].key);
     }
 
+    emit_take_helpers(&g);
     emit_map_helpers(&g);
 
     /* Function forward declarations */

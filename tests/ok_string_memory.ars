@@ -36,7 +36,11 @@ fn replace(old: str, names: write []str) -> str {
 fn work(input: pipe str, output: pipe str) {
     var count = 0
     for count < 1000 {
-        output.send(input.take() + ".")
+        let taken = input.take() else err {
+            print(err)
+            return
+        }
+        output.send(taken + ".")
         count = count + 1
     }
 }
@@ -114,7 +118,11 @@ fn main() {
     var last = ""
     for count < 1000 {
         input.send("m" + "n")
-        last = output.take()
+        let taken = output.take() else err {
+            print(err)
+            return
+        }
+        last = taken
         count = count + 1
     }
     print(last)

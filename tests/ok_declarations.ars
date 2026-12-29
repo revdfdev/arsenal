@@ -24,8 +24,12 @@ fn main() {
     print(outer.items[0]._Bool)
     print(make(3).double)
     let queue = pipe(Outer, 1)
-    queue.close()
-    print(queue.take().inner.NULL.len())
+    queue.send(outer)
+    let taken = queue.take() else err {
+        print(err)
+        return
+    }
+    print(taken.inner.NULL.len())
     var nothings = []Nothing()
     nothings.push(Nothing { })
     print(nothings.len())

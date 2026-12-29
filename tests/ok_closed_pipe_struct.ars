@@ -3,15 +3,18 @@ struct Conn {
     numbers: []int
 }
 
-fn take_closed() {
+fn take_closed() -> Conn! {
     let queue = pipe(Conn, 1)
     queue.close()
-    let connection = queue.take()
-    print(connection.numbers.len())
+    return queue.take()
 }
 
 fn main() {
     print(file_exists("/proc/self/fd/0"))
-    take_closed()
-    print(file_exists("/proc/self/fd/0"))
+    let connection = take_closed() else err {
+        print(err)
+        print(file_exists("/proc/self/fd/0"))
+        return
+    }
+    print(connection.numbers.len())
 }

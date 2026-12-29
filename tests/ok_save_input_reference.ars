@@ -62,7 +62,15 @@ fn send_twice(results: pipe int) {
 fn main() {
     let shared = pipe(int, 2)
     send_twice(shared)
-    print(shared.take() + shared.take())
+    let first_taken = shared.take() else err {
+        print(err)
+        return
+    }
+    let second_taken = shared.take() else err {
+        print(err)
+        return
+    }
+    print(first_taken + second_taken)
     print(first(make(4)))
     print(hold(make(5), true) + hold(make(5), false))
     let returned = give_back(make(6))
@@ -71,5 +79,9 @@ fn main() {
     print(text_only("e" + "f"))
     let results = pipe(int, 1)
     spawn work(make(8), results)
-    print(results.take())
+    let taken = results.take() else err {
+        print(err)
+        return
+    }
+    print(taken)
 }
