@@ -170,6 +170,7 @@ expect_run tests/ok_handle_references.ars $'true\nline\ntrue'
 expect_run tests/ok_error_union.ars $'5\ndivide by zero\n5'
 expect_run tests/ok_failed_read_closes.ars $'read error\nclosed'
 expect_run tests/ok_zero_byte_input.ars $'before\ninput has a zero byte, which text cannot hold\nafter\ninput has a zero byte, which text cannot hold'
+expect_run tests/ok_number_limits.ars $'9223372036854775807\n-9223372036854775808\n-1\n-9223372036854775808\n9223372030926249001\n9223372036854775807\nleft\nright\nlast\n14'
 expect_run tests/ok_file_handle.ars $'true\ntrue\nline1\ntrue\nmissing ok'
 expect_run tests/ok_map.ars $'2\ntrue\n42\ntrue\nfalse\nkey not found\n7'
 expect_run tests/pkg_basic "42"
@@ -287,6 +288,11 @@ fi
 expect_run_err tests/err_list_oob.ars "index out of bounds"
 expect_run_err tests/err_file_read_missing.ars "read_file: failed to open file"
 expect_run_err tests/err_zero_byte_file.ars "input has a zero byte, which text cannot hold"
+expect_run_err tests/err_too_big_add.ars "arsenal runtime error: number too big: the result does not fit in an int"
+expect_run_err tests/err_too_big_subtract.ars "arsenal runtime error: number too big: the result does not fit in an int"
+expect_run_err tests/err_too_big_multiply.ars "arsenal runtime error: number too big: the result does not fit in an int"
+expect_run_err tests/err_too_big_minus.ars "arsenal runtime error: number too big: the result does not fit in an int"
+expect_run_err tests/err_too_big_minus_literal.ars "number too big"
 expect_run_err tests/err_div_zero.ars "division by zero"
 
 # Code that is far too long gets an error, not a crash

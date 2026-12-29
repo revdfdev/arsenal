@@ -1,0 +1,19 @@
+fn largest() -> int {
+    return 9223372036854775807
+}
+
+fn show(text: str, n: int) -> int {
+    print(text)
+    return n
+}
+
+fn main() {
+    let smallest = -largest() - 1
+    print(largest() - 1 + 1)
+    print(smallest + 1 - 1)
+    print(largest() + smallest)
+    print(4611686018427387904 * -2)
+    print(3037000499 * 3037000499)
+    print(-(smallest + 1))
+    print(show("left", 2) + show("right", 3) * show("last", 4))
+}

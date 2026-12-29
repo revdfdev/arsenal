@@ -26,7 +26,7 @@
   - Generational references (`uint64_t` odd/even parity, non-`realloc` slab list) catch stale dereference and double-free of generational slots.
   - `[]T` bounds checks reject negative and `>= len` indices.
 - **Hash-flooding resistance (`CWE-407`, `CWE-338`):** `ArsMap` seeds hashes per map with a 64-bit random seed from Linux `getrandom()` (falling back to `/dev/urandom`).
-- **Arithmetic (`CWE-369`, `CWE-190`):** `ars_div` / `ars_mod` guard division/modulo by `0` and `INT64_MIN / -1`; allocators guard `SIZE_MAX` and multiplication overflow.
+- **Arithmetic (`CWE-369`, `CWE-190`):** `ars_add`, `ars_sub`, `ars_mul`, `ars_div`, and `ars_mod` stop the program on division by `0` and on any result that does not fit; allocators guard `SIZE_MAX` and multiplication overflow.
 - **Sockets (`CWE-400`):** 5s `SO_RCVTIMEO`/`SO_SNDTIMEO`, `sock.read` capped at `1..65536` bytes, `sock.write` loops on short writes with `MSG_NOSIGNAL`.
 - **Files:** `open_file` strictly allows only `"r"`, `"w"`, or `"a"`; `file.write` requires mutable `var`/`write`; `write_file` and `append_file` check both `fwrite` count and `fclose`, and closing a handle whose text could not all be written stops the program.
 

@@ -328,15 +328,35 @@ static inline ArsSock ars_sock_move(ArsSock *s) {
 /* --- Checked integer division / modulo --- */
 _Noreturn void ars_arith_panic(const char *msg);
 
+#define ARS_TOO_BIG "number too big: the result does not fit in an int"
+
+static inline ars_int ars_add(ars_int a, ars_int b) {
+    ars_int result;
+    if (__builtin_add_overflow(a, b, &result)) ars_arith_panic(ARS_TOO_BIG);
+    return result;
+}
+
+static inline ars_int ars_sub(ars_int a, ars_int b) {
+    ars_int result;
+    if (__builtin_sub_overflow(a, b, &result)) ars_arith_panic(ARS_TOO_BIG);
+    return result;
+}
+
+static inline ars_int ars_mul(ars_int a, ars_int b) {
+    ars_int result;
+    if (__builtin_mul_overflow(a, b, &result)) ars_arith_panic(ARS_TOO_BIG);
+    return result;
+}
+
 static inline ars_int ars_div(ars_int a, ars_int b) {
     if (b == 0) ars_arith_panic("division by zero");
-    if (a == INT64_MIN && b == -1) ars_arith_panic("integer overflow");
+    if (a == INT64_MIN && b == -1) ars_arith_panic(ARS_TOO_BIG);
     return a / b;
 }
 
 static inline ars_int ars_mod(ars_int a, ars_int b) {
     if (b == 0) ars_arith_panic("modulo by zero");
-    if (a == INT64_MIN && b == -1) ars_arith_panic("integer overflow");
+    if (a == INT64_MIN && b == -1) ars_arith_panic(ARS_TOO_BIG);
     return a % b;
 }
 

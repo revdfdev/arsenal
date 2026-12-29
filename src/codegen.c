@@ -821,13 +821,21 @@ static void emit_str_val(Codegen *g, const Expr *e) {
     }
 }
 
+/* Runtime function that does this arithmetic and stops the program when the
+ * result is not a valid int. NULL for other operators. */
+static const char *checked_arithmetic(BinOp op) {
+    switch (op) {
+        case BIN_ADD: return "ars_add";
+        case BIN_SUB: return "ars_sub";
+        case BIN_MUL: return "ars_mul";
+        case BIN_DIV: return "ars_div";
+        case BIN_MOD: return "ars_mod";
+        default: return NULL;
+    }
+}
+
 static void emit_bin_op(FILE *out, BinOp op) {
     switch (op) {
-        case BIN_ADD: fputs("+", out); break;
-        case BIN_SUB: fputs("-", out); break;
-        case BIN_MUL: fputs("*", out); break;
-        case BIN_DIV: fputs("/", out); break;
-        case BIN_MOD: fputs("%", out); break;
         case BIN_EQ:  fputs("==", out); break;
         case BIN_NE:  fputs("!=", out); break;
         case BIN_LT:  fputs("<", out); break;
@@ -836,6 +844,7 @@ static void emit_bin_op(FILE *out, BinOp op) {
         case BIN_GE:  fputs(">=", out); break;
         case BIN_AND: fputs("&&", out); break;
         case BIN_OR:  fputs("||", out); break;
+        default: break; /* arithmetic: checked_arithmetic */
     }
 }
 
@@ -1302,7 +1311,14 @@ static void emit_expression(Codegen *g, const Expr *e) {
             break;
         }
         case EXPR_UNARY:
-            fputs(e->as.unary.op == UN_NEG ? "-(" : "!(", out);
+            if (e->as.unary.op == UN_NEG) {
+                /* Only the smallest number has no opposite. */
+                const Expr *operand = e->as.unary.operand;
+                bool is_safe = operand->kind == EXPR_INT && operand->as.int_val != INT64_MIN;
+                fputs(is_safe ? "-(" : "ars_sub(0, ", out);
+            } else {
+                fputs("!(", out);
+            }
             emit_expr(g, e->as.unary.operand);
             fputc(')', out);
             break;
@@ -1318,14 +1334,6 @@ static void emit_expression(Codegen *g, const Expr *e) {
                     hoist(g, left, left->resolved_type, false);
                     hoist(g, right, right->resolved_type, false);
                 }
-            }
-            if (e->as.binary.op == BIN_DIV || e->as.binary.op == BIN_MOD) {
-                fputs(e->as.binary.op == BIN_DIV ? "ars_div(" : "ars_mod(", out);
-                emit_expr(g, e->as.binary.left);
-                fputs(", ", out);
-                emit_expr(g, e->as.binary.right);
-                fputc(')', out);
-                break;
             }
             if (e->as.binary.left->resolved_type &&
                 e->as.binary.left->resolved_type->kind == TY_STR) {
@@ -1346,6 +1354,15 @@ static void emit_expression(Codegen *g, const Expr *e) {
                     fputc(')', out);
                     break;
                 }
+            }
+            const char *checked = checked_arithmetic(e->as.binary.op);
+            if (checked) {
+                fprintf(out, "%s(", checked);
+                emit_expr(g, e->as.binary.left);
+                fputs(", ", out);
+                emit_expr(g, e->as.binary.right);
+                fputc(')', out);
+                break;
             }
             fputc('(', out);
             emit_value(g, e->as.binary.left);

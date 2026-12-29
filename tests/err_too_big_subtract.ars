@@ -1,0 +1,8 @@
+fn largest() -> int {
+    return 9223372036854775807
+}
+
+fn main() {
+    print("before")
+    print(-largest() - 2)
+}
