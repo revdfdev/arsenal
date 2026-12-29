@@ -1,14 +1,14 @@
 fn keep(log: file) {
-    print("kept")
+    say("kept")
 }
 
 fn note(log: write file) {
-    print(log.write("last line"))
+    say(log.write("last line"))
 }
 
 fn main() {
     var log = open_file("tests/.tmp/moved_file.txt", "w") else err {
-        print(err)
+        say(err)
         return
     }
     defer note(write log)

@@ -5,5 +5,5 @@ fn main() {
     let t = x[0]
     x[0] = x[1]
     x[1] = t
-    print(x[0] + x[1])
+    say(x[0] + x[1])
 }

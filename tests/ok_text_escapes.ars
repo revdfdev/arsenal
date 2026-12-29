@@ -1,5 +1,5 @@
 fn main() {
-    print("tab\there")
-    print("quote \" and \\ and \x41\102\u00e9")
-    print("a\r\a\b\f\v\?".len())
+    say("tab\there")
+    say("quote \" and \\ and \x41\102\u00e9")
+    say("a\r\a\b\f\v\?".len())
 }

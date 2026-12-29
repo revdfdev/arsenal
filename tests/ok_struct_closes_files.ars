@@ -5,19 +5,19 @@ struct Log {
 fn main() {
     let path = "tests/.tmp/ars_struct_closes_files.txt"
     if !write_file(path, "x") {
-        print("failed")
+        say("failed")
     }
     var count = 0
     for count < 300 {
         let log_file = open_file(path, "r") else err {
-            print(err)
+            say(err)
             return
         }
         let log = Log { log_file: log_file }
         count = count + 1
     }
-    print(count)
+    say(count)
     if !remove_file(path) {
-        print("failed")
+        say("failed")
     }
 }

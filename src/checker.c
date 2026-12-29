@@ -1235,11 +1235,11 @@ static TypeRef *check_expr_kind(Checker *c, Expr *e, bool consume_move) {
                 return set_resolved(e, clone_type(c->cur_fn->ret_type));
             }
 
-            /* Builtin print(x) */
+            /* Builtin say(x) */
             if (callee->kind == EXPR_IDENT &&
-                str_eq(callee->as.ident.name, callee->as.ident.len, "print", 5)) {
+                str_eq(callee->as.ident.name, callee->as.ident.len, "say", 3)) {
                 if (e->as.call.arg_count != 1) {
-                    fail_at(c, e->line, e->col, "'print' expects 1 argument");
+                    fail_at(c, e->line, e->col, "'say' expects 1 argument");
                     return NULL;
                 }
                 TypeRef *at = check_fallible_expr(c, e->as.call.args[0], false);
@@ -1249,7 +1249,7 @@ static TypeRef *check_expr_kind(Checker *c, Expr *e, bool consume_move) {
                     return NULL;
                 }
                 if (at->kind != TY_INT && at->kind != TY_BOOL && at->kind != TY_STR) {
-                    fail_at(c, e->line, e->col, "'print' supports int, bool, or str");
+                    fail_at(c, e->line, e->col, "'say' supports int, bool, or str");
                     return NULL;
                 }
                 return set_resolved(e, make_simple_type(TY_VOID));
@@ -1593,6 +1593,10 @@ static TypeRef *check_expr_kind(Checker *c, Expr *e, bool consume_move) {
 
             FnDecl *fn = find_fn(c, callee->as.ident.name, callee->as.ident.len);
             if (!fn) {
+                if (str_eq(callee->as.ident.name, callee->as.ident.len, "print", 5)) {
+                    fail_at(c, callee->line, callee->col, "undefined function 'print'; use 'say'");
+                    return NULL;
+                }
                 fail_at(c, callee->line, callee->col, "undefined function '%.*s'",
                         (int)callee->as.ident.len, callee->as.ident.name);
                 return NULL;

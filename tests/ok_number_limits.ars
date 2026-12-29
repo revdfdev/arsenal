@@ -3,17 +3,17 @@ fn largest() -> int {
 }
 
 fn show(text: str, n: int) -> int {
-    print(text)
+    say(text)
     return n
 }
 
 fn main() {
     let smallest = -largest() - 1
-    print(largest() - 1 + 1)
-    print(smallest + 1 - 1)
-    print(largest() + smallest)
-    print(4611686018427387904 * -2)
-    print(3037000499 * 3037000499)
-    print(-(smallest + 1))
-    print(show("left", 2) + show("right", 3) * show("last", 4))
+    say(largest() - 1 + 1)
+    say(smallest + 1 - 1)
+    say(largest() + smallest)
+    say(4611686018427387904 * -2)
+    say(3037000499 * 3037000499)
+    say(-(smallest + 1))
+    say(show("left", 2) + show("right", 3) * show("last", 4))
 }

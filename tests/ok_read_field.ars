@@ -21,33 +21,33 @@ fn main() {
     let queue = read box.queue
     box.count = 2
     box.name = "changed"
-    print(count)
-    print(name)
-    print(width)
-    print(size.width)
-    print(read box.count)
-    print((read box).name + "!")
-    print(read box.items.len())
-    print(read box.items[0])
-    print(count_of(read box))
+    say(count)
+    say(name)
+    say(width)
+    say(size.width)
+    say(read box.count)
+    say((read box).name + "!")
+    say(read box.items.len())
+    say(read box.items[0])
+    say(count_of(read box))
     let changed = write box.count
-    print(changed)
+    say(changed)
     write box.items.push(8)
-    print(box.items.len())
+    say(box.items.len())
     queue.send(5)
     let taken = box.queue.take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(taken)
+    say(taken)
     let saved = read box
     let through = read saved.count
     box.count = 3
-    print(through)
-    print(saved.count)
-    print(read box.count == 3)
+    say(through)
+    say(saved.count)
+    say(read box.count == 3)
     let word = "word"
     let label = Label { text: read word }
     let text = read label.text
-    print(text)
+    say(text)
 }

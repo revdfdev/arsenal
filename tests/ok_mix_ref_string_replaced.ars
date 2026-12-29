@@ -2,5 +2,5 @@ fn main() {
     var s = "a" + "b"
     let r = read s
     s = "c" + "d"
-    print(r)
+    say(r)
 }

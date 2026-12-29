@@ -3,7 +3,7 @@ struct B { x: []str }
 fn both(a: write B, b: write B) {
     a.x = b_list()
     b.x.push(a.x[0])
-    print(b.x[1])
+    say(b.x[1])
 }
 
 fn b_list() -> []str {

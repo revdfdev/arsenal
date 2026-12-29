@@ -1611,7 +1611,7 @@ static void emit_expression(Codegen *g, const Expr *e) {
             }
             const Expr *callee = e->as.call.callee;
             if (callee->kind == EXPR_IDENT &&
-                str_eq(callee->as.ident.name, callee->as.ident.len, "print", 5)) {
+                str_eq(callee->as.ident.name, callee->as.ident.len, "say", 3)) {
                 const Expr *arg = e->as.call.args[0];
                 const TypeRef *at = arg->resolved_type;
                 if (at->kind == TY_INT) fputs("ars_print_int(", out);

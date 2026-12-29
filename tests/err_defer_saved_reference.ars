@@ -9,12 +9,12 @@ fn consume(numbers: []int) -> int {
 }
 
 fn show(numbers: read []int) {
-    print(numbers.len())
+    say(numbers.len())
 }
 
 fn main() {
     let numbers = make_numbers()
     let reference = read numbers
-    defer print(reference.len())
-    print(consume(numbers))
+    defer say(reference.len())
+    say(consume(numbers))
 }

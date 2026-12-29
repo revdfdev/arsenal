@@ -19,11 +19,11 @@ fn list_in_handler() -> int {
 fn error_in_handler() -> str {
     let value = fails(1) else err {
         let reference = read err
-        print(reference)
-        print(size(reference))
+        say(reference)
+        say(size(reference))
         let again = fails(2) else err {
             let inner = read err
-            print(inner.len())
+            say(inner.len())
             return err
         }
         return "none"
@@ -35,10 +35,10 @@ fn pass_error_on() -> int! {
     let err = "outer"
     let value = fails(1) else err {
         let reference = read err
-        print(reference.len())
+        say(reference.len())
         return fail(err)
     }
-    print(err)
+    say(err)
     return value
 }
 
@@ -51,7 +51,7 @@ fn spawn_in_handler() -> int {
         let results = pipe(int, 1)
         spawn work(results)
         let taken = results.take() else err {
-            print(err)
+            say(err)
             return 0
         }
         return taken
@@ -60,12 +60,12 @@ fn spawn_in_handler() -> int {
 }
 
 fn main() {
-    print(spawn_in_handler())
-    print(list_in_handler())
-    print(error_in_handler())
+    say(spawn_in_handler())
+    say(list_in_handler())
+    say(error_in_handler())
     let value = pass_error_on() else err {
-        print(err)
+        say(err)
         return
     }
-    print(value)
+    say(value)
 }

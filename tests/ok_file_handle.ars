@@ -1,6 +1,6 @@
 fn try_missing() {
     let f = open_file("tests/.tmp/nope_missing_handle.txt", "r") else err {
-        print("missing ok")
+        say("missing ok")
         return
     }
     f.close()
@@ -9,30 +9,30 @@ fn try_missing() {
 fn main() {
     let path = "tests/.tmp/ars_handle_test.txt"
     var w = open_file(path, "w") else err {
-        print(err)
+        say(err)
         return
     }
-    print(w.write("line1\n"))
-    print(w.write("line2\n"))
+    say(w.write("line1\n"))
+    say(w.write("line2\n"))
     w.close()
 
     var r = open_file(path, "r") else err {
-        print(err)
+        say(err)
         return
     }
     defer r.close()
     let l1 = r.read_line() else err {
-        print(err)
+        say(err)
         return
     }
     let rest = r.read_all() else err {
-        print(err)
+        say(err)
         return
     }
-    print(l1)
-    print(rest == "line2\n")
+    say(l1)
+    say(rest == "line2\n")
     try_missing()
     if !remove_file(path) {
-        print("failed")
+        say("failed")
     }
 }

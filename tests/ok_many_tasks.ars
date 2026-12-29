@@ -13,13 +13,13 @@ fn main() {
     for count < 5000 {
         spawn work(done, 1)
         let taken = done.take() else err {
-            print(err)
+            say(err)
             return
         }
         total = total + taken
         count = count + 1
     }
-    print(total)
+    say(total)
 
     // Tasks that wait for each other must still all get a thread.
     let gate = pipe(int, 1)
@@ -34,26 +34,26 @@ fn main() {
     for count < 200 {
         gate.send(1)
         let taken_2 = answers.take() else err {
-            print(err)
+            say(err)
             return
         }
         total = total + taken_2
         count = count + 1
     }
-    print(total)
+    say(total)
 
     // A task started by another task.
     spawn start_another(done, 7)
     let taken_3 = done.take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(taken_3)
+    say(taken_3)
 }
 
 fn pass_on(gate: pipe int, answers: pipe int) {
     let taken = gate.take() else err {
-        print(err)
+        say(err)
         return
     }
     answers.send(taken)

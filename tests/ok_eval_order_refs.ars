@@ -18,27 +18,27 @@ fn same(number: int) -> int { return number }
 fn main() {
     var box = Box { numbers: []int() }
     let two = Two { reference: read box, number: add(write box, 1) }
-    print(two.reference.numbers.len() + two.number)
-    print(both(read box, length(read box)))
-    print(name(1) + "-" + name(0) + name(1))
-    print(name(1) == name(1) && name(0) != name(1))
+    say(two.reference.numbers.len() + two.number)
+    say(both(read box, length(read box)))
+    say(name(1) + "-" + name(0) + name(1))
+    say(name(1) == name(1) && name(0) != name(1))
     var count = 0
     for count + same(1) < 4 { count = count + same(1) }
-    print(count)
+    say(count)
     var counts = map[str]int()
     counts.set(name(0) + name(1), same(3) - same(1))
-    print(counts.has("ba"))
+    say(counts.has("ba"))
     let value = bad(same(2) * same(3)) else err {
-        print(err)
+        say(err)
         return
     }
-    print(value)
+    say(value)
     box.numbers[add(write box, 9) - 2] = add(write box, 5) * same(2)
-    print(box.numbers[1])
+    say(box.numbers[1])
     var grid = []Box()
     grid.push(Box { numbers: []int() })
     grid[same(1) - 1].numbers.push(same(4))
     grid[0].numbers[same(0)] = same(8) - same(1)
-    print(grid[0].numbers[0])
-    defer print(name(1) + name(0))
+    say(grid[0].numbers[0])
+    defer say(name(1) + name(0))
 }

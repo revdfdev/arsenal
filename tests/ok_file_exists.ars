@@ -1,5 +1,5 @@
 fn main() {
-    print(file_exists("tests/.tmp/unreadable.txt"))
-    print(file_exists("tests"))
-    print(file_exists("tests/.tmp/no_such_file.txt"))
+    say(file_exists("tests/.tmp/unreadable.txt"))
+    say(file_exists("tests"))
+    say(file_exists("tests/.tmp/no_such_file.txt"))
 }

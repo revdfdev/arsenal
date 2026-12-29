@@ -4,5 +4,5 @@ fn main() {
     let t = a
     a = b
     b = t
-    print(a + b)
+    say(a + b)
 }

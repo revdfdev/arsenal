@@ -8,5 +8,5 @@ fn main() {
     let box = Box { numbers: numbers }
     let first = box.numbers
     let second = box.numbers
-    print(first[0] + second[0])
+    say(first[0] + second[0])
 }

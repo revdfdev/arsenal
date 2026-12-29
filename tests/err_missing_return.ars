@@ -5,5 +5,5 @@ fn size(number: int) -> int {
 }
 
 fn main() {
-    print(size(0))
+    say(size(0))
 }

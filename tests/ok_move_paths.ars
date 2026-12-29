@@ -59,24 +59,24 @@ fn count_up(limit: int) -> int {
 }
 
 fn main() {
-    print(move_in_both(true) + move_in_both(false))
-    print(move_then_return(true) + move_then_return(false))
+    say(move_in_both(true) + move_in_both(false))
+    say(move_then_return(true) + move_then_return(false))
     let box = box_either(true)
-    print(box.numbers.len())
-    print(move_in_handler("tests/.tmp/missing_file.txt"))
-    print(count_up(5))
+    say(box.numbers.len())
+    say(move_in_handler("tests/.tmp/missing_file.txt"))
+    say(count_up(5))
 
     var numbers = make_numbers()
     var round = 0
     for round < 3 {
         numbers = make_numbers()
-        print(consume(numbers))
+        say(consume(numbers))
         round = round + 1
     }
 
     let once = make_numbers()
     for {
-        print(consume(once))
+        say(consume(once))
         break
     }
 
@@ -85,5 +85,5 @@ fn main() {
         round = consume(refilled)
         refilled = make_numbers()
     }
-    print(refilled.len())
+    say(refilled.len())
 }

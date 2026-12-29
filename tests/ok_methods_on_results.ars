@@ -55,7 +55,7 @@ fn window(items: read []int) -> Window {
 fn use(queue: pipe int) -> int {
     queue.send(9)
     let taken = queue.take() else err {
-        print(err)
+        say(err)
         return 0
     }
     return taken
@@ -70,67 +70,67 @@ fn first_name() -> str {
 }
 
 fn lists() {
-    print(numbers().len())
-    print(numbers()[1])
-    print([]int().len())
-    print(shop().basket.items.len())
-    print(shop().basket.items[0])
-    print(rows()[0].len())
-    print(rows()[0][1])
-    print(Basket { items: numbers() }.items.len())
+    say(numbers().len())
+    say(numbers()[1])
+    say([]int().len())
+    say(shop().basket.items.len())
+    say(shop().basket.items[0])
+    say(rows()[0].len())
+    say(rows()[0][1])
+    say(Basket { items: numbers() }.items.len())
     numbers().push(1)
     shop().basket.items.push(numbers().len())
     numbers()[0] = 7
     rows()[0] = numbers()
     let items = numbers()
-    print(window(read items).items.len())
+    say(window(read items).items.len())
 }
 
 fn maps() {
-    print(ages().len())
-    print(ages().has("ann"))
-    print(ages().del("bob"))
-    print(shop().ages.len())
-    print(map[int]int().len())
+    say(ages().len())
+    say(ages().has("ann"))
+    say(ages().del("bob"))
+    say(shop().ages.len())
+    say(map[int]int().len())
     ages().set("bob", 40)
     let age = ages().get("ann") else err { return }
-    print(age)
+    say(age)
     let nickname = nicknames().get("ann") else err { return }
-    print(nickname + "!")
+    say(nickname + "!")
 }
 
 fn text() {
     let name = people()[0].name
-    print(name)
-    print(people()[0].name.len())
-    print(people()[0].name + first_name())
+    say(name)
+    say(people()[0].name.len())
+    say(people()[0].name + first_name())
     let person = people()[0]
-    print(person.name)
+    say(person.name)
     people()[0]
 }
 
 fn pipes() {
     let kept = post().queue
-    print(use(kept))
-    print(use(queue()))
-    print(use(pipe(int, 1)))
-    print(use(post().queue))
-    print(queue() == kept)
-    print(same(kept) == kept)
+    say(use(kept))
+    say(use(queue()))
+    say(use(pipe(int, 1)))
+    say(use(post().queue))
+    say(queue() == kept)
+    say(same(kept) == kept)
     let of_pipes = pipe(pipe int, 1)
     of_pipes.send(queue())
     let taken = of_pipes.take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(use(taken))
+    say(use(taken))
     let of_lists = pipe([]int, 1)
     of_lists.send(numbers())
     let taken_2 = of_lists.take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(taken_2.len())
+    say(taken_2.len())
     queue().send(1)
     post().queue.close()
 }
@@ -140,12 +140,12 @@ fn conditions() {
     for numbers().len() > count {
         count = count + 1
     }
-    print(count)
-    print(false && numbers()[9] == 1)
+    say(count)
+    say(false && numbers()[9] == 1)
     if people()[0].name == "ann" || numbers().len() == 0 {
-        print("yes")
+        say("yes")
     }
-    defer print(shop().basket.items.len())
+    defer say(shop().basket.items.len())
     defer numbers().push(3)
     pipe(int, 1)
 }

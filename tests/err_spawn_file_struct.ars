@@ -1,6 +1,6 @@
 struct Log { output: file }
 fn work(value: Log) {
-    print(1)
+    say(1)
 }
 
 fn run(value: Log) {

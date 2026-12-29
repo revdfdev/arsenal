@@ -12,8 +12,8 @@ fn main() {
     let job = make_job()
     let out = job.out
     let taken = out.take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(taken)
+    say(taken)
 }

@@ -3,5 +3,5 @@ fn work(arenas: pipe arena) {
 }
 
 fn main() {
-    print(1)
+    say(1)
 }

@@ -22,13 +22,13 @@ fn main() {
     var by_name = map[str]Box()
     let queue = pipe(Box, 2)
     fill(write boxes, write by_name, queue)
-    print(boxes[0].numbers[0])
-    print(by_name.has("b"))
+    say(boxes[0].numbers[0])
+    say(by_name.has("b"))
     let third = queue.take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(third.numbers[0])
+    say(third.numbers[0])
     boxes[0] = make_box(4)
-    print(boxes[0].numbers[0])
+    say(boxes[0].numbers[0])
 }

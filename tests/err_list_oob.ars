@@ -1,5 +1,5 @@
 fn main() {
     var xs = []int()
     xs.push(42)
-    print(xs[1])
+    say(xs[1])
 }

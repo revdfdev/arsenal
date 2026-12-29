@@ -3,9 +3,9 @@ fn first() -> int {
 }
 
 fn second(number: int) -> int {
-    print(number)
+    say(number)
 }
 
 fn main() {
-    print(first() + second(1))
+    say(first() + second(1))
 }

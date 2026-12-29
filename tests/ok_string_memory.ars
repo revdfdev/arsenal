@@ -37,7 +37,7 @@ fn work(input: pipe str, output: pipe str) {
     var count = 0
     for count < 1000 {
         let taken = input.take() else err {
-            print(err)
+            say(err)
             return
         }
         output.send(taken + ".")
@@ -50,11 +50,11 @@ fn many_rounds(long_text: str) {
     for count < 300000 {
         let copy = long_text + "x"
         if (copy + "y").len() < 10 {
-            print("never")
+            say("never")
         }
         count = count + 1
     }
-    print(count)
+    say(count)
 }
 
 fn always_fails(text: str) -> str! {
@@ -71,13 +71,13 @@ fn skip_failures() -> int {
             }
             return round
         }
-        print(text)
+        say(text)
     }
     return 0
 }
 
 fn main() {
-    print(skip_failures())
+    say(skip_failures())
     many_rounds(repeat("0123456789", 400))
 
     // Strings held by a struct, a list and a map.
@@ -85,31 +85,31 @@ fn main() {
     people.push(new_person("a" + "b"))
     let copied = people[0]
     people[0] = new_person("changed")
-    print(copied.name)
-    print(first_name(read people))
-    print(new_person("c").name)
+    say(copied.name)
+    say(first_name(read people))
+    say(new_person("c").name)
 
     var by_name = map[str]str()
     by_name.set("k" + "1", "v" + "1")
     by_name.set("k" + "1", "v" + "2")
     let found = by_name.get("k" + "1") else err {
-        print(err)
+        say(err)
         return
     }
-    print(by_name.del("k1"))
-    print(found)
+    say(by_name.del("k1"))
+    say(found)
 
     // The old value is still used after the list lets go of it.
     var names = []str()
     names.push("old" + "est")
-    print(names[0] + replace(names[0], write names))
-    print(names[0])
+    say(names[0] + replace(names[0], write names))
+    say(names[0])
 
     let good = check("ab" + "c") else err {
-        print(err)
+        say(err)
         return
     }
-    print(good)
+    say(good)
 
     let input = pipe(str, 2)
     let output = pipe(str, 2)
@@ -119,18 +119,18 @@ fn main() {
     for count < 1000 {
         input.send("m" + "n")
         let taken = output.take() else err {
-            print(err)
+            say(err)
             return
         }
         last = taken
         count = count + 1
     }
-    print(last)
+    say(last)
 
     let bad = check("abc" + "d") else err {
         let saved = err
-        print(saved + "/" + err)
+        say(saved + "/" + err)
         return
     }
-    print(bad)
+    say(bad)
 }

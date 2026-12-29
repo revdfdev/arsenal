@@ -21,7 +21,7 @@ fn from_outer() -> int {
         let value = value.len() + 10
         if value == 11 {
             let value = "text"
-            print(value)
+            say(value)
         }
         return value
     }
@@ -41,7 +41,7 @@ fn return_outer() -> Box {
     let box = Box { numbers: make_numbers(3) }
     if true {
         let box = 1
-        print(box)
+        say(box)
     }
     return box
 }
@@ -49,8 +49,8 @@ fn return_outer() -> Box {
 fn like_input(value: int, numbers: []int) {
     let value = value + 1
     let numbers = numbers.len() + value
-    print(value)
-    print(numbers)
+    say(value)
+    say(numbers)
 }
 
 fn fails() -> int! {
@@ -59,12 +59,12 @@ fn fails() -> int! {
 
 fn error_name(err: int) {
     let value = fails() else err {
-        print(err)
+        say(err)
         let err = 8
-        print(err)
+        say(err)
         return
     }
-    print(value + err)
+    say(value + err)
 }
 
 fn in_loops() {
@@ -79,12 +79,12 @@ fn in_loops() {
         }
         if round == 2 {
             let value = make_numbers(7)
-            print(value[0])
+            say(value[0])
             break
         }
-        print(value)
+        say(value)
     }
-    print(value[0])
+    say(value[0])
 }
 
 fn assign_inner() {
@@ -93,19 +93,19 @@ fn assign_inner() {
         var value = make_numbers(2)
         value = make_numbers(3)
         value.push(4)
-        print(value[1])
+        say(value[1])
     }
     value.push(9)
-    print(value[1])
+    say(value[1])
 }
 
 fn main() {
-    print(different_kinds(true) + different_kinds(false))
-    print(from_outer())
+    say(different_kinds(true) + different_kinds(false))
+    say(from_outer())
     let inner = return_inner()
-    print(inner[0])
+    say(inner[0])
     let box = return_outer()
-    print(box.numbers[0])
+    say(box.numbers[0])
     like_input(1, make_numbers(1))
     error_name(1)
     in_loops()

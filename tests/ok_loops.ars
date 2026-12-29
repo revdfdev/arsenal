@@ -11,7 +11,7 @@ fn main() {
         }
         sum = sum + i
     }
-    print(sum)
+    say(sum)
 
     var j = 0
     var count = 0
@@ -19,5 +19,5 @@ fn main() {
         j = j + 1
         count = count + 1
     }
-    print(count)
+    say(count)
 }

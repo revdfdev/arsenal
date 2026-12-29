@@ -1,5 +1,5 @@
 fn consume(numbers: []int) {
-    print(numbers.len())
+    say(numbers.len())
 }
 
 fn main() {
@@ -11,5 +11,5 @@ fn main() {
         }
         numbers.push(1)
     }
-    print(numbers.len())
+    say(numbers.len())
 }

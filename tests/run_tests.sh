@@ -120,6 +120,7 @@ expect_no_program() {
     fi
 }
 
+expect_run tests/ok_own_print.ars $'hello\nhello\n42\ntrue'
 expect_run tests/ok_borrow.ars $'42\ndone'
 expect_run tests/ok_pipe_spawn.ars $'7\n4096'
 expect_run tests/ok_gen_ref.ars $'10\n10\n10'
@@ -261,6 +262,7 @@ expect_err tests/err_reference_same_call.ars "refers to 'numbers', which was mov
 expect_err tests/err_reference_stored_by_function.ars "refers to 'numbers', which was moved at line"
 expect_err tests/err_reference_struct_text.ars "'reference' refers to 'person', which was moved at line"
 expect_err tests/err_push_after_move.ars "use of moved variable 'numbers'"
+expect_err tests/err_print.ars "undefined function 'print'; use 'say'"
 expect_err tests/err_missing_return.ars "function 'size' can end without returning a value"
 expect_err tests/err_missing_return_loop.ars "can end without returning a value"
 expect_err tests/err_missing_return_after_loop.ars "function 'find' can end without returning a value"
@@ -428,12 +430,12 @@ expect_too_long() {
     fi
     rm -f "$file"
 }
-expect_too_long "sum" "print(1" "+1" ")" "expression is too long"
-expect_too_long "not" "print(" "!" "true)" "expression is too long"
-expect_too_long "index" "print(x" "[0]" ")" "expression is too long"
+expect_too_long "sum" "say(1" "+1" ")" "expression is too long"
+expect_too_long "not" "say(" "!" "true)" "expression is too long"
+expect_too_long "index" "say(x" "[0]" ")" "expression is too long"
 expect_too_long "list type" "let x = " "[]" "int()" "expression is too long"
 expect_too_long "else if" "if false { }" " else if false { }" "" "too many 'else if' branches"
-expect_too_long "brackets" "print(" "(" "1)" "maximum nesting depth exceeded"
+expect_too_long "brackets" "say(" "(" "1)" "maximum nesting depth exceeded"
 
 # A program that the system stops is reported
 printf '#!/bin/sh\nkill -9 $$\n' > tests/.tmp/killed_cc

@@ -8,7 +8,7 @@ fn main() {
         var b = []int()
         b.push(2)
         h = H { r: read b }
-        print(h.r[0])
+        say(h.r[0])
     }
-    print(h.r[0])
+    say(h.r[0])
 }

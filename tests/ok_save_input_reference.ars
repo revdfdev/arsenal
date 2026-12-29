@@ -18,7 +18,7 @@ fn hold(numbers: []int, early: bool) -> int {
 
 fn give_back(numbers: []int) -> []int {
     let reference = read numbers
-    print(reference.len())
+    say(reference.len())
     return numbers
 }
 
@@ -28,17 +28,17 @@ fn plain(count: int, flag: bool, text: str, point: Point, person: Person) {
     let text_reference = read text
     let point_reference = read point
     let person_reference = read person
-    print(count_reference)
-    print(flag_reference)
-    print(text_reference)
-    print(point_reference.size)
-    print(person_reference.name)
-    print(text + person.name)
+    say(count_reference)
+    say(flag_reference)
+    say(text_reference)
+    say(point_reference.size)
+    say(person_reference.name)
+    say(text + person.name)
 }
 
 fn text_only(text: str) -> str {
     let reference = read text
-    print(reference.len())
+    say(reference.len())
     return text
 }
 
@@ -63,25 +63,25 @@ fn main() {
     let shared = pipe(int, 2)
     send_twice(shared)
     let first_taken = shared.take() else err {
-        print(err)
+        say(err)
         return
     }
     let second_taken = shared.take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(first_taken + second_taken)
-    print(first(make(4)))
-    print(hold(make(5), true) + hold(make(5), false))
+    say(first_taken + second_taken)
+    say(first(make(4)))
+    say(hold(make(5), true) + hold(make(5), false))
     let returned = give_back(make(6))
-    print(returned[0])
+    say(returned[0])
     plain(1, true, "a" + "b", Point { size: 2 }, Person { name: "c" + "d" })
-    print(text_only("e" + "f"))
+    say(text_only("e" + "f"))
     let results = pipe(int, 1)
     spawn work(make(8), results)
     let taken = results.take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(taken)
+    say(taken)
 }

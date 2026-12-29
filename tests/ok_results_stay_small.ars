@@ -29,5 +29,5 @@ fn main() {
         basket().items.push(1)
         round = round + 1
     }
-    print(total)
+    say(total)
 }

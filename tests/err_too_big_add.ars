@@ -3,6 +3,6 @@ fn largest() -> int {
 }
 
 fn main() {
-    print("before")
-    print(largest() + 1)
+    say("before")
+    say(largest() + 1)
 }

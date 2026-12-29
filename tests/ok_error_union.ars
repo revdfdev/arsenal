@@ -17,18 +17,18 @@ fn divide_twice(a: int, b: int, c: int) -> int! {
 
 fn run_case(a: int, b: int) {
     let v = divide(a, b) else err {
-        print(err)
+        say(err)
         return
     }
-    print(v)
+    say(v)
 }
 
 fn main() {
     run_case(20, 4)
     run_case(10, 0)
     let q = divide_twice(100, 5, 4) else err {
-        print(err)
+        say(err)
         return
     }
-    print(q)
+    say(q)
 }

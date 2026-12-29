@@ -6,5 +6,5 @@ fn main() {
     var rows = [][]int()
     rows.push([]int())
     var row = []int()
-    print(row[count(row)])
+    say(row[count(row)])
 }

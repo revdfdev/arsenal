@@ -6,15 +6,15 @@ fn main() {
     let queue = pipe(int, 1)
     let shared = queue
     let other = pipe(int, 1)
-    print(queue == shared)
-    print(queue == other)
-    print(queue != other)
-    print(same(read queue, read shared))
-    print(same(read queue, read other))
+    say(queue == shared)
+    say(queue == other)
+    say(queue != other)
+    say(same(read queue, read shared))
+    say(same(read queue, read other))
     let saved = read queue
     let saved_shared = read shared
     let saved_other = read other
-    print(saved == saved_shared)
-    print(saved == saved_other)
-    print(saved == queue)
+    say(saved == saved_shared)
+    say(saved == saved_other)
+    say(saved == queue)
 }

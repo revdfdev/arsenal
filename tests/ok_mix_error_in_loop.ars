@@ -15,5 +15,5 @@ fn main() {
         s = s + g(i)
         i = i + 1
     }
-    print(s)
+    say(s)
 }

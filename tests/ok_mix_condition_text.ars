@@ -10,5 +10,5 @@ fn mk(n: str) -> P {
 fn main() {
     var i = 0
     for mk("a").tags[0] + "z" == "a!z" && i < 3 { i = i + 1 }
-    print(i)
+    say(i)
 }

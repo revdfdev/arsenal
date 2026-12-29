@@ -12,5 +12,5 @@ fn main() {
     let box = Box { numbers: numbers }
     let first = take_numbers(read box)
     let second = take_numbers(read box)
-    print(first[0] + second[0])
+    say(first[0] + second[0])
 }

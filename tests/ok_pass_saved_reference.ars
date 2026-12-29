@@ -28,17 +28,17 @@ fn forward(numbers: read []int) -> int {
 fn main() {
     var numbers = []int()
     let writer = write numbers
-    print(add(writer, 1))
-    print(add(write writer, 2))
+    say(add(writer, 1))
+    say(add(write writer, 2))
     let reader = read numbers
-    print(size(reader))
+    say(size(reader))
     let holder = Holder { reference: read numbers }
-    print(size(holder.reference))
-    print(size(same(read numbers)))
-    print(both(reader, add(writer, 3)))
-    print(forward(reader))
+    say(size(holder.reference))
+    say(size(same(read numbers)))
+    say(both(reader, add(writer, 3)))
+    say(forward(reader))
     let text = "a" + "b"
     let text_reference = read text
-    print(length(text_reference))
-    defer print(size(reader))
+    say(length(text_reference))
+    defer say(size(reader))
 }

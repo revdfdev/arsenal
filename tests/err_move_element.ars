@@ -8,5 +8,5 @@ fn main() {
     var boxes = []Box()
     boxes.push(Box { numbers: numbers })
     let box = boxes[0]
-    print(box.numbers[0])
+    say(box.numbers[0])
 }

@@ -10,11 +10,11 @@ fn take_closed() -> Conn! {
 }
 
 fn main() {
-    print(file_exists("/proc/self/fd/0"))
+    say(file_exists("/proc/self/fd/0"))
     let connection = take_closed() else err {
-        print(err)
-        print(file_exists("/proc/self/fd/0"))
+        say(err)
+        say(file_exists("/proc/self/fd/0"))
         return
     }
-    print(connection.numbers.len())
+    say(connection.numbers.len())
 }

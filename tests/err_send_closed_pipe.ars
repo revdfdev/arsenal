@@ -3,10 +3,10 @@ fn main() {
     line.send(1)
     line.close()
     let taken = line.take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(taken)
+    say(taken)
     line.send(2)
-    print("not reached")
+    say("not reached")
 }

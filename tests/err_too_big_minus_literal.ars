@@ -1,4 +1,4 @@
 fn main() {
-    print("before")
-    print(-(-9223372036854775808))
+    say("before")
+    say(-(-9223372036854775808))
 }

@@ -3,7 +3,7 @@ struct Job {
 }
 
 fn run_job(read j: Job) {
-    print(j.id)
+    say(j.id)
 }
 
 fn main() {

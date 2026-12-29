@@ -5,11 +5,11 @@ struct Chunk {
 
 fn worker(p: pipe Chunk) {
     let c = p.take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(c.id)
-    print(c.size)
+    say(c.id)
+    say(c.size)
 }
 
 fn main() {

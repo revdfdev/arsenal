@@ -75,23 +75,23 @@ fn new_log(path: str) -> Log {
 fn main() {
     let path = "tests/.tmp/ars_container_cleanup.txt"
     if !write_file(path, "x") {
-        print("failed")
+        say("failed")
     }
     let listener = tcp_listen("127.0.0.1", 19879) else err {
-        print(err)
+        say(err)
         return
     }
     var rounds = 0
     for rounds < 300 {
         let one_left = round(path, read listener) else err {
-            print(err)
+            say(err)
             return
         }
         new_log(path)
         rounds = rounds + 1
     }
-    print(rounds)
+    say(rounds)
     if !remove_file(path) {
-        print("failed")
+        say("failed")
     }
 }

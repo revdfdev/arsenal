@@ -10,5 +10,5 @@ fn make_box() -> Box {
 
 fn main() {
     let box = make_box()
-    print(box.numbers[0])
+    say(box.numbers[0])
 }

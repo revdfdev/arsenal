@@ -11,6 +11,6 @@ fn main() {
     let start = []int()
     var holder = Holder { reference: read start }
     let returned = keep(write holder)
-    print(returned[0])
-    print(holder.reference.len())
+    say(returned[0])
+    say(holder.reference.len())
 }

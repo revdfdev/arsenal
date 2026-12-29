@@ -5,12 +5,12 @@ fn main() {
     spawn close_later(line, ready)
     ready.send(1)
     line.send("sec" + "ond")
-    print("not reached")
+    say("not reached")
 }
 
 fn close_later(line: pipe str, ready: pipe int) {
     let taken = ready.take() else err {
-        print(err)
+        say(err)
         return
     }
     line.close()

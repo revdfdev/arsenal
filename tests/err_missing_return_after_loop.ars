@@ -6,5 +6,5 @@ fn find(limit: int) -> int {
 }
 
 fn main() {
-    print(find(0))
+    say(find(0))
 }

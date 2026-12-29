@@ -14,7 +14,7 @@ fn main() {
     xs.push(20)
     xs.push(30)
     xs[1] = 25
-    print(xs.len())
-    print(xs[1])
-    print(sum_list(read xs))
+    say(xs.len())
+    say(xs[1])
+    say(sum_list(read xs))
 }

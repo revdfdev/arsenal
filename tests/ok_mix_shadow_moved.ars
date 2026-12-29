@@ -5,7 +5,7 @@ fn main() {
     if true {
         var x = []int()
         x.push(1)
-        print(eat(x))
+        say(eat(x))
     }
-    print(eat(x))
+    say(eat(x))
 }

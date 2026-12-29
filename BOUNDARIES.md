@@ -12,7 +12,7 @@ This is the only promise Arsenal makes. A feature that weakens it does not go in
 
 No way to use freed or out-of-bounds memory is known today. These mistakes still pass without an error. The tests do not cover everything, so there may be more.
 
-- **Functions named like built-in ones:** a program may define its own `print` or `write_file`, but calls go to the built-in one without a word. If the two take a different number of inputs, the compiler can crash.
+- **Functions named like built-in ones:** a program may define its own `say` or `write_file`, but calls go to the built-in one without a word. If the two take a different number of inputs, the compiler can crash.
 - **Some tasks waiting forever:** if a task waits on a pipe that nobody will use again while another task keeps running, nothing reports it.
 
 ## Frozen Syntax Decisions

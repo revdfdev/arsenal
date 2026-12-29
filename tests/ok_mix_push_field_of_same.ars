@@ -12,5 +12,5 @@ fn main() {
     p.tags.push(p.name)
     p.tags.push(p.tags[0])
     p.tags[0] = p.tags[1] + p.tags[2]
-    print(p.tags[0])
+    say(p.tags[0])
 }

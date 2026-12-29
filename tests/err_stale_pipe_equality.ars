@@ -6,5 +6,5 @@ fn dangling() -> read pipe int {
 fn main() {
     let queue = pipe(int, 1)
     let stale = dangling()
-    print(stale == queue)
+    say(stale == queue)
 }

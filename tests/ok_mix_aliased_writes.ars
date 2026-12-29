@@ -9,5 +9,5 @@ fn main() {
     x.push("a" + "b")
     let r = write x
     both(r, r)
-    print(x[0] + x[1] + x[2])
+    say(x[0] + x[1] + x[2])
 }

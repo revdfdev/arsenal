@@ -19,27 +19,27 @@ fn open_log(path: str) -> file! {
 
 fn main() {
     let counts = make_map()
-    print(counts.has("a"))
+    say(counts.has("a"))
     let output = make_pipe()
     let taken = output.take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(taken)
+    say(taken)
     let path = "tests/.tmp/ars_return_owned.txt"
     if !write_file(path, "line") {
-        print("failed")
+        say("failed")
     }
     let log = open_log(path) else err {
-        print(err)
+        say(err)
         return
     }
     let line = log.read_line() else err {
-        print(err)
+        say(err)
         return
     }
-    print(line)
+    say(line)
     if !remove_file(path) {
-        print("failed")
+        say("failed")
     }
 }

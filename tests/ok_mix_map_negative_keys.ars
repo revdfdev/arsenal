@@ -4,5 +4,5 @@ fn main() {
     x.set(-9223372036854775808, 6)
     x.set(9223372036854775807, 7)
     let a = x.get(-9223372036854775808) else e { return }
-    print(a + x.len())
+    say(a + x.len())
 }

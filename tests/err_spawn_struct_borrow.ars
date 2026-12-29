@@ -7,7 +7,7 @@ struct Holder {
 }
 
 fn worker(h: Holder) {
-    print(h.r.val)
+    say(h.r.val)
 }
 
 fn main() {

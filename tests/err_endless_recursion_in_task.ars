@@ -9,12 +9,12 @@ fn work(results: pipe int) {
 }
 
 fn main() {
-    print("before")
+    say("before")
     let results = pipe(int, 1)
     spawn work(results)
     let taken = results.take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(taken)
+    say(taken)
 }

@@ -9,7 +9,7 @@ fn consume(numbers: []int) -> int {
 }
 
 fn show(numbers: read []int) {
-    print(numbers.len())
+    say(numbers.len())
 }
 
 fn same(numbers: read []int) -> read []int {
@@ -19,6 +19,6 @@ fn same(numbers: read []int) -> read []int {
 fn main() {
     let numbers = make_numbers()
     let reference = same(read numbers)
-    print(consume(numbers))
-    print(reference.len())
+    say(consume(numbers))
+    say(reference.len())
 }

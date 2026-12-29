@@ -1,7 +1,7 @@
 fn main() {
     var f = open_file("tests/.tmp/mix_t1.txt", "w") else e { return }
-    print(f.write("x"))
+    say(f.write("x"))
     f.close()
     f.close()
-    print(f.write("y"))
+    say(f.write("y"))
 }

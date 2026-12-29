@@ -13,6 +13,6 @@ fn main() {
     var t = T { team: "t", people: ps }
     t.people[0] = mk(t.people[0].name + t.team)
     t = T { team: t.people[0].name, people: []P() }
-    print(t.team)
-    print(t.people.len())
+    say(t.team)
+    say(t.people.len())
 }

@@ -14,8 +14,8 @@ fn team() -> T {
 }
 
 fn main() {
-    print(team().people[0].tags[0] + team().team)
-    print(team().people[0].tags.len() + team().people.len())
+    say(team().people[0].tags[0] + team().team)
+    say(team().people[0].tags.len() + team().people.len())
     let n = team().people[0].name
-    print(n)
+    say(n)
 }

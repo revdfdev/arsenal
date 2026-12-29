@@ -10,7 +10,7 @@ fn mk(n: str) -> P {
 fn main() {
     var p = mk("m")
     p = P { name: p.tags[0] + p.name, tags: []str() }
-    print(p.name)
+    say(p.name)
     p.tags = []str()
-    print(p.tags.len())
+    say(p.tags.len())
 }

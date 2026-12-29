@@ -11,11 +11,11 @@ fn list_of(count: int) -> []int {
 }
 
 fn show(count: int, box: Box) {
-    print(count * 10 + box.items.len())
+    say(count * 10 + box.items.len())
 }
 
 fn noted(value: int) -> int {
-    print(value)
+    say(value)
     return value
 }
 
@@ -23,12 +23,12 @@ fn main() {
     var people = map[str]Person()
     let person = Person { name: "a" + "nn", tags: []int() }
     people.set(person.name, person)
-    print(people.has("ann"))
+    say(people.has("ann"))
 
     var boxes = map[int]Box()
     let two = list_of(2)
     boxes.set(two.len(), Box { items: two })
-    print(boxes.has(2))
+    say(boxes.has(2))
 
     let three = list_of(3)
     show(three.len(), Box { items: three })
@@ -36,10 +36,10 @@ fn main() {
     show(four[3], Box { items: four })
     let one = list_of(1)
     let shelf = Shelf { count: one.len(), box: Box { items: one } }
-    print(shelf.count)
+    say(shelf.count)
 
     var rows = [][]int()
     rows.push(list_of(1))
     rows.push(list_of(2))
-    print(rows[noted(1)][noted(0) + 1])
+    say(rows[noted(1)][noted(0) + 1])
 }

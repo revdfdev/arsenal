@@ -6,7 +6,7 @@ fn main() {
         a.push(i)
         i = i + 1
     }
-    print(r[999])
+    say(r[999])
     a = []int()
-    print(r.len())
+    say(r.len())
 }

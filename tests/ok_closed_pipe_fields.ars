@@ -20,25 +20,25 @@ fn numbers() {
     queue.send(0)
     queue.close()
     let sent = queue.take() else err {
-        print("lost")
+        say("lost")
         return
     }
-    print(sent)
+    say(sent)
     let more = queue.take() else err {
-        print("int: " + err)
+        say("int: " + err)
         return
     }
-    print(more)
+    say(more)
 }
 
 fn bools() {
     let queue = pipe(bool, 1)
     queue.close()
     let value = queue.take() else err {
-        print("bool: " + err)
+        say("bool: " + err)
         return
     }
-    print(value)
+    say(value)
 }
 
 fn texts() {
@@ -46,52 +46,52 @@ fn texts() {
     queue.send("e" + "f")
     queue.close()
     let sent = queue.take() else err {
-        print("lost")
+        say("lost")
         return
     }
-    print(sent)
+    say(sent)
     let more = queue.take() else err {
-        print("str: " + err)
+        say("str: " + err)
         return
     }
-    print(more)
+    say(more)
 }
 
 fn lists() {
     let queue = pipe([]int, 1)
     queue.close()
     let value = queue.take() else err {
-        print("list: " + err)
+        say("list: " + err)
         return
     }
-    print(value.len())
+    say(value.len())
 }
 
 fn maps() {
     let queue = pipe(map[str]str, 1)
     queue.close()
     let value = queue.take() else err {
-        print("map: " + err)
+        say("map: " + err)
         return
     }
-    print(value.len())
+    say(value.len())
 }
 
 fn sockets() {
     let queue = pipe(sock, 1)
     queue.close()
     let value = queue.take() else err {
-        print("sock: " + err)
+        say("sock: " + err)
         return
     }
-    print(value.write("x"))
+    say(value.write("x"))
 }
 
 fn pipes() {
     let queue = pipe(pipe int, 1)
     queue.close()
     let value = queue.take() else err {
-        print("pipe: " + err)
+        say("pipe: " + err)
         return
     }
     value.send(1)
@@ -101,10 +101,10 @@ fn points() {
     let queue = pipe(Point, 1)
     queue.close()
     let value = queue.take() else err {
-        print("struct: " + err)
+        say("struct: " + err)
         return
     }
-    print(value.size)
+    say(value.size)
 }
 
 fn inners() {
@@ -112,17 +112,17 @@ fn inners() {
     queue.send(make_inner(10))
     queue.close()
     var sent = queue.take() else err {
-        print("lost")
+        say("lost")
         return
     }
     sent.numbers.push(11)
-    print(sent.numbers[0] + sent.numbers[1])
-    print(sent.label)
+    say(sent.numbers[0] + sent.numbers[1])
+    say(sent.label)
     let more = queue.take() else err {
-        print("owning struct: " + err)
+        say("owning struct: " + err)
         return
     }
-    print(more.label)
+    say(more.label)
 }
 
 fn wait_for_end(queue: pipe int, result: pipe str) {
@@ -130,7 +130,7 @@ fn wait_for_end(queue: pipe int, result: pipe str) {
         result.send("while waiting: " + err)
         return
     }
-    print(value)
+    say(value)
 }
 
 fn main() {
@@ -149,8 +149,8 @@ fn main() {
     spawn wait_for_end(queue, result)
     queue.close()
     let answer = result.take() else err {
-        print("lost")
+        say("lost")
         return
     }
-    print(answer)
+    say(answer)
 }

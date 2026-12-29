@@ -3,7 +3,7 @@ fn open_some() -> bool {
     var count = 0
     for count < 3 {
         let log = open_file("tests/.tmp/list_file.txt", "w") else err {
-            print(err)
+            say(err)
             return false
         }
         logs.push(log)
@@ -20,5 +20,5 @@ fn main() {
         }
         round = round + 1
     }
-    print(round)
+    say(round)
 }

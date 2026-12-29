@@ -10,7 +10,7 @@ fn keep(number: read int) -> int {
 }
 
 fn show(box: read Box) {
-    print(box.count)
+    say(box.count)
 }
 
 fn main() {
@@ -19,7 +19,7 @@ fn main() {
     numbers.push(10)
     numbers.push(20)
     numbers[keep(read one)] = 30
-    print(numbers[keep(read one)])
+    say(numbers[keep(read one)])
     let line = pipe(int, keep(read one) + 1)
     line.send(5)
     line.send(6)
@@ -33,5 +33,5 @@ fn main() {
     show(read second)
     let number = read one
     let again = read number
-    print(again == 1)
+    say(again == 1)
 }

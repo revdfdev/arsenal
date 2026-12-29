@@ -9,5 +9,5 @@ fn dangling() -> read Counter {
 
 fn main() {
     let r = dangling()
-    print(r.val)
+    say(r.val)
 }

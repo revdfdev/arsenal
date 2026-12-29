@@ -11,5 +11,5 @@ fn count(n: int, depth: int) -> int {
 }
 
 fn main() {
-    print(count(1, 28))
+    say(count(1, 28))
 }

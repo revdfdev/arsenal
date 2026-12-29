@@ -9,7 +9,7 @@ fn consume(numbers: []int) -> int {
 }
 
 fn show(numbers: read []int) {
-    print(numbers.len())
+    say(numbers.len())
 }
 
 fn main() {
@@ -23,6 +23,6 @@ fn main() {
         second = read numbers
         round = round + 1
     }
-    print(consume(numbers))
-    print(first.len())
+    say(consume(numbers))
+    say(first.len())
 }

@@ -1,9 +1,9 @@
 fn main() {
     var log = open_file("/dev/full", "w") else err {
-        print(err)
+        say(err)
         return
     }
-    print(log.write("this never reaches the disk"))
+    say(log.write("this never reaches the disk"))
     log.close()
-    print("not reached")
+    say("not reached")
 }

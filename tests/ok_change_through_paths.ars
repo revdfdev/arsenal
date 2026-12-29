@@ -25,19 +25,19 @@ fn main() {
     var shop = Shop { basket: make_basket(), ages: map[str]int() }
     shop.basket.items.push(1)
     add(write shop)
-    print(shop.basket.items.len())
-    print(shop.basket.items[0])
-    print(shop.ages.del("ann"))
+    say(shop.basket.items.len())
+    say(shop.basket.items[0])
+    say(shop.ages.del("ann"))
     var rows = [][]int()
     rows.push([]int())
     rows[0].push(3)
     rows[0][0] = 4
-    print(rows[0][0])
+    say(rows[0][0])
     var items = []int()
     let window = Window { items: write items }
     window.items.push(6)
     add_through(read window)
     same(write items).push(7)
-    print(items.len())
-    print(items[0])
+    say(items.len())
+    say(items[0])
 }

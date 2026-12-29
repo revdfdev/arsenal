@@ -1,5 +1,5 @@
 fn work(files: []file) {
-    print(files.len())
+    say(files.len())
 }
 
 fn main() {

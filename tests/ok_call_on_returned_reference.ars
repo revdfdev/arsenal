@@ -10,19 +10,19 @@ fn main() {
     let queue = pipe(int, 2)
     same_queue(read queue).send(4)
     let taken = same_queue(read queue).take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(taken)
+    say(taken)
     var numbers = []int()
     same_numbers(write numbers).push(5)
-    print(same_numbers(write numbers)[0])
-    print(numbers.len())
+    say(same_numbers(write numbers)[0])
+    say(numbers.len())
 
     same_queue(read queue).close()
     let taken_2 = queue.take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(taken_2)
+    say(taken_2)
 }

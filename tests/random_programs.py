@@ -367,7 +367,7 @@ class Maker:
                 self.write(f"{name}.push({text})")
                 self.entry(name)[1].append(value)
                 return
-            self.write(f"print({text})")
+            self.write(f"say({text})")
             self.show(value)
         elif pick == 1:
             text, value = self.text(3)
@@ -376,7 +376,7 @@ class Maker:
                 self.write(f"{name}.name = {text}")
                 self.entry(name)[1]["name"] = value
                 return
-            self.write(f"print({text})")
+            self.write(f"say({text})")
             self.show(value)
         elif pick == 2:
             text, value = self.item(3)
@@ -395,7 +395,7 @@ class Maker:
                     self.write(f"same(write {name}).items.push({text})")
                     items.append(value)
                 return
-            self.write(f"print(eat_item({text}))")
+            self.write(f"say(eat_item({text}))")
             self.show(value["name"] + value["tags"][0])
         elif pick == 3:
             name = self.find("map", True)
@@ -413,7 +413,7 @@ class Maker:
                 if self.rng.random() < .5 and values:
                     known = self.rng.choice(sorted(values))
                     key = f'"{known}"', known
-                self.write(f"print({name}.del({key[0]}))")
+                self.write(f"say({name}.del({key[0]}))")
                 self.show(values.pop(key[1], None) is not None)
         elif pick == 5:
             name = self.find("texts", True)
@@ -435,7 +435,7 @@ class Maker:
 
     def print_value(self):
         text, value = self.rng.choice([self.number, self.text])(4)
-        self.write(f"print({text})")
+        self.write(f"say({text})")
         self.show(value)
 
     def handle_error(self):
@@ -446,7 +446,7 @@ class Maker:
         if value % 3 == 0:
             text, value = f"({text} + 1)", value + 1
         self.write(f"let {name} = small({text}) else err {{")
-        self.write("    print(err)")
+        self.write("    say(err)")
         self.write("    return")
         self.write("}")
         self.scopes[-1][name] = ["int", value, False, False]
@@ -454,7 +454,7 @@ class Maker:
     def later(self):
         name = self.find("str")
         if name:
-            self.write(f"defer print({name})")
+            self.write(f"defer say({name})")
             self.defers[-1].append((name, self.entry(name)))
 
     def run_defers(self):
@@ -520,20 +520,20 @@ class Maker:
             if gone:
                 continue
             if kind in ("int", "str"):
-                self.write(f"print({name})")
+                self.write(f"say({name})")
                 self.show(value)
             elif kind == "texts":
                 for index, text in enumerate(value):
-                    self.write(f"print({name}[{index}])")
+                    self.write(f"say({name}[{index}])")
                     self.show(text)
             elif kind == "item":
-                self.write(f"print({name}.name + {name}.tags[{len(value['tags']) - 1}])")
+                self.write(f"say({name}.name + {name}.tags[{len(value['tags']) - 1}])")
                 self.show(value["name"] + value["tags"][-1])
             elif kind == "shelf":
-                self.write(f"print({name}.label + {name}.items[{len(value['items']) - 1}].name)")
+                self.write(f"say({name}.label + {name}.items[{len(value['items']) - 1}].name)")
                 self.show(value["label"] + value["items"][-1]["name"])
             else:
-                self.write(f"print({name}.len())")
+                self.write(f"say({name}.len())")
                 self.show(len(value))
         self.run_defers()
 

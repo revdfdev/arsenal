@@ -3,6 +3,6 @@ fn main() {
     xs.push(11)
     xs.push(22)
     let r = read xs
-    print(r.len())
-    print(r[1])
+    say(r.len())
+    say(r[1])
 }

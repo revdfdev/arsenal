@@ -5,6 +5,6 @@ fn main() {
     let t = a
     a = b
     b = t
-    print(a.len())
-    print(b.len())
+    say(a.len())
+    say(b.len())
 }

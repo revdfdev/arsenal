@@ -10,11 +10,11 @@ fn main() {
     let start = []int()
     var holder = Holder { reference: read start }
     let returned = keep(write holder)
-    print(returned.len())
+    say(returned.len())
     // This list takes the slot that 'keep' gave back.
     var newer = []int()
     newer.push(7)
     let newer_reference = read newer
-    print(newer_reference[0])
-    print(holder.reference[0])
+    say(newer_reference[0])
+    say(holder.reference[0])
 }

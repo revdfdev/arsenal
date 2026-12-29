@@ -12,5 +12,5 @@ fn f(a: str, b: P, c: str) -> str { return a + b.name + c }
 fn main() {
     let p = mk("m")
     let q = mk("n")
-    print(f(p.name + q.name, p, q.tags[0]))
+    say(f(p.name + q.name, p, q.tags[0]))
 }

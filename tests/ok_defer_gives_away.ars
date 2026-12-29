@@ -1,5 +1,5 @@
 fn consume(numbers: []int) {
-    print(numbers.len())
+    say(numbers.len())
 }
 
 fn work(early: bool) {

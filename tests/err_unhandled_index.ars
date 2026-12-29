@@ -22,5 +22,5 @@ fn number(ok: bool) -> int! {
 fn main() {
     var xs = []int()
     xs.push(1)
-    print(xs[number(false)])
+    say(xs[number(false)])
 }

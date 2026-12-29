@@ -14,5 +14,5 @@ fn main() {
     let p = mk("abc")
     spawn w(p, o)
     let n = o.take() else e { return }
-    print(n)
+    say(n)
 }

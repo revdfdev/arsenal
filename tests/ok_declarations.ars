@@ -18,25 +18,25 @@ fn main() {
     outer.items.push(make(5))
     var alone = make(6)
     alone.char = 7
-    print(alone.char)
-    print(outer.items[0].double)
-    print(outer.items[0].NULL.len())
-    print(outer.items[0]._Bool)
-    print(make(3).double)
+    say(alone.char)
+    say(outer.items[0].double)
+    say(outer.items[0].NULL.len())
+    say(outer.items[0]._Bool)
+    say(make(3).double)
     let queue = pipe(Outer, 1)
     queue.send(outer)
     let taken = queue.take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(taken.inner.NULL.len())
+    say(taken.inner.NULL.len())
     var nothings = []Nothing()
     nothings.push(Nothing { })
-    print(nothings.len())
+    say(nothings.len())
     let holder = Holder { nothing: Nothing { }, count: 4 }
-    print(holder.count)
+    say(holder.count)
     let while_ = make(8)
-    print(register(read while_))
-    print(-9223372036854775808)
-    print(-9223372036854775808 + 1)
+    say(register(read while_))
+    say(-9223372036854775808)
+    say(-9223372036854775808 + 1)
 }

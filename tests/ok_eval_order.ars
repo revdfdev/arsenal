@@ -46,7 +46,7 @@ fn fill(values: write []int) -> int {
 
 fn next(queue: pipe int) -> int {
     let number = queue.take() else err {
-        print(err)
+        say(err)
         return 0
     }
     return number
@@ -54,34 +54,34 @@ fn next(queue: pipe int) -> int {
 
 fn main() {
     let box = make_box()
-    print(sum(box.numbers.len(), box))
+    say(sum(box.numbers.len(), box))
 
     let other_box = make_box()
     let pair = Pair { first: other_box.numbers[0], box: other_box }
-    print(pair.first)
+    say(pair.first)
 
     let queue = pipe(int, 2)
     queue.send(10)
     queue.send(3)
-    print(sub(next(queue), next(queue)))
+    say(sub(next(queue), next(queue)))
     queue.send(10)
     queue.send(3)
-    print(next(queue) - next(queue))
+    say(next(queue) - next(queue))
 
     var values = []int()
-    print(values.len() * 10 + bump(write values))
+    say(values.len() * 10 + bump(write values))
 
     var grown = []Box()
     grown.push(make_box())
     grown[0].numbers.push(grow(write grown))
-    print(grown[0].numbers.len())
+    say(grown[0].numbers.len())
 
     var indexed = []Box()
     indexed.push(make_box())
-    print(indexed[0].numbers[grow(write indexed)])
+    say(indexed[0].numbers[grow(write indexed)])
 
     var filled = []int()
     filled.push(1)
     filled[0] = fill(write filled)
-    print(filled[0])
+    say(filled[0])
 }

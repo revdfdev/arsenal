@@ -8,5 +8,5 @@ fn size(numbers: read []int) -> int {
 }
 
 fn main() {
-    print(size(dangling()))
+    say(size(dangling()))
 }

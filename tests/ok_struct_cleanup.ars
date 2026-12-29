@@ -46,21 +46,21 @@ fn work(store: Store) {
 }
 
 fn main() {
-    print(consume(make_store(1)))
-    print(early(6))
+    say(consume(make_store(1)))
+    say(early(6))
 
     var items = make_items(2)
     items = make_items(3)
-    print(items.numbers[0])
+    say(items.numbers[0])
 
     var replacement = []int()
     replacement.push(4)
     items.numbers = replacement
-    print(items.numbers[0])
-    print(items.name)
+    say(items.numbers[0])
+    say(items.name)
 
     let reference = read items
-    print(reference.numbers[0])
+    say(reference.numbers[0])
 
     var round = 0
     for round < 3 {
@@ -69,23 +69,23 @@ fn main() {
         if round == 2 {
             continue
         }
-        print(store.items.numbers[0])
+        say(store.items.numbers[0])
     }
 
     let store = try_store(true) else err {
-        print(err)
+        say(err)
         return
     }
     let output = store.output
     spawn work(store)
     let taken = output.take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(taken)
+    say(taken)
     let none = try_store(false) else err {
-        print(err)
+        say(err)
         return
     }
-    print(consume(none))
+    say(consume(none))
 }

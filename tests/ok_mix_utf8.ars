@@ -1,5 +1,5 @@
 fn main() {
     let s = "é" + "漢"
-    print(s)
-    print(s.len())
+    say(s)
+    say(s.len())
 }

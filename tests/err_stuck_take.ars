@@ -1,9 +1,9 @@
 fn main() {
     let line = pipe(int, 1)
-    print("before")
+    say("before")
     let taken = line.take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(taken)
+    say(taken)
 }

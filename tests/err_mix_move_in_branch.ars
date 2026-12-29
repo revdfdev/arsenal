@@ -2,6 +2,6 @@ fn eat(x: []int) -> int { return x.len() }
 
 fn main() {
     var x = []int()
-    if x.len() == 0 { print(eat(x)) } else { x.push(1) }
-    print(x.len())
+    if x.len() == 0 { say(eat(x)) } else { x.push(1) }
+    say(x.len())
 }

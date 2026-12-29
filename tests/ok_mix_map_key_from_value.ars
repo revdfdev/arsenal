@@ -3,6 +3,6 @@ fn main() {
     var k = "a" + "b"
     x.set(k, k)
     k = "z" + "z"
-    print(x.has("ab"))
-    print(x.has(k))
+    say(x.has("ab"))
+    say(x.has(k))
 }

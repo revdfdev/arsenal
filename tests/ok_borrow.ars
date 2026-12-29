@@ -13,8 +13,8 @@ fn bump(write c: Counter) {
 fn main() {
     let mem = arena()
     var c = Counter { val: 41 }
-    defer print("done")
+    defer say("done")
     bump(write c)
     let v = read_val(read c)
-    print(v)
+    say(v)
 }

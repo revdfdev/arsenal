@@ -15,11 +15,11 @@ fn send_text(connection: read sock) -> bool {
 
 fn try_socket() -> bool {
     let listener = tcp_listen("127.0.0.1", 19878) else err {
-        print(err)
+        say(err)
         return false
     }
     let connection = tcp_connect("127.0.0.1", 19878) else err {
-        print(err)
+        say(err)
         return false
     }
     let saved = read connection
@@ -28,15 +28,15 @@ fn try_socket() -> bool {
 
 fn main() {
     var log = open_file("tests/.tmp/handle_reference.txt", "w") else err {
-        print(err)
+        say(err)
         return
     }
-    print(write_log(write log))
+    say(write_log(write log))
     log.close()
     let same_log = open_file("tests/.tmp/handle_reference.txt", "r") else err {
-        print(err)
+        say(err)
         return
     }
-    print(read_log(read same_log))
-    print(try_socket())
+    say(read_log(read same_log))
+    say(try_socket())
 }

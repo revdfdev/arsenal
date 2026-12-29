@@ -15,5 +15,5 @@ fn team() -> T {
 
 fn main() {
     let ps = team().people
-    print(ps.len())
+    say(ps.len())
 }

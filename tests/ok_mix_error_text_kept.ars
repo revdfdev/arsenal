@@ -14,12 +14,12 @@ fn f(p: P) -> int! {
 
 fn main() {
     let a = f(mk("bad")) else e {
-        print(e)
+        say(e)
         let b = f(mk("bad" + "")) else e {
-            print(e + "2")
+            say(e + "2")
             return
         }
         return
     }
-    print(a)
+    say(a)
 }

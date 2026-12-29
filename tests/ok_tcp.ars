@@ -1,16 +1,16 @@
 fn handle_conn(conn: sock) {
     defer conn.close()
     let msg = conn.read(1024) else err {
-        print(err)
+        say(err)
         return
     }
     if msg == "ping" {
         if !conn.write("pong") {
-            print("failed")
+            say("failed")
         }
     } else {
         if !conn.write("bad") {
-            print("failed")
+            say("failed")
         }
     }
 }
@@ -18,7 +18,7 @@ fn handle_conn(conn: sock) {
 fn server_once(listener: sock) {
     defer listener.close()
     let conn = listener.accept() else err {
-        print(err)
+        say(err)
         return
     }
     spawn handle_conn(conn)
@@ -26,20 +26,20 @@ fn server_once(listener: sock) {
 
 fn main() {
     let listener = tcp_listen("127.0.0.1", 19876) else err {
-        print(err)
+        say(err)
         return
     }
     spawn server_once(listener)
 
     let client = tcp_connect("127.0.0.1", 19876) else err {
-        print(err)
+        say(err)
         return
     }
     defer client.close()
-    print(client.write("ping"))
+    say(client.write("ping"))
     let reply = client.read(1024) else err {
-        print(err)
+        say(err)
         return
     }
-    print(reply)
+    say(reply)
 }

@@ -15,5 +15,5 @@ fn main() {
         }
         round = round + 1
     }
-    print(sum)
+    say(sum)
 }

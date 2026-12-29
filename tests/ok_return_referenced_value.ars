@@ -64,5 +64,5 @@ fn main() {
         sum = sum + round_of_calls()
         calls = calls + 1
     }
-    print(sum)
+    say(sum)
 }

@@ -15,7 +15,7 @@ fn main() {
     let r = read c
     let h = Holder { ref_val: read c }
     let id_r = identity_ref(read c)
-    print(r.val)
-    print(h.ref_val.val)
-    print(id_r.val)
+    say(r.val)
+    say(h.ref_val.val)
+    say(id_r.val)
 }

@@ -4,8 +4,8 @@ fn main() {
     var es = []E()
     es.push(E { })
     es.push(es[0])
-    print(es.len())
+    say(es.len())
     var x = map[str]E()
     x.set("a", es[1])
-    print(x.len())
+    say(x.len())
 }

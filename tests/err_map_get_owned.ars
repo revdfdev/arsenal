@@ -10,5 +10,5 @@ fn main() {
     let box = boxes.get("a") else err {
         return
     }
-    print(box.numbers[0])
+    say(box.numbers[0])
 }

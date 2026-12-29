@@ -9,7 +9,7 @@ fn consume(numbers: []int) -> int {
 }
 
 fn show(numbers: read []int) {
-    print(numbers.len())
+    say(numbers.len())
 }
 
 struct Holder { reference: read []int }
@@ -17,6 +17,6 @@ struct Holder { reference: read []int }
 fn main() {
     let numbers = make_numbers()
     let holder = Holder { reference: read numbers }
-    print(consume(numbers))
-    print(holder.reference.len())
+    say(consume(numbers))
+    say(holder.reference.len())
 }

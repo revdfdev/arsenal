@@ -11,5 +11,5 @@ fn main() {
         }
         n = v
     }
-    print(n)
+    say(n)
 }

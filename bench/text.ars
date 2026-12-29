@@ -11,5 +11,5 @@ fn main() {
         total = total + pair.len()
         i = i + 1
     }
-    print(total)
+    say(total)
 }

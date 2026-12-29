@@ -1,12 +1,12 @@
 fn consume(numbers: []int) {
-    print(numbers.len())
+    say(numbers.len())
 }
 
 fn main() {
     var numbers = []int()
     var round = 0
     for round < 3 {
-        print(numbers.len())
+        say(numbers.len())
         round = round + 1
         if round == 1 {
             consume(numbers)

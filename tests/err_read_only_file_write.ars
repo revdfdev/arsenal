@@ -1,7 +1,7 @@
 struct Log { output: file }
 
 fn note(log: read Log) {
-    print(log.output.write("hello"))
+    say(log.output.write("hello"))
 }
 
 fn main() {

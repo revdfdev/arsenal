@@ -11,5 +11,5 @@ fn main() {
     let o = pipe(P, 1)
     let p = mk("a")
     o.send(p)
-    print(p.name)
+    say(p.name)
 }

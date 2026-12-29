@@ -18,18 +18,18 @@ fn add(store: write Store) {
 
 fn ping() {
     let client = tcp_connect("127.0.0.1", 19877) else err {
-        print(err)
+        say(err)
         return
     }
     if !client.write("ping") {
-        print("failed")
+        say("failed")
     }
 }
 
 fn main() {
     let path = "tests/.tmp/ars_owned_in_place.txt"
     let log = open_file(path, "w") else err {
-        print(err)
+        say(err)
         return
     }
     var numbers = []int()
@@ -37,32 +37,32 @@ fn main() {
     var store = Store { numbers: numbers, counts: map[str]int(), log: log }
     store.counts.set("a", 1)
     add(write store)
-    print(total(read store))
-    print(store.log.write("hi"))
+    say(total(read store))
+    say(store.log.write("hi"))
     store.log.close()
-    print(read_file(path))
+    say(read_file(path))
     if !remove_file(path) {
-        print("failed")
+        say("failed")
     }
 
     var stores = []Store()
     stores.push(store)
-    print(stores[0].numbers[1])
+    say(stores[0].numbers[1])
 
     let listener = tcp_listen("127.0.0.1", 19877) else err {
-        print(err)
+        say(err)
         return
     }
     let server = Server { listener: listener }
     spawn ping()
     let connection = server.listener.accept() else err {
-        print(err)
+        say(err)
         return
     }
     let message = connection.read(16) else err {
-        print(err)
+        say(err)
         return
     }
-    print(message)
+    say(message)
     server.listener.close()
 }

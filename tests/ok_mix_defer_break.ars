@@ -1,9 +1,9 @@
 fn main() {
     for true {
         var s = "a" + "b"
-        defer print(s)
+        defer say(s)
         s = "c" + "d"
         break
     }
-    print(1)
+    say(1)
 }

@@ -5,6 +5,6 @@ fn down(depth: int, seen: []int) -> int {
 }
 
 fn main() {
-    print("before")
-    print(down(0, []int()))
+    say("before")
+    say(down(0, []int()))
 }

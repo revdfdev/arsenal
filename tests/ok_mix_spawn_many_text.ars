@@ -14,5 +14,5 @@ fn main() {
         n = n + s.len()
         i = i + 1
     }
-    print(n)
+    say(n)
 }

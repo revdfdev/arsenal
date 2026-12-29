@@ -1,6 +1,6 @@
 struct Room { memory: arena }
 fn work(value: Room) {
-    print(1)
+    say(1)
 }
 
 fn run(value: Room) {

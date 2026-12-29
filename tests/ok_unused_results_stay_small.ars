@@ -38,7 +38,7 @@ fn main() {
         round()
         rounds = rounds + 1
     }
-    print(rounds)
+    say(rounds)
     let done = pipe(int, 1)
     rounds = 0
     for rounds < 5000 {
@@ -47,10 +47,10 @@ fn main() {
         spawn make_text()
         spawn task(done)
         let one = done.take() else err {
-            print(err)
+            say(err)
             return
         }
         rounds = rounds + one
     }
-    print(rounds)
+    say(rounds)
 }

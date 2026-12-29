@@ -20,20 +20,20 @@ fn main() {
     spawn count_wrong(results, 2000000)
     spawn count_wrong(results, 3000000)
     let first_taken = results.take() else err {
-        print(err)
+        say(err)
         return
     }
     let second_taken = results.take() else err {
-        print(err)
+        say(err)
         return
     }
     let third_taken = results.take() else err {
-        print(err)
+        say(err)
         return
     }
     let fourth_taken = results.take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(first_taken + second_taken + third_taken + fourth_taken)
+    say(first_taken + second_taken + third_taken + fourth_taken)
 }

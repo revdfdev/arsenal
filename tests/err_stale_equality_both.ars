@@ -6,5 +6,5 @@ fn dangling() -> read int {
 fn main() {
     let number = 1
     let stale = dangling()
-    print(stale == stale)
+    say(stale == stale)
 }

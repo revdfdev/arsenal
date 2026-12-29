@@ -16,12 +16,12 @@ fn worker(xs: []int, out: pipe int) {
 fn main() {
     let a = build_list()
     let b = a
-    print(consume(b))
+    say(consume(b))
 
     var c = []int()
     c.push(1)
     c = build_list()
-    print(c[1])
+    say(c[1])
 
     var d = []int()
     d.push(100)
@@ -29,9 +29,9 @@ fn main() {
     let out = pipe(int)
     spawn worker(d, out)
     let taken = out.take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(taken)
+    say(taken)
     out.close()
 }

@@ -4,5 +4,5 @@ struct Node {
 }
 
 fn main() {
-    print(1)
+    say(1)
 }

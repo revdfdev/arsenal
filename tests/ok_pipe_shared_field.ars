@@ -16,13 +16,13 @@ fn main() {
     first.send(5)
     third.send(6)
     let taken = second.take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(taken)
+    say(taken)
     let taken_2 = fourth.take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(taken_2)
+    say(taken_2)
 }

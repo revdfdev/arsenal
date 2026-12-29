@@ -11,7 +11,7 @@ fn f(n: int) -> int {
     var i = 0
     for i < 10 {
         let p = mk("q")
-        defer print(p.tags.len())
+        defer say(p.tags.len())
         if i == n { return p.name.len() + i }
         i = i + 1
     }
@@ -19,5 +19,5 @@ fn f(n: int) -> int {
 }
 
 fn main() {
-    print(f(2))
+    say(f(2))
 }

@@ -10,13 +10,13 @@ fn main() {
     let line = pipe(int, 1)
     spawn send_one(line)
     let taken = line.take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(taken)
+    say(taken)
     let taken_2 = line.take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(taken_2)
+    say(taken_2)
 }

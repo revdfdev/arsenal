@@ -28,7 +28,7 @@ Arsenal does not claim to replace Rust, C, Zig, or Go.
 **The mistakes half:** not kept yet. These still pass without an error; [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise) has the details:
 
 - one task waiting forever on a pipe while others keep running
-- defining a function with the name of a built-in one, such as `print`: calls go to the built-in one, and some of these programs crash the compiler
+- defining a function with the name of a built-in one, such as `say`: calls go to the built-in one, and some of these programs crash the compiler
 
 **Speed against C**, with every check on. Measured on 2026-12-29 with GCC 13.3 on an Intel i5-4300M laptop, best of five runs. `make bench` repeats it, and the programs are in [bench/](bench/).
 
@@ -88,10 +88,10 @@ fn greet(name: str) -> str! {
 
 fn main() {
     let msg = greet("systems") else err {
-        print(err)
+        say(err)
         return
     }
-    print(msg)
+    say(msg)
 }
 ```
 
@@ -144,7 +144,7 @@ Passing a directory compiles all regular `*.ars` files inside it (sorted alphabe
 - Branching & loops: `if` / `else`, `while cond`, `for cond`, `for { ... }`, `break`, `continue`
 - Functions: `fn name(params) -> Type { ... }` (return type optional, defaults to `void`)
 - Scope exit: `defer call(...)` (runs on scope exit, `return`, `break`, and `continue`)
-- Output & errors: `print(expr)` (`int`, `bool`, `str`), `fail(msg)` (inside `-> T!` functions only)
+- Output & errors: `say(expr)` (`int`, `bool`, `str`), `fail(msg)` (inside `-> T!` functions only)
 
 ### Builtins & Methods
 - **Lists (`[]T`):** `[]T()`, `[]T(cap)`, `.push(val)`, `.len()`, `xs[i]`, `xs[i] = val` (runtime bounds-checked)

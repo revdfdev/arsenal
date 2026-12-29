@@ -5,10 +5,10 @@ struct Point {
 
 fn check_missing(read m: map[str]int) {
     let v = m.get("missing") else err {
-        print(err)
+        say(err)
         return
     }
-    print(v)
+    say(v)
 }
 
 fn main() {
@@ -16,23 +16,23 @@ fn main() {
     m.set("alpha", 10)
     m.set("beta", 20)
     m.set("alpha", 42)
-    print(m.len())
-    print(m.has("beta"))
+    say(m.len())
+    say(m.has("beta"))
     let a = m.get("alpha") else err {
-        print(err)
+        say(err)
         return
     }
-    print(a)
-    print(m.del("beta"))
-    print(m.has("beta"))
+    say(a)
+    say(m.del("beta"))
+    say(m.has("beta"))
     check_missing(read m)
 
     var pm = map[int]Point()
     let p = Point { x: 3, y: 4 }
     pm.set(7, p)
     let got = pm.get(7) else err {
-        print(err)
+        say(err)
         return
     }
-    print(got.x + got.y)
+    say(got.x + got.y)
 }

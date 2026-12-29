@@ -4,17 +4,17 @@ struct Report {
 
 fn save() {
     var log = open_file("/dev/full", "a") else err {
-        print(err)
+        say(err)
         return
     }
     if !log.write("closed by its owner") {
-        print("failed")
+        say("failed")
     }
     let report = Report { log: log }
-    print("saved")
+    say("saved")
 }
 
 fn main() {
     save()
-    print("not reached")
+    say("not reached")
 }

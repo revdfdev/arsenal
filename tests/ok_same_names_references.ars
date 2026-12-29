@@ -10,10 +10,10 @@ fn look(early: bool) {
     if early {
         let numbers = make_numbers(2)
         let reference = read numbers
-        print(reference[0])
+        say(reference[0])
         return
     }
-    print(reference[0])
+    say(reference[0])
 }
 
 fn main() {

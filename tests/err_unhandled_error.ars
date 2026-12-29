@@ -7,5 +7,5 @@ fn divide(a: int, b: int) -> int! {
 
 fn main() {
     let v = divide(10, 2)
-    print(v)
+    say(v)
 }

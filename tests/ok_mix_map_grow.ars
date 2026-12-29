@@ -10,7 +10,7 @@ fn main() {
         if i % 2 == 0 { x.del(i) }
         i = i + 1
     }
-    print(x.len())
-    print(x.has(501))
-    print(x.has(500))
+    say(x.len())
+    say(x.has(501))
+    say(x.has(500))
 }

@@ -1,5 +1,5 @@
 fn main() {
-    print(1)
+    say(1)
 }
 
 fn f() { main() }

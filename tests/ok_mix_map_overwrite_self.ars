@@ -5,6 +5,6 @@ fn main() {
     x.set("k", v + v)
     x.set(v, v)
     x.del("k")
-    print(v)
-    print(x.len())
+    say(v)
+    say(x.len())
 }

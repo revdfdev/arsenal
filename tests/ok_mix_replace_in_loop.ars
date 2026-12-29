@@ -14,5 +14,5 @@ fn main() {
         p = mk(p.name + "b")
         i = i + 1
     }
-    print(p.name + p.tags[0])
+    say(p.name + p.tags[0])
 }

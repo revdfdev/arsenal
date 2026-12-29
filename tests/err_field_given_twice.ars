@@ -3,5 +3,5 @@ struct Basket { apples: []int, pears: []int }
 fn main() {
     var basket = Basket { apples: []int(), apples: []int() }
     basket.pears.push(7)
-    print(basket.pears[0])
+    say(basket.pears[0])
 }

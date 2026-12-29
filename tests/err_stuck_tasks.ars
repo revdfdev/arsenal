@@ -1,6 +1,6 @@
 fn pass_on(from: pipe int, to: pipe int) {
     let taken = from.take() else err {
-        print(err)
+        say(err)
         return
     }
     to.send(taken)

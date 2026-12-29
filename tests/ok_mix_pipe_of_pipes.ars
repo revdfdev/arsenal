@@ -10,5 +10,5 @@ fn main() {
     q.send(p)
     spawn w(q)
     let v = p.take() else e { return }
-    print(v)
+    say(v)
 }

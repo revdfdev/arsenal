@@ -5,7 +5,7 @@ fn make_numbers(first: int) -> []int {
 }
 
 fn show(numbers: read []int) {
-    print(numbers[0])
+    say(numbers[0])
 }
 
 fn fails() -> int! {
@@ -16,12 +16,12 @@ fn defer_and_return() {
     let numbers = make_numbers(1)
     let text = "outer"
     defer show(read numbers)
-    defer print(text)
+    defer say(text)
     if true {
         let numbers = make_numbers(2)
         let text = 7
         defer show(read numbers)
-        print(text)
+        say(text)
         return
     }
 }
@@ -32,7 +32,7 @@ fn defer_and_break() {
         defer show(read numbers)
         if true {
             let numbers = "four"
-            print(numbers)
+            say(numbers)
             break
         }
     }
@@ -40,12 +40,12 @@ fn defer_and_break() {
 
 fn defer_and_error() {
     let err = "outer error"
-    defer print(err)
+    defer say(err)
     let value = fails() else err {
-        print(err)
+        say(err)
         return
     }
-    print(value)
+    say(value)
 }
 
 fn main() {

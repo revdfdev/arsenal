@@ -8,11 +8,11 @@ fn main() {
     points.push(Point { x: 1, name: "a" })
     let first = points[0]
     let second = points[0]
-    print(first.x + second.x)
+    say(first.x + second.x)
     var by_name = map[str]Point()
     by_name.set("k", second)
     let found = by_name.get("k") else err {
         return
     }
-    print(found.name)
+    say(found.name)
 }

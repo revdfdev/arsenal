@@ -15,36 +15,36 @@ fn produce(rows: pipe []int, count: int) {
 
 fn answer(clients: pipe sock) {
     let client = clients.take() else err {
-        print(err)
+        say(err)
         return
     }
     if !client.write("hello") {
-        print("failed")
+        say("failed")
     }
     client.close()
 }
 
 fn sockets() {
     let listener = tcp_listen("127.0.0.1", 19877) else err {
-        print(err)
+        say(err)
         return
     }
     let clients = pipe(sock, 1)
     spawn answer(clients)
     let caller = tcp_connect("127.0.0.1", 19877) else err {
-        print(err)
+        say(err)
         return
     }
     let client = listener.accept() else err {
-        print(err)
+        say(err)
         return
     }
     clients.send(client)
     let reply = caller.read(100) else err {
-        print(err)
+        say(err)
         return
     }
-    print(reply)
+    say(reply)
 }
 
 fn main() {
@@ -54,13 +54,13 @@ fn main() {
     var taken = 0
     for taken < 1000 {
         let row = rows.take() else err {
-            print(err)
+            say(err)
             return
         }
         sum = sum + row[0]
         taken = taken + 1
     }
-    print(sum)
+    say(sum)
 
     let maps = pipe(map[str]str, 2)
     var names = map[str]str()
@@ -68,10 +68,10 @@ fn main() {
     maps.send(names)
     maps.send(map[str]str())
     let received = maps.take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(received.has("ab"))
+    say(received.has("ab"))
     let unread = pipe([]str, 1)
     unread.send([]str())
     sockets()
@@ -79,8 +79,8 @@ fn main() {
     let closed = pipe(sock, 1)
     closed.close()
     let nobody = closed.take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(nobody.write("x"))
+    say(nobody.write("x"))
 }

@@ -1,0 +1,13 @@
+fn print(text: str, times: int) {
+    var count = 0
+    for count < times {
+        say(text)
+        count = count + 1
+    }
+}
+
+fn main() {
+    print("hello", 2)
+    say(42)
+    say(true)
+}

@@ -9,18 +9,18 @@ fn consume(numbers: []int) -> int {
 }
 
 fn show(numbers: read []int) {
-    print(numbers.len())
+    say(numbers.len())
 }
 
 struct Point { size: int, height: int }
 struct Holder { reference: read []int, count: int }
 
 fn move_point(point: Point) {
-    print(point.size)
+    say(point.size)
 }
 
 fn show_point(point: read Point) {
-    print(point.height)
+    say(point.height)
 }
 
 fn move_in_one_path(early: bool) -> int {
@@ -35,15 +35,15 @@ fn move_in_one_path(early: bool) -> int {
 fn refill_before_defer() {
     var numbers = make_numbers()
     defer show(read numbers)
-    print(consume(numbers))
+    say(consume(numbers))
     numbers = make_numbers()
     numbers.push(2)
 }
 
 fn deferred_move() {
     let numbers = make_numbers()
-    defer print(consume(numbers))
-    print("before")
+    defer say(consume(numbers))
+    say("before")
 }
 
 fn plain_struct() {
@@ -51,16 +51,16 @@ fn plain_struct() {
     let reference = read point
     defer show_point(read point)
     move_point(point)
-    print(reference.height)
+    say(reference.height)
 }
 
 fn main() {
     let numbers = make_numbers()
     let unused_later = read numbers
-    print(unused_later.len())
-    print(consume(numbers))
+    say(unused_later.len())
+    say(consume(numbers))
 
-    print(move_in_one_path(true) + move_in_one_path(false))
+    say(move_in_one_path(true) + move_in_one_path(false))
     refill_before_defer()
     deferred_move()
     plain_struct()
@@ -69,22 +69,22 @@ fn main() {
     var second = make_numbers()
     second.push(2)
     var reference = read first
-    print(reference.len())
+    say(reference.len())
     reference = read second
-    print(consume(first))
-    print(reference.len())
+    say(consume(first))
+    say(reference.len())
 
     let third = make_numbers()
     let holder = Holder { reference: read third, count: 9 }
-    print(consume(third))
-    print(holder.count)
+    say(consume(third))
+    say(holder.count)
 
     var round = 0
     for round < 2 {
         let fresh = make_numbers()
         let fresh_reference = read fresh
-        print(fresh_reference.len())
-        print(consume(fresh))
+        say(fresh_reference.len())
+        say(consume(fresh))
         round = round + 1
     }
 }

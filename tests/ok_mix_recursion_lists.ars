@@ -7,5 +7,5 @@ fn build(n: int) -> []int {
 
 fn main() {
     let r = build(500)
-    print(r.len() + r[499])
+    say(r.len() + r[499])
 }

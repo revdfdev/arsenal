@@ -2,5 +2,5 @@ fn main() {
     var x = map[str]int()
     x.set("", 4)
     let a = x.get("" + "") else e { return }
-    print(a)
+    say(a)
 }

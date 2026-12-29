@@ -12,7 +12,7 @@ fn main() {
     var one = NameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameOne { count: 1 }
     let first = read one
     var two = make(2) else err {
-        print(err)
+        say(err)
         return
     }
     let second = write two
@@ -20,16 +20,16 @@ fn main() {
     let line = pipe(NameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameTwo, 1)
     var by_name = map[str]NameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameOne()
     by_name.set("x", NameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameNameOne { count: 5 })
-    print(first.count + second.count + second.more[0].count)
+    say(first.count + second.count + second.more[0].count)
     let found = by_name.get("x") else err {
-        print(err)
+        say(err)
         return
     }
-    print(found.count)
+    say(found.count)
     line.send(two)
     let taken = line.take() else err {
-        print(err)
+        say(err)
         return
     }
-    print(taken.text)
+    say(taken.text)
 }

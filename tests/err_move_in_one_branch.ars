@@ -1,5 +1,5 @@
 fn consume(numbers: []int) {
-    print(numbers.len())
+    say(numbers.len())
 }
 
 fn pick(first: bool) {
@@ -10,7 +10,7 @@ fn pick(first: bool) {
     } else {
         numbers = []int()
     }
-    print(numbers.len())
+    say(numbers.len())
 }
 
 fn main() {

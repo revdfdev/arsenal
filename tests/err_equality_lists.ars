@@ -1,5 +1,5 @@
 fn main() {
     let first = []int()
     let second = []int()
-    print(first == second)
+    say(first == second)
 }

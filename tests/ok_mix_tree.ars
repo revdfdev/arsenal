@@ -23,9 +23,9 @@ fn leaf(n: read N, i: int) -> int { return n.kids[i].v }
 
 fn main() {
     var t = grow(8)
-    print(sum(read t))
+    say(sum(read t))
     t.kids[0].kids[1].kids.push(grow(1))
-    print(t.kids[0].kids[1].kids.len())
+    say(t.kids[0].kids[1].kids.len())
     t = grow(0)
-    print(t.kids.len())
+    say(t.kids.len())
 }

@@ -1,7 +1,7 @@
 struct Log { output: file }
 struct Book { logs: []Log }
 fn work(value: Book) {
-    print(1)
+    say(1)
 }
 
 fn run(value: Book) {

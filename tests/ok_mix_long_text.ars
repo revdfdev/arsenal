@@ -5,5 +5,5 @@ fn main() {
         s = s + s
         i = i + 1
     }
-    print(s.len())
+    say(s.len())
 }
