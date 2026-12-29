@@ -1083,10 +1083,7 @@ bool ars_file_append(ars_str path, ars_str text) {
 
 bool ars_file_exists(ars_str path) {
     if (!path) return false;
-    FILE *f = fopen(path, "rb");
-    if (!f) return false;
-    fclose(f);
-    return true;
+    return access(path, F_OK) == 0;
 }
 
 bool ars_file_remove(ars_str path) {

@@ -171,6 +171,10 @@ expect_run tests/ok_error_union.ars $'5\ndivide by zero\n5'
 expect_run tests/ok_failed_read_closes.ars $'read error\nclosed'
 expect_run tests/ok_zero_byte_input.ars $'before\ninput has a zero byte, which text cannot hold\nafter\ninput has a zero byte, which text cannot hold'
 expect_run tests/ok_number_limits.ars $'9223372036854775807\n-9223372036854775808\n-1\n-9223372036854775808\n9223372030926249001\n9223372036854775807\nleft\nright\nlast\n14'
+: > tests/.tmp/unreadable.txt
+chmod 000 tests/.tmp/unreadable.txt
+expect_run tests/ok_file_exists.ars $'true\ntrue\nfalse'
+rm -f tests/.tmp/unreadable.txt
 expect_run tests/ok_file_handle.ars $'true\ntrue\nline1\ntrue\nmissing ok'
 expect_run tests/ok_map.ars $'2\ntrue\n42\ntrue\nfalse\nkey not found\n7'
 expect_run tests/pkg_basic "42"

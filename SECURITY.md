@@ -44,9 +44,7 @@ All three passed on 2026-12-29.
    If both `getrandom()` and `/dev/urandom` fail, falls back to address + counter mixing (non-cryptographic).
 2. **Low — Fuzzing is not coverage-guided:**
    `make fuzz` changes programs at random. AFL++/libFuzzer runs, which search for unvisited code, have not been performed.
-3. **Low — `ars_file_exists` uses `fopen("rb")`:**
-   Returns `false` on permission-denied files as well as missing files.
-4. **Low — No TLS, rate limiting, or concurrency cap on `spawn`:**
+3. **Low — No TLS, rate limiting, or concurrency cap on `spawn`:**
    Must be handled before exposing any Arsenal HTTP server to untrusted networks.
-5. **Low — Embedded NUL bytes:**
+4. **Low — Embedded NUL bytes:**
    `str` is NUL-terminated, so it cannot hold binary data. Text with `\0` is a compile error, and reading a file or socket that contains one gives an error. A byte-buffer type is not planned yet.
