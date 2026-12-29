@@ -19,7 +19,7 @@ No way to use freed or out-of-bounds memory is known today. These mistakes still
 ## Frozen Syntax Decisions
 
 - **Owned bindings:** `let` (immutable) and `var` (mutable).
-- **References:** `read` (read-only) and `write` (exclusive mutable), written explicitly at both declaration and call site. No `&`, `*`, `&&`, `~`, or `<'a>` sigils.
+- **References:** `read` (read-only) and `write` (mutable), written explicitly at both declaration and call site. No `&`, `*`, `&&`, `~`, or `<'a>` sigils.
 - **Error handling:** `-> T!`, `fail("msg")`, and `let x = expr else err { ... }` where the handler must end with `return`. No exceptions, no `Ok`/`Err` wrappers, no trailing `?` operator.
 - **Concurrency:** `spawn fn(...)` and bounded `pipe(T)` channels.
 - **Multi-file layout:** all regular `*.ars` files in a directory compile as one unit.
@@ -59,7 +59,7 @@ No way to use freed or out-of-bounds memory is known today. These mistakes still
 ## Not Currently Guaranteed / Out of Scope
 
 - Lightweight tasks: every running or waiting task holds an OS thread. Up to 64 finished threads are kept for reuse.
-- Non-local alias tracking across separate local variables (e.g., two stored `write` refs to the same variable).
+- Non-local alias tracking across separate local variables (e.g., two stored `write` refs to the same variable are accepted; both see every change).
 - Binary data: `str` cannot hold a zero byte. One in the source is a compile error, and reading one from a file or socket is an error.
 - TLS, DNS resolution, IPv6, HTTP/2, or async/epoll event loops.
 - `void!` return types or `else err { break / continue }`.

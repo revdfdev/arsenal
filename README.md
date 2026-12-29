@@ -136,7 +136,7 @@ Passing a directory compiles all regular `*.ars` files inside it (sorted alphabe
 - Primitives: `int` (`int64_t`), `bool`, `str` (NUL-terminated C string), `void`
 - Structs: `struct Name { field: Type, ... }` (may store `read`/`write` generational references; by-value recursive cycles are rejected)
 - Builtins: `arena`, `pipe T`, `[]T`, `map[K]V` (`K` is `int` or `str`), `file`, `sock`
-- References: `read T` (read-only), `write T` (exclusive mutable)
+- References: `read T` (read-only), `write T` (mutable; one call cannot borrow the same variable twice if either borrow is `write`)
 - Error union return types: `-> T!` (`void!` is not supported yet)
 
 ### Control Flow & Statements
