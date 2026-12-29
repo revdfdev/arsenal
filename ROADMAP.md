@@ -2,7 +2,7 @@
 
 Status: early `v0.1` prototype. Not a release plan or commitment.
 
-## Implemented (`66/66` tests passing)
+## Implemented
 
 These tests cover each feature on its own. What is known to fail is listed in [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise).
 
@@ -43,12 +43,11 @@ These tests cover each feature on its own. What is known to fail is listed in [B
 
 - Fix the known cases in [BOUNDARIES.md](BOUNDARIES.md).
 
-**Done when:** every case under "Where `v0.1` Breaks the Promise" in [BOUNDARIES.md](BOUNDARIES.md) is a passing test, and `make test` runs clean under ASan, LSan, and UBSan.
+**Done when:** every case under "Where `v0.1` Breaks the Promise" in [BOUNDARIES.md](BOUNDARIES.md) is a passing test, and `make sanitize` passes.
 
 ## 2. Next: Keep It in Long-Running Programs
 
 - **First:** move checks from run time to compile time where the compiler can prove them. Saved references and `defer` that outlive a move are done. The run-time check stays for the rest.
-- Retry `EINTR` in `ars_sock_read` (matching `ars_sock_write`).
 - Run coverage-guided fuzzing (AFL++ / libFuzzer) on `lexer.c`, `parser.c`, and `checker.c`; `make fuzz` only changes programs at random.
 
 ## 3. Then: Prove It with an HTTP/1.1 Server

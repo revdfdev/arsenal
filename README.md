@@ -136,7 +136,6 @@ Passing a directory compiles all regular `*.ars` files inside it (sorted alphabe
 ## Current Limitations
 
 Known gaps in `v0.1` (full details in [BOUNDARIES.md](BOUNDARIES.md) and [SECURITY.md](SECURITY.md)):
-- Some types pass the checker but fail in the C compiler (for example `[][]int` and `pipe([]int)`).
 - Every task that is running or waiting holds an OS thread, so tens of thousands at once are not practical.
 - No cross-folder `import` system, generics, TLS, IPv6/DNS, or byte-buffer type yet.
 - Tested on Linux x86-64 only; not recommended for untrusted-facing services in `v0.1`.
