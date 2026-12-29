@@ -167,6 +167,7 @@ expect_run tests/ok_text_escapes.ars $'tab\there\nquote " and \\ and ABé\n7'
 expect_run tests/ok_declarations.ars $'7\nd!\n1\ntrue\nd!\n1\n1\n4\n10\n-9223372036854775808\n-9223372036854775807'
 expect_run tests/ok_read_field.ars $'1\nab\n7\n7\n2\nchanged!\n1\n6\n2\n2\n2\n5\n2\n3\ntrue\nword'
 expect_run_limited tests/ok_results_stay_small.ars 2400000 40000
+expect_run_limited tests/ok_unused_results_stay_small.ars $'20000\n5000' 8000000
 expect_run tests/ok_handle_references.ars $'true\nline\ntrue'
 expect_run tests/ok_error_union.ars $'5\ndivide by zero\n5'
 expect_run tests/ok_failed_read_closes.ars $'read error\nclosed'

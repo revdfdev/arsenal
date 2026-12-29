@@ -368,6 +368,8 @@ static void push_defer(Codegen *g, const Expr *call) {
 
 static void emit_expr(Codegen *g, const Expr *e);
 static void emit_expression(Codegen *g, const Expr *e);
+static bool builds_value(const Expr *expression);
+static const Expr *fresh_source(const Codegen *g, const Expr *expression);
 
 static bool holds_strings(const Program *prog, const TypeRef *type) {
     if (!type || type->borrow != BORROW_NONE) return false;
@@ -487,17 +489,34 @@ static bool emit_drop_open(Codegen *g, const TypeRef *type) {
     return true;
 }
 
+/* Emits an expression as a statement, and frees its value if it owns something. */
+static void emit_unused(Codegen *g, const Expr *e) {
+    const TypeRef *type = e->resolved_type;
+    int unused = 0;
+    emit_indent(g);
+    if (type && type->kind != TY_STR && needs_drop(g->prog, type) &&
+        (builds_value(e) || (fresh_source(g, e) && (type->kind == TY_PIPE || !type_owns(g->prog, type))))) {
+        unused = ++g->tmp_id;
+        emit_type(g->out, type);
+        fprintf(g->out, " _ars_unused_%d = ", unused);
+    }
+    emit_expr(g, e);
+    fputs(";\n", g->out);
+    if (unused) {
+        emit_drop_open(g, type);
+        fprintf(g->out, "&_ars_unused_%d);\n", unused);
+    }
+}
+
 /* 'moved' was just moved out of the function: there is no value left to free, but
  * its slot still has to be given back. */
 static void emit_cleanup_since(Codegen *g, int min_depth, const ScopeItem *moved) {
     size_t local_count = g->local_count;
     for (size_t i = g->defer_count; i > 0; i--) {
         if (g->defers[i - 1].depth < min_depth) break;
-        emit_indent(g);
         g->local_count = g->defers[i - 1].local_count;
-        emit_expr(g, g->defers[i - 1].call);
+        emit_unused(g, g->defers[i - 1].call);
         g->local_count = local_count;
-        fputs(";\n", g->out);
         if (makes_temps(g->defers[i - 1].call)) emit_release_temps(g, g->handler_depth);
     }
     for (size_t i = g->local_count; i > 0; i--) {
@@ -1727,7 +1746,17 @@ static void emit_spawn_helpers_stmt(Codegen *g, const Stmt *s) {
             fprintf(g->out, "} ars_spawn_ctx_%d;\n", id);
             fprintf(g->out, "static void ars_spawn_tramp_%d(void *_raw) {\n", id);
             fprintf(g->out, "    ars_spawn_ctx_%d *ctx = (ars_spawn_ctx_%d *)_raw;\n", id, id);
-            fprintf(g->out, "    ars_fn_%.*s(", (int)fn->name_len, fn->name);
+            /* Nobody gets the result, so the task frees it. */
+            const TypeRef *result = fn->ret_type;
+            bool is_text = result->kind == TY_STR && result->borrow == BORROW_NONE;
+            bool is_owned = !is_text && needs_drop(g->prog, result);
+            if (is_text) fputs("    const size_t temps = ars_temps_mark();\n", g->out);
+            fputs("    ", g->out);
+            if (is_owned) {
+                emit_type(g->out, result);
+                fputs(" result = ", g->out);
+            }
+            fprintf(g->out, "ars_fn_%.*s(", (int)fn->name_len, fn->name);
             for (size_t i = 0; i < fn->param_count; i++) {
                 if (i > 0) fputs(", ", g->out);
                 fprintf(g->out, "ctx->a%zu", i);
@@ -1739,6 +1768,12 @@ static void emit_spawn_helpers_stmt(Codegen *g, const Stmt *s) {
                 } else if (fn->params[i].type->kind == TY_STR && borrows_strings(fn)) {
                     fprintf(g->out, "    ars_str_release(ctx->a%zu);\n", i);
                 }
+            }
+            if (is_text) fputs("    ars_temps_release(temps);\n", g->out);
+            if (is_owned) {
+                fputs("    ", g->out);
+                emit_drop_name(g->out, result);
+                fputs("&result);\n", g->out);
             }
             fputs("    free(ctx);\n}\n\n", g->out);
             break;
@@ -1909,23 +1944,7 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
         }
 
         case STMT_EXPR: {
-            const TypeRef *result_type = s->as.expr.expr->resolved_type;
-            int unused = 0;
-            emit_indent(g);
-            if (result_type && result_type->kind != TY_STR && needs_drop(g->prog, result_type) &&
-                (builds_value(s->as.expr.expr) ||
-                 (fresh_source(g, s->as.expr.expr) &&
-                  (result_type->kind == TY_PIPE || !type_owns(g->prog, result_type))))) {
-                unused = ++g->tmp_id;
-                emit_type(out, result_type);
-                fprintf(out, " _ars_unused_%d = ", unused);
-            }
-            emit_expr(g, s->as.expr.expr);
-            fputs(";\n", out);
-            if (unused) {
-                emit_drop_open(g, result_type);
-                fprintf(out, "&_ars_unused_%d);\n", unused);
-            }
+            emit_unused(g, s->as.expr.expr);
             if (makes_temps(s->as.expr.expr)) emit_release_temps(g, g->handler_depth);
             break;
         }

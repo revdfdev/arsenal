@@ -1,0 +1,56 @@
+struct Box { names: []str }
+
+fn make_list() -> []int {
+    var numbers = []int(100000)
+    numbers.push(1)
+    return numbers
+}
+
+fn make_box() -> Box {
+    var names = []str(100000)
+    names.push("a" + "b")
+    return Box { names: names }
+}
+
+fn make_pipe() -> pipe int {
+    return pipe(int, 100000)
+}
+
+fn make_text() -> str {
+    return "a" + "b"
+}
+
+fn round() {
+    defer make_list()
+    defer make_box()
+    defer make_pipe()
+    defer make_text()
+}
+
+fn task(done: pipe int) -> []int {
+    done.send(1)
+    return make_list()
+}
+
+fn main() {
+    var rounds = 0
+    for rounds < 20000 {
+        round()
+        rounds = rounds + 1
+    }
+    print(rounds)
+    let done = pipe(int, 1)
+    rounds = 0
+    for rounds < 5000 {
+        spawn make_box()
+        spawn make_pipe()
+        spawn make_text()
+        spawn task(done)
+        let one = done.take() else err {
+            print(err)
+            return
+        }
+        rounds = rounds + one
+    }
+    print(rounds)
+}
