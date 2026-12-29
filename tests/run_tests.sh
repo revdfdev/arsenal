@@ -6,6 +6,8 @@ ulimit -Sn 256 # so a leaked file descriptor fails quickly
 PASS=0
 FAIL=0
 
+mkdir -p tests/.tmp # for the files that tests write
+
 expect_run() {
     local file="$1"
     local expected="$2"
@@ -99,7 +101,6 @@ expect_no_program() {
     local substr="$2"
     local output="tests/.tmp/no_program"
     local out
-    mkdir -p tests/.tmp
     rm -f "$output"
     if ! out=$("$BIN" check "$file" 2>&1); then
         echo "FAIL no program $file: check failed: $out"
@@ -141,7 +142,6 @@ expect_run tests/ok_pipe_shared_field.ars $'5\n6'
 expect_run tests/ok_copy_plain_struct.ars $'2\na'
 expect_run tests/ok_gen_list_ref.ars $'2\n22'
 expect_run tests/ok_str.ars $'hello world\n11\ntrue\ntrue\ntrue'
-mkdir -p tests/.tmp
 expect_run tests/ok_return_owned.ars $'true\n5\nline'
 expect_run tests/ok_owned_in_place.ars $'43\ntrue\nhi\n7\nping'
 expect_run tests/ok_same_names.ars $'6\ntext\n11\n2\n1\n3\n2\n3\ninner\n8\n7\n6\n4\n9'
@@ -330,7 +330,6 @@ expect_too_long() {
     fi
     rm -f "$file"
 }
-mkdir -p tests/.tmp
 expect_too_long "sum" "print(1" "+1" ")" "expression is too long"
 expect_too_long "not" "print(" "!" "true)" "expression is too long"
 expect_too_long "index" "print(x" "[0]" ")" "expression is too long"
@@ -382,7 +381,6 @@ done
 rm -rf "$planted"
 
 # Runtime generational pool unit tests
-mkdir -p tests/.tmp
 if cc -std=c11 -Wall -Wextra -Werror -Wpedantic -O2 -g tests/test_gen_pool.c runtime/arsenal_rt.c -pthread -o tests/.tmp/test_gen_pool; then
     if tests/.tmp/test_gen_pool basic >/dev/null; then
         echo "PASS rt basic"
