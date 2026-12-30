@@ -1,0 +1,43 @@
+struct Count {
+    n: int
+}
+
+struct Box {
+    items: []str
+}
+
+fn pick(chosen: write Count, other: write Count, take_other: bool) -> int {
+    if take_other {
+        chosen = other
+    }
+    chosen.n = chosen.n + 1
+    return chosen.n
+}
+
+fn pass_on(count: write Count, other: write Count) -> int {
+    return pick(count, other, true)
+}
+
+fn fill(box: write Box, rounds: int) {
+    var spare = Box { items: []str() }
+    var round = 0
+    for round < rounds {
+        box = write spare
+        box.items.push("a" + "b")
+        round = round + 1
+    }
+    say(spare.items.len())
+}
+
+fn main() {
+    var first = Count { n: 1 }
+    var second = Count { n: 10 }
+    say(pick(write first, write second, false))
+    say(pick(write first, write second, true))
+    say(pass_on(write first, write second))
+    say(first.n)
+    say(second.n)
+    var box = Box { items: []str() }
+    fill(write box, 3)
+    say(box.items.len())
+}

@@ -1,0 +1,15 @@
+fn show(number: write int) {
+    if true {
+        var inner = 7
+        number = write inner
+    }
+    let other = 100
+    let keep = read other
+    say(number)
+    say("not reached")
+}
+
+fn main() {
+    var start = 1
+    show(write start)
+}

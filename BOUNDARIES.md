@@ -12,9 +12,7 @@ This is the only promise Arsenal makes. A feature that weakens it does not go in
 
 These programs compile today and break the promise. Each one is being fixed; when a fix lands, its line goes.
 
-**Uses freed memory**
-
-- **Giving a new value to a `write` input** in some forms: the next use reads another variable or memory already freed.
+**Uses freed memory:** no known case since the fixes of 2026-12-30. The tests do not cover everything, so there may be more.
 
 **Mistakes that pass without an error**
 

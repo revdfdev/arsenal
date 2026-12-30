@@ -2339,10 +2339,22 @@ static void esc_mark_stmt(EscapeCtx *ec, Stmt *s) {
             }
             esc_push(ec, s->as.var_decl.name, s->as.var_decl.name_len, s, NULL, NULL);
             break;
-        case STMT_ASSIGN:
-            esc_mark_expr(ec, s->as.assign.target, false);
+        case STMT_ASSIGN: {
+            /* A reference input given a new target is kept as a saved
+             * reference: the new target may end while the input is in use. */
+            Expr *target = s->as.assign.target;
+            if (target->kind == EXPR_IDENT) {
+                EscapeBinding *b = esc_find(ec, target->as.ident.name, target->as.ident.len);
+                if (b && b->param && b->param->type->borrow != BORROW_NONE && !b->param->is_gen) {
+                    b->param->is_gen = true;
+                    b->param->type->is_gen = true;
+                    ec->changed = true;
+                }
+            }
+            esc_mark_expr(ec, target, false);
             esc_mark_expr(ec, s->as.assign.value, true);
             break;
+        }
         case STMT_RETURN:
             esc_mark_expr(ec, s->as.ret.value, true);
             break;
