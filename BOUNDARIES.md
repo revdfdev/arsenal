@@ -16,7 +16,6 @@ These programs compile today and break the promise. Each one is being fixed; whe
 
 **Mistakes that pass without an error**
 
-- **A failed write can be ignored** with `!write_file(..)` or `write_file(..) && true`.
 - **Some tasks waiting forever:** if a task waits on a pipe that nobody will use again while another task keeps running, nothing reports it.
 
 **Outside the language**
@@ -37,6 +36,7 @@ These programs compile today and break the promise. Each one is being fixed; whe
 ## Compile-Time Guarantees (`src/checker.c`, `src/parser.c`)
 
 - Static typing for all bindings, fields, parameters, return values, and builtins.
+- A statement that is only a value, not a call, is rejected: `count == 2` or `!write_file(..)` on its own line throws the value away.
 - A statement ends at a new line, `;`, or `}`. Anything else after it on the same line is rejected, and so is a `/*` comment that never closes.
 - Move tracking on `struct`, `arena`, `[]T`, `map[K]V`, `file`, and `sock`; using a moved variable directly is rejected on every path: straight-line code, `if`/`else` branches, and later rounds of a loop. The same goes for a `defer` that runs after the move and for a saved reference used after it; a reference that is not used again, or a variable that is refilled first, is fine. Moving an owned value out of a struct field, list element, or map value is rejected: use it in place (`b.xs[0]`) or borrow the whole struct (`read b`). Pipes are shared, so they can be taken out. A struct that owns something can be stored in a map but not read back with `get` yet. A non-void function must return on every path.
 - Saved references are tracked through variables, structs, and calls. The checker is careful where it cannot know: a reference returned by a function may refer to anything lent to that function, and assigning a reference field keeps what the field referred to before (build a new struct to replace it). So a few safe programs are rejected.

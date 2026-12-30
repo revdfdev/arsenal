@@ -106,7 +106,7 @@ fn text() {
     say(people()[0].name + first_name())
     let person = people()[0]
     say(person.name)
-    people()[0]
+    let unused_person = people()[0]
 }
 
 fn pipes() {
@@ -147,7 +147,7 @@ fn conditions() {
     }
     defer say(shop().basket.items.len())
     defer numbers().push(3)
-    pipe(int, 1)
+    let unused_pipe = pipe(int, 1)
 }
 
 fn main() {

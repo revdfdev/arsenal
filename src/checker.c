@@ -1996,6 +1996,12 @@ static void check_stmt(Checker *c, Stmt *s) {
 
         case STMT_EXPR: {
             TypeRef *et = check_fallible_expr(c, s->as.expr.expr, false);
+            /* Only a call does something on its own. 'count == 2' or '!write_file(..)'
+             * as a statement throws its value away, usually by mistake. */
+            if (et && s->as.expr.expr->kind != EXPR_CALL) {
+                fail_at(c, s->line, s->col, "this value is not used");
+                break;
+            }
             if (et && et->can_fail) {
                 fail_at(c, s->line, s->col,
                         "fallible call result must be handled with 'let x = ... else err { ... }'");

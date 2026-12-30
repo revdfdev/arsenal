@@ -1,0 +1,4 @@
+fn main() {
+    write_file("/nonexistent/dir/out.txt", "text") && true
+    say("done")
+}

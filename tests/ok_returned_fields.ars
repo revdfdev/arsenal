@@ -67,14 +67,14 @@ fn main() {
     say(Deep { item: Item { names: []int(), pos: Pos { x: 3 }, named: Named { label: "x" }, inner: Inner { items: []int(), size: 2 } } }.item.pos.x)
     var round = 0
     for round < 3 {
-        make().pos
-        make().named
-        make().inner
+        let unused_pos = make().pos
+        let unused_named = make().named
+        let unused_size = make().inner.size
         round = round + 1
     }
     var left = 0
     for left < 3 {
-        make_tagged()[0]
+        let unused_count = make_tagged()[0].items.len()
         left = left + 1
     }
     say("done")
