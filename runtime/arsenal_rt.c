@@ -105,6 +105,11 @@ _Noreturn static void ars_fatal(const char *msg) {
     exit(1);
 }
 
+size_t ars_size(ars_int size) {
+    if (size < 0) ars_fatal("a list or pipe size cannot be negative");
+    return (size_t)size;
+}
+
 void ars_main_failed(ars_str message) {
     fprintf(stderr, "error: %s\n", message);
 }

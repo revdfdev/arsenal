@@ -1,0 +1,9 @@
+fn size() -> int {
+    return -1
+}
+
+fn main() {
+    let gate = pipe(int, size())
+    gate.send(1)
+    say("done")
+}

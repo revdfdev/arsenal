@@ -1363,7 +1363,7 @@ static void emit_expression(Codegen *g, const Expr *e) {
             bool owning = open_owning(g, e->as.list_new.elem_type, "ars_list_owning");
             open_list_new(g, e->as.list_new.elem_type);
             if (e->as.list_new.capacity) {
-                fputs("(size_t)(", out);
+                fputs("ars_size(", out);
                 emit_expr(g, e->as.list_new.capacity);
                 fputc(')', out);
             } else {
@@ -1408,7 +1408,9 @@ static void emit_expression(Codegen *g, const Expr *e) {
             emit_type_base(out, e->as.pipe_new.elem_type);
             fputs("), ", out);
             if (e->as.pipe_new.capacity) {
+                fputs("ars_size(", out);
                 emit_expr(g, e->as.pipe_new.capacity);
+                fputc(')', out);
             } else {
                 fputs("16", out);
             }

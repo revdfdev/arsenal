@@ -1,0 +1,9 @@
+fn size() -> int {
+    return -1
+}
+
+fn main() {
+    var numbers = []int(size())
+    numbers.push(1)
+    say(numbers.len())
+}
