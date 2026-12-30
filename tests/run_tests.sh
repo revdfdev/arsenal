@@ -123,6 +123,7 @@ expect_no_program() {
 expect_run tests/ok_own_print.ars $'hello\nhello\n42\ntrue'
 expect_run tests/ok_borrow.ars $'42\ndone'
 expect_run tests/ok_pipe_spawn.ars $'7\n4096'
+expect_run tests/ok_pipe_inputs.ars $'1\n2\n3\n4\n5\n1\n6'
 expect_run tests/ok_gen_ref.ars $'10\n10\n10'
 expect_run tests/ok_list.ars $'3\n25\n65'
 expect_run tests/ok_move_list.ars $'20\n15\n123'

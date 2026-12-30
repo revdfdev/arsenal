@@ -1,0 +1,78 @@
+struct Box {
+    p: pipe int
+}
+
+fn take_one(p: pipe int) -> int {
+    let value = p.take() else err {
+        return 0
+    }
+    return value
+}
+
+fn send_after_replace(p: pipe int, box: write Box) -> int {
+    box.p = pipe(int, 1)
+    p.send(1)
+    return take_one(p)
+}
+
+fn send_after_clear(p: pipe int, pipes: write []pipe int) -> int {
+    pipes[0] = pipe(int, 1)
+    p.send(2)
+    return take_one(p)
+}
+
+fn eat(box: Box) -> int {
+    return 3
+}
+
+fn send_value(p: pipe int, value: int) -> int {
+    p.send(value)
+    return take_one(p)
+}
+
+fn renew(box: write Box) -> int {
+    box.p = pipe(int, 1)
+    return 4
+}
+
+fn drop_box(box: Box) {
+}
+
+fn send_after_drop(p: pipe int, box: Box) -> int {
+    drop_box(box)
+    p.send(5)
+    return take_one(p)
+}
+
+fn first() -> int {
+    return 0
+}
+
+fn main() {
+    var replaced = Box { p: pipe(int, 1) }
+    say(send_after_replace(replaced.p, write replaced))
+
+    var pipes = []pipe int()
+    pipes.push(pipe(int, 1))
+    say(send_after_clear(pipes[0], write pipes))
+
+    let eaten = Box { p: pipe(int, 1) }
+    say(send_value(eaten.p, eat(eaten)))
+
+    var renewed = Box { p: pipe(int, 1) }
+    say(send_value(renewed.p, renew(write renewed)))
+
+    let dropped = Box { p: pipe(int, 1) }
+    say(send_after_drop(dropped.p, dropped))
+
+    var saved = Box { p: pipe(int, 1) }
+    let through = write saved
+    say(send_after_replace(through.p, through))
+
+    var from = []pipe int()
+    from.push(pipe(int, 1))
+    var to = []pipe int()
+    to.push(from[first()])
+    from = []pipe int()
+    say(send_value(to[0], 6))
+}

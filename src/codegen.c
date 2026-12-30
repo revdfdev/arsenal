@@ -624,7 +624,7 @@ static void emit_pipe_helpers(Codegen *g) {
         "static inline void ars_send_int(ArsPipe *p, ars_int v) { ars_pipe_send(p, &v); }\n"
         "static inline void ars_send_bool(ArsPipe *p, bool v) { ars_pipe_send(p, &v); }\n"
         "static inline void ars_send_str(ArsPipe *p, ars_str v) { ars_pipe_send(p, &v); }\n"
-        "static inline void ars_send_pipe(ArsPipe *p, ArsPipe *v) { ars_pipe_retain(v); ars_pipe_send(p, &v); }\n"
+        "static inline void ars_send_pipe(ArsPipe *p, ArsPipe *v) { ars_pipe_send(p, &v); }\n"
         "static inline void ars_push_int(ArsList *l, ars_int v) { ars_list_push(l, &v); }\n"
         "static inline void ars_push_bool(ArsList *l, bool v) { ars_list_push(l, &v); }\n"
         "static inline void ars_push_str(ArsList *l, ars_str v) { ars_list_push(l, &v); }\n"
@@ -1066,11 +1066,12 @@ static bool borrows_strings(const FnDecl *fn) {
     return true;
 }
 
-/* A user function's pipe parameter is borrowed, so it is not retained. */
+/* A pipe parameter is counted like any owned value: the function may replace
+ * or free whatever the caller took it from while it still uses the pipe. */
 static bool param_moves(const FnDecl *fn, const TypeRef *type) {
     if (type->borrow != BORROW_NONE) return true;
     if (type->kind == TY_STR) return !borrows_strings(fn);
-    return type->kind != TY_PIPE;
+    return true;
 }
 
 static bool method_stores_arguments(const Expr *call) {
@@ -1102,17 +1103,6 @@ static void find_used_pipes(Codegen *g, const Expr *e) {
         use_pipe_once(g, e->as.binary.left);
         use_pipe_once(g, e->as.binary.right);
         return;
-    }
-    if (e->kind != EXPR_CALL) return;
-    if (e->as.call.is_method) {
-        const TypeRef *receiver = e->as.call.receiver->resolved_type;
-        if (receiver->kind == TY_PIPE && e->as.call.arg_count == 1) use_pipe_once(g, e->as.call.args[0]);
-        return;
-    }
-    const Expr *callee = e->as.call.callee;
-    const FnDecl *fn = find_fn(g->prog, callee->as.ident.name, callee->as.ident.len);
-    for (size_t i = 0; fn && i < e->as.call.arg_count; i++) {
-        if (!param_moves(fn, fn->params[i].type)) use_pipe_once(g, e->as.call.args[i]);
     }
 }
 
@@ -1451,8 +1441,7 @@ static void emit_expression(Codegen *g, const Expr *e) {
                         const Expr *argument = e->as.call.args[i];
                         if (is_literal(argument)) continue;
                         hoist(g, argument, argument->resolved_type,
-                              argument->resolved_type->kind != TY_PIPE &&
-                                  (argument->resolved_type->kind != TY_STR || method_stores_arguments(e)));
+                              argument->resolved_type->kind != TY_STR || method_stores_arguments(e));
                     }
                 }
                 if (rt->kind == TY_LIST) {
@@ -1590,11 +1579,7 @@ static void emit_expression(Codegen *g, const Expr *e) {
                     fputc('(', out);
                     emit_value(g, recv);
                     fputs(", ", out);
-                    if (rt->elem->kind == TY_PIPE) {
-                        emit_expr(g, e->as.call.args[0]); /* ars_send_pipe retains it */
-                    } else {
-                        emit_move_expr(g, e->as.call.args[0], rt->elem);
-                    }
+                    emit_move_expr(g, e->as.call.args[0], rt->elem);
                     fputc(')', out);
                 } else if (str_eq(e->as.call.method_name, e->as.call.method_len, "take", 4)) {
                     fputs("ars_take_", out);
@@ -1757,9 +1742,7 @@ static void emit_spawn_helpers_stmt(Codegen *g, const Stmt *s) {
             }
             fputs(");\n", g->out);
             for (size_t i = 0; i < fn->param_count; i++) {
-                if (fn->params[i].type->kind == TY_PIPE) {
-                    fprintf(g->out, "    ars_pipe_release(ctx->a%zu);\n", i);
-                } else if (fn->params[i].type->kind == TY_STR && borrows_strings(fn)) {
+                if (fn->params[i].type->kind == TY_STR && borrows_strings(fn)) {
                     fprintf(g->out, "    ars_str_release(ctx->a%zu);\n", i);
                 }
             }
@@ -2393,7 +2376,7 @@ bool emit_c11(const Program *prog, FILE *out) {
             const Param *pm = &fn->params[p];
             ScopeItem local = new_local(&g, pm->name, pm->name_len, pm->type);
             local.depth = 1;
-            local.needs_cleanup = !pm->is_gen_slot && pm->type->kind != TY_PIPE &&
+            local.needs_cleanup = !pm->is_gen_slot &&
                                   (pm->type->kind != TY_STR || !borrows_strings(fn));
             push_local(&g, local);
         }
@@ -2411,8 +2394,7 @@ bool emit_c11(const Program *prog, FILE *out) {
             if (!param->is_gen_slot) continue;
             const ScopeItem source = *find_local(&g, param->name, param->name_len);
             move_to_slot(&g, &source, param->type,
-                         param->type->kind == TY_PIPE ||
-                             (param->type->kind == TY_STR && borrows_strings(fn)));
+                         param->type->kind == TY_STR && borrows_strings(fn));
         }
         g.depth = 0;
         emit_block(&g, fn->body);
