@@ -10,9 +10,31 @@ This is the only promise Arsenal makes. A feature that weakens it does not go in
 
 ## Where `v0.1` Breaks the Promise
 
-No way to use freed or out-of-bounds memory is known today. This mistake still passes without an error. The tests do not cover everything, so there may be more.
+These programs compile today and break the promise. Each one is being fixed; when a fix lands, its line goes.
 
+**Uses freed memory**
+
+- **A pipe passed to a function** while the function can reach its owner, such as `use(box.p, write box)`: the function can free the pipe and then use it.
+- **A field of a returned struct**, such as `make().pos.x`: the struct is freed twice.
+- **A method on an element picked by a call**, such as `files[pick(write t)].write(t.text)`: the text can be freed before it is written, and garbage goes into the file.
+- **`push` of a pipe from an element picked by a call**, such as `b.push(a[first()])`.
+- **A text or pipe argument to a method called through a reference**, where the call can change the owner.
+- **Giving a new value to a `write` input** in some forms: the next use reads another variable or memory already freed.
+
+**Mistakes that pass without an error**
+
+- **Order of evaluation:** `rows[f()][n.i]`, `row[f()] = n.i` and methods on `list[f()]` give different answers with gcc and clang.
+- **Reading a variable after it was given away** in some forms, such as `wrap(xs)[0] = show(xs.len())`.
+- **Typos that run:** `let sum = a b` gives `a`, `12 500` gives `12`, and an unclosed `/*` hides the rest of the file.
+- **`main -> int!` that fails** exits with 0 and no message.
+- **A failed write can be ignored** with `!write_file(..)` or `write_file(..) && true`.
 - **Some tasks waiting forever:** if a task waits on a pipe that nobody will use again while another task keeps running, nothing reports it.
+
+**Outside the language**
+
+- Every build reads a file named `arsenal_rt.h` in the system's temporary folder if one is there, so another user of the computer can put code into your program.
+- `arsenal build a.ars -o a.ars` replaces the source with the program.
+- Some programs that pass with gcc fail to build with clang (more than 255 nested `+` or `else if`).
 
 ## Frozen Syntax Decisions
 
