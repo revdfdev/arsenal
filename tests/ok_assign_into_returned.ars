@@ -1,0 +1,15 @@
+fn wrap(numbers: []int) -> []int {
+    return numbers
+}
+
+fn show(number: int) -> int {
+    say(number)
+    return number
+}
+
+fn main() {
+    var numbers = []int()
+    numbers.push(4)
+    wrap(numbers)[0] = show(numbers.len())
+    say("done")
+}

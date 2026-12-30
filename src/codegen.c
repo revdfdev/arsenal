@@ -1864,9 +1864,14 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
             const Expr *tgt = s->as.assign.target;
             const TypeRef *tt = tgt->resolved_type;
             const Expr *fresh_target = fresh_source(g, tgt);
-            size_t target_hoist = g->hoist_count;
+            size_t first_hoist = g->hoist_count;
+            size_t target_hoist = first_hoist;
             if (fresh_target) {
+                /* The value before the target: making the target can give away
+                 * a variable the value still reads. */
                 emit_indent(g);
+                if (!is_literal(s->as.assign.value)) hoist(g, s->as.assign.value, tt, true);
+                target_hoist = g->hoist_count;
                 hoist(g, fresh_target, fresh_target->resolved_type, true);
                 fputs("(void)0;\n", out);
             }
@@ -1891,7 +1896,7 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
                 size_t hoist_start = g->hoist_count;
                 emit_indent(g);
                 /* The value before the target: a call on either side can change the other. */
-                if (tgt->kind != EXPR_IDENT && !is_literal(s->as.assign.value) &&
+                if (tgt->kind != EXPR_IDENT && !is_literal(s->as.assign.value) && !find_hoist(g, s->as.assign.value) &&
                     (contains_call(s->as.assign.value) || contains_call(tgt))) {
                     fputc('(', out);
                     hoist(g, s->as.assign.value, tt, true);
@@ -1905,7 +1910,7 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
             if (fresh_target) {
                 emit_drop_open(g, fresh_target->resolved_type);
                 fprintf(out, "&_ars_t%d);\n", g->hoists[target_hoist].id);
-                g->hoist_count = target_hoist;
+                g->hoist_count = first_hoist;
             }
             if (makes_temps(s->as.assign.value) || makes_temps(tgt)) emit_release_temps(g, g->handler_depth);
             break;

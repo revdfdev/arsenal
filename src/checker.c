@@ -633,8 +633,21 @@ static bool check_unmoved_since(Checker *c, const Expr *e, int moves_before) {
                 if (!check_unmoved_since(c, e->as.call.args[i], moves_before)) return false;
             }
             return true;
-        default: return true;
+        case EXPR_STRUCT_LIT:
+            for (size_t i = 0; i < e->as.struct_lit.init_count; i++) {
+                if (!check_unmoved_since(c, e->as.struct_lit.inits[i].value, moves_before)) return false;
+            }
+            return true;
+        case EXPR_LIST_NEW: return !e->as.list_new.capacity || check_unmoved_since(c, e->as.list_new.capacity, moves_before);
+        case EXPR_PIPE_NEW: return !e->as.pipe_new.capacity || check_unmoved_since(c, e->as.pipe_new.capacity, moves_before);
+        case EXPR_INT:
+        case EXPR_BOOL:
+        case EXPR_STR:
+        case EXPR_MAP_NEW:
+        case EXPR_ARENA_NEW:
+            return true;
     }
+    return true;
 }
 
 /* After the arguments: a later one may have moved what an earlier one refers

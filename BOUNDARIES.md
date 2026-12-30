@@ -16,7 +16,6 @@ These programs compile today and break the promise. Each one is being fixed; whe
 
 **Mistakes that pass without an error**
 
-- **Reading a variable after it was given away** in some forms, such as `wrap(xs)[0] = show(xs.len())`.
 - **Typos that run:** `let sum = a b` gives `a`, `12 500` gives `12`, and an unclosed `/*` hides the rest of the file.
 - **`main -> int!` that fails** exits with 0 and no message.
 - **A failed write can be ignored** with `!write_file(..)` or `write_file(..) && true`.

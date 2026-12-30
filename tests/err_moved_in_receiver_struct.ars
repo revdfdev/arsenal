@@ -1,0 +1,16 @@
+struct Slot {
+    n: int
+}
+
+fn eat(names: []str) -> int {
+    return names.len()
+}
+
+fn main() {
+    var names = []str()
+    names.push("a")
+    var groups = [][]int()
+    groups.push([]int())
+    groups.push([]int())
+    groups[Slot { n: names.len() }.n].push(eat(names))
+}
