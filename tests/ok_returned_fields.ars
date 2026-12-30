@@ -1,0 +1,81 @@
+struct Pos {
+    x: int
+}
+
+struct Named {
+    label: str
+}
+
+struct Inner {
+    items: []int
+    size: int
+}
+
+struct Item {
+    names: []int
+    pos: Pos
+    named: Named
+    inner: Inner
+}
+
+struct Tagged {
+    label: str
+    items: []int
+}
+
+struct Deep {
+    item: Item
+}
+
+fn make() -> Item {
+    var names = []int()
+    names.push(1)
+    var items = []int()
+    items.push(9)
+    return Item { names: names, pos: Pos { x: 7 }, named: Named { label: "ab" + "cd" }, inner: Inner { items: items, size: 5 } }
+}
+
+fn make_deep() -> Deep {
+    return Deep { item: make() }
+}
+
+fn make_tagged() -> []Tagged {
+    var tagged = []Tagged()
+    var items = []int()
+    items.push(1)
+    tagged.push(Tagged { label: "ta" + "g", items: items })
+    return tagged
+}
+
+fn show_pos(p: Pos) {
+    say(p.x)
+}
+
+fn main() {
+    say(make().pos.x)
+    say(make().named.label)
+    say(make().inner.size)
+    say(make().inner.items[0])
+    say(make().names.len())
+    say(make_deep().item.pos.x)
+    say(make_deep().item.inner.size)
+    let pos = make().pos
+    say(pos.x)
+    let named = make().named
+    say(named.label)
+    show_pos(make().pos)
+    say(Deep { item: Item { names: []int(), pos: Pos { x: 3 }, named: Named { label: "x" }, inner: Inner { items: []int(), size: 2 } } }.item.pos.x)
+    var round = 0
+    for round < 3 {
+        make().pos
+        make().named
+        make().inner
+        round = round + 1
+    }
+    var left = 0
+    for left < 3 {
+        make_tagged()[0]
+        left = left + 1
+    }
+    say("done")
+}

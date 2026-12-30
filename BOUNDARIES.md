@@ -14,7 +14,6 @@ These programs compile today and break the promise. Each one is being fixed; whe
 
 **Uses freed memory**
 
-- **A field of a returned struct**, such as `make().pos.x`: the struct is freed twice.
 - **A method on an element picked by a call**, such as `files[pick(write t)].write(t.text)`: the text can be freed before it is written, and garbage goes into the file.
 - **A text or pipe argument to a method called through a reference**, where the call can change the owner.
 - **Giving a new value to a `write` input** in some forms: the next use reads another variable or memory already freed.

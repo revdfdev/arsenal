@@ -783,21 +783,7 @@ static void emit_list_ptr(Codegen *g, const Expr *recv) {
 
 static const Hoist *find_hoist(const Codegen *g, const Expr *expression);
 
-/* A struct that no variable holds, such as the result of a call. */
-static bool is_fresh_struct(const Expr *expression) {
-    const TypeRef *type = expression->resolved_type;
-    if (!type || type->kind != TY_STRUCT || type->borrow != BORROW_NONE) return false;
-    if (expression->kind == EXPR_FIELD) return is_fresh_struct(expression->as.field.object);
-    return expression->kind == EXPR_CALL || expression->kind == EXPR_STRUCT_LIT;
-}
 
-/* Reading this field needs the struct it came from to be cleaned up. */
-static bool is_fresh_field(const Codegen *g, const Expr *expression) {
-    if (expression->kind != EXPR_FIELD || !is_fresh_struct(expression->as.field.object)) return false;
-    const TypeRef *type = expression->resolved_type;
-    return type && type->borrow == BORROW_NONE && !type_owns(g->prog, type) &&
-           needs_drop(g->prog, expression->as.field.object->resolved_type);
-}
 
 /* Does this expression build a value, instead of naming one that is stored? */
 static bool builds_value(const Expr *expression) {
@@ -829,7 +815,7 @@ static const Expr *fresh_owner(const Codegen *g, const Expr *place) {
 /* The same for the value a field or element is read from. */
 static const Expr *fresh_source(const Codegen *g, const Expr *expression) {
     if (expression->kind == EXPR_INDEX) return fresh_owner(g, expression->as.index.object);
-    if (expression->kind != EXPR_FIELD || is_fresh_field(g, expression)) return NULL;
+    if (expression->kind != EXPR_FIELD) return NULL;
     return fresh_owner(g, expression->as.field.object);
 }
 
@@ -844,7 +830,7 @@ static bool is_fresh_pipe(const Codegen *g, const Expr *expression) {
 static void emit_stored_str(Codegen *g, const Expr *expression) {
     if (expression->kind != EXPR_STR) {
         bool is_new = expression->kind == EXPR_CALL || expression->kind == EXPR_BINARY ||
-                      is_fresh_field(g, expression) || fresh_source(g, expression);
+                      fresh_source(g, expression);
         fputs(is_new ? "ars_str_own(" : "ars_str_retain(", g->out);
     }
     emit_expr(g, expression);
@@ -896,7 +882,7 @@ static void emit_move_expr(Codegen *g, const Expr *e, const TypeRef *ty) {
     } else if (fresh_source(g, e)) {
         emit_expr(g, e);
     } else if (holds_strings(g->prog, ty) &&
-               (e->kind == EXPR_INDEX || (e->kind == EXPR_FIELD && !is_fresh_struct(e)))) {
+               (e->kind == EXPR_INDEX || e->kind == EXPR_FIELD)) {
         fprintf(out, "ars_copy_s_%.*s(", (int)ty->name_len, ty->name);
         emit_expr(g, e);
         fputc(')', out);
@@ -1141,7 +1127,10 @@ static bool emit_with_fresh_values(Codegen *g, const Expr *e) {
     if (takes_value && type->borrow == BORROW_NONE) {
         if (type->kind == TY_STR) fputs("ars_str_keep", out);
         else if (type->kind == TY_PIPE) fputs("ars_pipe_retain", out);
-        else if (holds_strings(g->prog, type)) fprintf(out, "ars_copy_s_%.*s", (int)type->name_len, type->name);
+        /* A struct that owns something cannot be taken out, so it is only looked at. */
+        else if (holds_strings(g->prog, type) && !type_owns(g->prog, type)) {
+            fprintf(out, "ars_copy_s_%.*s", (int)type->name_len, type->name);
+        }
     }
     fputc('(', out);
     emit_expression(g, e);
@@ -1303,29 +1292,7 @@ static void emit_expression(Codegen *g, const Expr *e) {
             break;
         case EXPR_FIELD: {
             const Expr *obj = e->as.field.object;
-            if (is_fresh_field(g, e)) {
-                /* (_ars_t1 = object, _ars_t2 = its field, drop _ars_t1, _ars_t2) */
-                int object_id = ++g->tmp_id;
-                int field_id = ++g->tmp_id;
-                const TypeRef *struct_type = obj->resolved_type;
-                const TypeRef *field_type = e->resolved_type;
-                fputs("    ", g->declarations);
-                emit_type(g->declarations, struct_type);
-                fprintf(g->declarations, " _ars_t%d;\n    ", object_id);
-                emit_type(g->declarations, field_type);
-                fprintf(g->declarations, " _ars_t%d;\n", field_id);
-                fprintf(out, "(_ars_t%d = ", object_id);
-                emit_move_expr(g, obj, struct_type);
-                fprintf(out, ", _ars_t%d = ", field_id);
-                if (field_type->kind == TY_STR) {
-                    fputs("ars_str_keep", out);
-                } else if (holds_strings(g->prog, field_type)) {
-                    fprintf(out, "ars_copy_s_%.*s", (int)field_type->name_len, field_type->name);
-                }
-                fprintf(out, "(_ars_t%d.%s%.*s), ars_drop_s_%.*s(&_ars_t%d), _ars_t%d)", object_id,
-                        field_prefix(e->as.field.name, e->as.field.len), (int)e->as.field.len, e->as.field.name,
-                        (int)struct_type->name_len, struct_type->name, object_id, field_id);
-            } else if (obj->resolved_type && obj->resolved_type->borrow != BORROW_NONE && obj->resolved_type->is_gen) {
+            if (obj->resolved_type && obj->resolved_type->borrow != BORROW_NONE && obj->resolved_type->is_gen) {
                 fputs("((", out);
                 if (obj->resolved_type->borrow == BORROW_VIEW) fputs("const ", out);
                 emit_type_base(out, obj->resolved_type);
