@@ -545,10 +545,10 @@ rm -f tests/.tmp/test_interrupted
 
 if out=$(cc -std=c11 -Wall -Wextra -Werror -Wpedantic -O2 -g tests/test_zero_byte.c runtime/arsenal_rt.c -pthread \
         -o tests/.tmp/test_zero_byte 2>&1 && tests/.tmp/test_zero_byte 2>&1); then
-    echo "PASS rt interrupted network calls"
+    echo "PASS rt zero byte in text"
     PASS=$((PASS + 1))
 else
-    echo "FAIL rt interrupted network calls: $out"
+    echo "FAIL rt zero byte in text: $out"
     FAIL=$((FAIL + 1))
 fi
 rm -f tests/.tmp/test_zero_byte
