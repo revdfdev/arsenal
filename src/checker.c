@@ -685,7 +685,38 @@ static bool check_call_references(Checker *c, const Expr *call) {
     return ok;
 }
 
+/* Whether a value of type t can hold a pipe whose element is 'elem'. */
+static bool reaches_pipe_of(const Checker *c, const TypeRef *t, const TypeRef *elem, bool **visited) {
+    if (!t) return false;
+    if (t->kind == TY_PIPE && t->elem && types_equal_base(t->elem, elem)) return true;
+    if (t->kind == TY_LIST || t->kind == TY_PIPE) return reaches_pipe_of(c, t->elem, elem, visited);
+    if (t->kind == TY_MAP) {
+        return reaches_pipe_of(c, t->key, elem, visited) || reaches_pipe_of(c, t->elem, elem, visited);
+    }
+    if (t->kind != TY_STRUCT) return false;
+    const StructDecl *struct_decl = find_struct(c, t->name, t->name_len);
+    if (!struct_decl) return false;
+    size_t position = 0;
+    while (c->prog->structs[position] != struct_decl) position++;
+    if (!*visited) *visited = xcalloc(c->prog->struct_count, sizeof(bool));
+    if ((*visited)[position]) return false;
+    (*visited)[position] = true;
+    for (size_t i = 0; i < struct_decl->field_count; i++) {
+        if (reaches_pipe_of(c, struct_decl->fields[i].type, elem, visited)) return true;
+    }
+    return false;
+}
+
 static bool validate_pipe_element(Checker *c, const TypeRef *elem, int line, int col) {
+    /* A pipe counts its users. One that holds itself, directly or through other
+     * pipes, keeps its own count above zero and is never freed. */
+    bool *visited = NULL;
+    bool holds_itself = reaches_pipe_of(c, elem, elem, &visited);
+    free(visited);
+    if (holds_itself) {
+        fail_at(c, line, col, "a pipe cannot carry a value that can hold the same kind of pipe: it would never be freed");
+        return false;
+    }
     if (type_contains_borrow(c, elem)) {
         fail_at(c, line, col, "pipe element type cannot contain a 'read'/'write' reference");
         return false;

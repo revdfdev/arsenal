@@ -1,0 +1,9 @@
+struct Node {
+    next: pipe Node
+}
+
+fn main() {
+    let box = pipe(Node, 1)
+    box.send(Node { next: box })
+    say("done")
+}

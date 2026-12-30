@@ -1,0 +1,25 @@
+struct Reply {
+    value: int
+}
+
+struct Request {
+    number: int
+    reply: pipe Reply
+}
+
+fn main() {
+    let requests = pipe(Request, 1)
+    let replies = pipe(Reply, 1)
+    requests.send(Request { number: 2, reply: replies })
+    let request = requests.take() else err {
+        return
+    }
+    request.reply.send(Reply { value: request.number * 2 })
+    let answer = replies.take() else err {
+        return
+    }
+    say(answer.value)
+    let nested = pipe(pipe int, 1)
+    nested.send(pipe(int, 1))
+    say("done")
+}

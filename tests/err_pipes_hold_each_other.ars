@@ -1,0 +1,15 @@
+struct Left {
+    right: pipe Right
+}
+
+struct Right {
+    left: pipe Left
+}
+
+fn main() {
+    let lefts = pipe(Left, 1)
+    let rights = pipe(Right, 1)
+    lefts.send(Left { right: rights })
+    rights.send(Right { left: lefts })
+    say("done")
+}
