@@ -173,6 +173,7 @@ void *ars_task_inputs(size_t size);
 void ars_spawn(ars_task_fn fn, void *arg);
 void ars_runtime_join_all(void);
 void ars_runtime_cleanup(void);
+void ars_main_failed(ars_str message);
 
 /* --- Strings ---
  * The byte before the text says what kind of string it is. Text written in the

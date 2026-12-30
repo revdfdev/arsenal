@@ -62,7 +62,8 @@ check_stop() {
     echo "$2" >> "$1/stopped.txt"
     local out
     out=$(timeout 100 "$program" 2>&1 < /dev/null) || true
-    if grep -qaE 'Sanitizer|: runtime error:' <<< "$out" || ! grep -qa 'arsenal runtime error' <<< "$out"; then
+    # A clear stop is the runtime's own error, or the error a failing main returned.
+    if grep -qaE 'Sanitizer|: runtime error:' <<< "$out" || ! grep -qaE '^(arsenal runtime error|error): ' <<< "$out"; then
         echo "$2: $(head -n 20 <<< "$out")"
     fi
     rm -f "$program"

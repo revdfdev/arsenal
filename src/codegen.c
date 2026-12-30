@@ -2419,8 +2419,32 @@ bool emit_c11(const Program *prog, FILE *out) {
             emit_type_base(out, g.gen_pools[i].type);
             fputs("), 0);\n", out);
         }
+        /* A main that fails prints its error and exits with 1, after its tasks. */
+        const FnDecl *main_fn = find_fn(prog, "main", 4);
+        const TypeRef *main_type = main_fn->ret_type;
+        bool main_can_fail = main_type && main_type->can_fail;
+        if (main_can_fail) {
+            fputs("    ", out);
+            emit_type(out, main_type);
+            fputs(" result = ars_fn_main();\n"
+                  "    int status = 0;\n"
+                  "    if (result.is_err) {\n"
+                  "        ars_main_failed(result.as.err);\n"
+                  "        status = 1;\n",
+                  out);
+            TypeRef ok_type = *main_type;
+            ok_type.can_fail = false;
+            /* Returned text is on the temp list, which frees it; other owned values are freed here. */
+            if (ok_type.kind != TY_STR && has_drop_function(&ok_type)) {
+                fputs("    } else {\n        ", out);
+                emit_drop_name(out, &ok_type);
+                fputs("&result.as.ok);\n", out);
+            }
+            fputs("    }\n", out);
+        } else {
+            fputs("    ars_fn_main();\n", out);
+        }
         fputs(
-            "    ars_fn_main();\n"
             "    ars_runtime_join_all();\n"
             "    ars_runtime_cleanup();\n",
             out
@@ -2428,7 +2452,7 @@ bool emit_c11(const Program *prog, FILE *out) {
         for (size_t i = 0; i < g.gen_pool_count; i++) {
             fprintf(out, "    ars_gen_pool_free(&_ars_gp_%d);\n", g.gen_pools[i].id);
         }
-        fputs("    return 0;\n}\n", out);
+        fputs(main_can_fail ? "    return status;\n}\n" : "    return 0;\n}\n", out);
     }
 
     free(g.locals);

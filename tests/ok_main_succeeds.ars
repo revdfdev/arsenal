@@ -1,0 +1,4 @@
+fn main() -> int! {
+    say("works")
+    return 7
+}

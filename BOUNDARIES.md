@@ -16,7 +16,6 @@ These programs compile today and break the promise. Each one is being fixed; whe
 
 **Mistakes that pass without an error**
 
-- **`main -> int!` that fails** exits with 0 and no message.
 - **A failed write can be ignored** with `!write_file(..)` or `write_file(..) && true`.
 - **Some tasks waiting forever:** if a task waits on a pipe that nobody will use again while another task keeps running, nothing reports it.
 

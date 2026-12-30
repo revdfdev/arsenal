@@ -1,0 +1,11 @@
+struct Report {
+    names: []str
+    title: str
+}
+
+fn main() -> Report! {
+    var names = []str()
+    names.push("a" + "b")
+    say(names.len())
+    return Report { names: names, title: "t" + "x" }
+}

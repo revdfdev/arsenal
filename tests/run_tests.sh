@@ -129,6 +129,8 @@ expect_run tests/ok_eval_order_calls.ars $'20\n20\n0\n7\n0\ntrue\ntrue\n7\n0\n35
 expect_run tests/ok_rebound_input.ars $'2\n11\n12\n2\n12\n3\n0'
 expect_run tests/ok_assign_into_returned.ars $'1\ndone'
 expect_run tests/ok_statements_on_one_line.ars $'3\n1\nless\n2'
+expect_run tests/ok_main_succeeds.ars $'works'
+expect_run tests/ok_main_returns_owned.ars $'1'
 expect_run tests/ok_gen_ref.ars $'10\n10\n10'
 expect_run tests/ok_list.ars $'3\n25\n65'
 expect_run tests/ok_move_list.ars $'20\n15\n123'
@@ -383,6 +385,7 @@ expect_err tests/err_mix_rebuild_struct_keeping_list.ars "cannot move 'tags' out
 expect_run_err tests/err_gen_stale.ars "use after free: stale reference"
 expect_run_err tests/err_pass_stale_reference.ars "use after free: stale reference"
 expect_run_err tests/err_rebound_input_stale.ars "use after free: stale reference"
+expect_run_err tests/err_main_fails.ars "error: count is negative"
 expect_run_err tests/err_stale_pipe_send.ars "use after free: stale reference"
 expect_run_err tests/err_stale_pipe_take.ars "use after free: stale reference"
 expect_run_err tests/err_stale_pipe_close.ars "use after free: stale reference"

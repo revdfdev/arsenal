@@ -140,7 +140,7 @@ Passing a directory compiles all regular `*.ars` files inside it (sorted alphabe
 - Branching & loops: `if` / `else`, `while cond`, `for cond`, `for { ... }`, `break`, `continue`
 - Functions: `fn name(params) -> Type { ... }` (return type optional, defaults to `void`)
 - Scope exit: `defer call(...)` (runs on scope exit, `return`, `break`, and `continue`)
-- Output & errors: `say(expr)` (`int`, `bool`, `str`), `fail(msg)` (inside `-> T!` functions only)
+- Output & errors: `say(expr)` (`int`, `bool`, `str`), `fail(msg)` (inside `-> T!` functions only; a `main` that fails prints `error: <msg>` and exits with 1)
 
 ### Builtins & Methods
 - **Lists (`[]T`):** `[]T()`, `[]T(cap)`, `.push(val)`, `.len()`, `xs[i]`, `xs[i] = val` (runtime bounds-checked)

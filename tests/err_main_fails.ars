@@ -1,0 +1,14 @@
+fn check(count: int) -> int! {
+    if count < 0 {
+        return fail("count is negative")
+    }
+    return count
+}
+
+fn main() -> int! {
+    say("start")
+    let count = check(-1) else err {
+        return fail(err)
+    }
+    return count
+}
