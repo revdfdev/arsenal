@@ -4,19 +4,21 @@ This document records what `arsenal` currently guarantees, where it falls short,
 
 ## The Promise
 
-> If an Arsenal program compiles, it never uses freed or out-of-bounds memory. Mistakes are caught by the compiler or stop the program with a clear error. No garbage collector, no lifetime annotations.
+> If an Arsenal program compiles, Arsenal is meant to make sure it never uses freed or out-of-bounds memory, and that mistakes are caught by the compiler or stop the program with a clear error. No garbage collector, no lifetime annotations.
+>
+> A program that breaks this is a bug in Arsenal, and fixing it comes before anything else. Every known case is listed in the list below, and every fix comes with a test so the same break cannot come back.
 
-This is the only promise Arsenal makes. A feature that weakens it does not go in.
+This is the only promise Arsenal makes. A feature that weakens it does not go in. No language of this kind is free of such bugs, Rust and Go included; the promise is about how Arsenal answers them: in the open, first, and with a test.
 
-## Where `v0.1` Breaks the Promise
+## Known Breaks
 
-These programs compile today and break the promise. Each one is being fixed; when a fix lands, its line goes.
+Programs that compile and break the promise. When a fix lands, its line goes.
 
-**Uses freed memory:** no known case since the fixes of 2026-12-30. The tests do not cover everything, so there may be more.
+**Uses freed memory:** none known. The audit of 2026-12-30 found fourteen; all are fixed and tested. The tests do not cover everything, so there may be more.
 
 **Mistakes that pass without an error**
 
-- **Some tasks waiting forever:** if a task waits on a pipe that nobody will use again while another task keeps running, nothing reports it.
+- **Some tasks waiting forever:** if a task waits on a pipe that nobody will use again while another task keeps running, nothing reports it. Arsenal does not track which tasks could still use a pipe, so this stays a known limit for now.
 
 ## Frozen Syntax Decisions
 

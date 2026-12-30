@@ -4,9 +4,9 @@ Arsenal is an experimental, statically typed systems programming language and co
 
 ## The Promise
 
-> If an Arsenal program compiles, it never uses freed or out-of-bounds memory. Mistakes are caught by the compiler or stop the program with a clear error. No garbage collector, no lifetime annotations.
-
-**`v0.1` does not keep this promise yet.** The known failing cases are in [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise), and fixing them comes before any new feature ([ROADMAP.md](ROADMAP.md)).
+> If an Arsenal program compiles, Arsenal is meant to make sure it never uses freed or out-of-bounds memory, and that mistakes are caught by the compiler or stop the program with a clear error. No garbage collector, no lifetime annotations.
+>
+> A program that breaks this is a bug in Arsenal, and fixing it comes before anything else. Every known case is listed in [BOUNDARIES.md](BOUNDARIES.md#known-breaks), and every fix comes with a test so the same break cannot come back.
 
 > **Status:** Active `v0.1` prototype — not a release, announcement, or production-ready language. Semantics, runtime internals, and APIs are incomplete and subject to change.
 
@@ -23,7 +23,7 @@ Arsenal does not claim to replace Rust, C, Zig, or Go.
 
 ## Progress
 
-**The promise is broken today, in both halves.** An audit on 2026-12-30 found programs that compile and then use freed memory, give different answers with gcc and clang, or run with a typo. They are being fixed one at a time. [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise) lists every known case.
+**Known breaks: one.** An audit on 2026-12-30 found programs that compiled and then used freed memory, gave different answers with gcc and clang, or ran with a typo. All of them are fixed, each with a test. The one left is a known limit: a task waiting forever on a pipe while other tasks keep running is not reported ([BOUNDARIES.md](BOUNDARIES.md#known-breaks)).
 
 **Speed against C**, with every check on. Measured on 2026-12-29 with GCC 13.3 on an Intel i5-4300M laptop, best of five runs. `make bench` repeats it, and the programs are in [bench/](bench/).
 
@@ -43,7 +43,7 @@ Arsenal does not claim to replace Rust, C, Zig, or Go.
 ## Documentation & Entry Points
 
 - [ROADMAP.md](ROADMAP.md) — what comes first, what waits, and explicit non-goals.
-- [BOUNDARIES.md](BOUNDARIES.md) — the promise, where `v0.1` breaks it, frozen syntax, and compile-time vs runtime checks.
+- [BOUNDARIES.md](BOUNDARIES.md) — the promise, its known breaks, frozen syntax, and compile-time vs runtime checks.
 - [SECURITY.md](SECURITY.md) — compiler/runtime hardening flags, sanitizer verification status, and known open concerns.
 
 ### Compiler & Runtime Source

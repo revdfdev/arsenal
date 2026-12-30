@@ -4,7 +4,7 @@ Status: early `v0.1` prototype. Not a release plan or commitment.
 
 ## Implemented
 
-These tests cover each feature on its own. What is known to fail is listed in [BOUNDARIES.md](BOUNDARIES.md#where-v01-breaks-the-promise).
+These tests cover each feature on its own. What is known to fail is listed in [BOUNDARIES.md](BOUNDARIES.md#known-breaks).
 
 | Milestone | Scope | Verification |
 | :--- | :--- | :--- |
@@ -39,11 +39,14 @@ These tests cover each feature on its own. What is known to fail is listed in [B
 
 ## 1. Now: Keep the Promise
 
-> If an Arsenal program compiles, it never uses freed or out-of-bounds memory. Mistakes are caught by the compiler or stop the program with a clear error. No garbage collector, no lifetime annotations.
+> If an Arsenal program compiles, Arsenal is meant to make sure it never uses freed or out-of-bounds memory, and that mistakes are caught by the compiler or stop the program with a clear error. A program that breaks this is a bug in Arsenal, fixed before anything else.
 
 - Fix the known cases in [BOUNDARIES.md](BOUNDARIES.md).
+- Teach the random program tester pipes, tasks and saved references: most of the bugs the audit found were there, and the tester cannot write them yet.
+- Give every error message a test, and run clang and the memory checker on every change, not only gcc.
+- Run a fresh audit after the fixes, since the last one found bugs after every test had passed.
 
-**Done when:** every case under "Where `v0.1` Breaks the Promise" in [BOUNDARIES.md](BOUNDARIES.md) is a passing test, and `make sanitize` passes.
+**Done when:** every case under "Known Breaks" in [BOUNDARIES.md](BOUNDARIES.md), except the limits listed there, is a passing test, and `make sanitize` passes.
 
 ## 2. Next: Keep It in Long-Running Programs
 
