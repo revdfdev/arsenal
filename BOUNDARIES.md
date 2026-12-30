@@ -26,7 +26,6 @@ These programs compile today and break the promise. Each one is being fixed; whe
 
 **Outside the language**
 
-- Every build reads a file named `arsenal_rt.h` in the system's temporary folder if one is there, so another user of the computer can put code into your program.
 - `arsenal build a.ars -o a.ars` replaces the source with the program.
 - Some programs that pass with gcc fail to build with clang (more than 255 nested `+` or `else if`).
 
