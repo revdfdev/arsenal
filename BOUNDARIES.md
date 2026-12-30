@@ -22,7 +22,6 @@ These programs compile today and break the promise. Each one is being fixed; whe
 
 **Outside the language**
 
-- `arsenal build a.ars -o a.ars` replaces the source with the program.
 - Some programs that pass with gcc fail to build with clang (more than 255 nested `+` or `else if`).
 
 ## Frozen Syntax Decisions

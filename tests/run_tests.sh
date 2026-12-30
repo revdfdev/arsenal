@@ -557,6 +557,38 @@ else
     echo "SKIP build ignores a planted runtime header: no private /tmp on this machine"
 fi
 
+# Building onto a source file must stop before anything is written.
+expect_source_kept() {
+    local label="$1" source="$2"
+    shift 2
+    local before out
+    before=$(cksum < "$source")
+    if out=$("$BIN" build "$@" 2>&1); then
+        echo "FAIL build $label: built over the source"
+        FAIL=$((FAIL + 1))
+    elif [[ "$out" == *"would overwrite the source file"* ]] && [ "$(cksum < "$source")" = "$before" ]; then
+        echo "PASS build $label"
+        PASS=$((PASS + 1))
+    else
+        echo "FAIL build $label: $out"
+        FAIL=$((FAIL + 1))
+    fi
+}
+rm -rf tests/.tmp/own_output
+mkdir -p tests/.tmp/own_output/folder
+cp tests/ok_own_print.ars tests/.tmp/own_output/app.ars
+cp tests/ok_own_print.ars tests/.tmp/own_output/folder/app.ars
+ln tests/.tmp/own_output/app.ars tests/.tmp/own_output/linked.ars
+expect_source_kept "refuses -o naming the source" tests/.tmp/own_output/app.ars \
+    tests/.tmp/own_output/app.ars -o tests/.tmp/own_output/app.ars
+expect_source_kept "refuses -o naming the source by another path" tests/.tmp/own_output/app.ars \
+    tests/.tmp/own_output/app.ars -o tests/.tmp/own_output/../own_output/app.ars
+expect_source_kept "refuses -o naming a hard link to the source" tests/.tmp/own_output/app.ars \
+    tests/.tmp/own_output/app.ars -o tests/.tmp/own_output/linked.ars
+expect_source_kept "refuses -o naming a file of the folder" tests/.tmp/own_output/folder/app.ars \
+    tests/.tmp/own_output/folder -o tests/.tmp/own_output/folder/app.ars
+rm -rf tests/.tmp/own_output
+
 echo "---"
 echo "Passed: $PASS  Failed: $FAIL"
 [ "$FAIL" -eq 0 ]

@@ -272,6 +272,42 @@ static bool can_start(const Program *prog, const char *path) {
     return false;
 }
 
+static bool same_file(const struct stat *output, const char *path) {
+    struct stat st;
+    return lstat(path, &st) == 0 && S_ISREG(st.st_mode) &&
+           st.st_dev == output->st_dev && st.st_ino == output->st_ino;
+}
+
+/* The output path names one of the files being compiled, under any name:
+ * building would replace the source with the program. */
+static bool output_is_source(const char *path, const char *out_path) {
+    struct stat output;
+    if (stat(out_path, &output) != 0) return false;
+    if (!is_directory(path)) {
+        struct stat source;
+        if (stat(path, &source) != 0) return false;
+        return source.st_dev == output.st_dev && source.st_ino == output.st_ino;
+    }
+    DIR *d = opendir(path);
+    if (!d) return false;
+    bool found = false;
+    struct dirent *ent;
+    while (!found && (ent = readdir(d)) != NULL) {
+        if (ent->d_name[0] == '.' || !has_ars_suffix(ent->d_name)) continue;
+        size_t full_len = strlen(path) + 1 + strlen(ent->d_name) + 1;
+        char *full = malloc(full_len);
+        if (!full) {
+            fprintf(stderr, "arsenal: out of memory\n");
+            exit(1);
+        }
+        snprintf(full, full_len, "%s/%s", path, ent->d_name);
+        found = same_file(&output, full);
+        free(full);
+    }
+    closedir(d);
+    return found;
+}
+
 static int build_binary(const char *argv0, const Program *prog, const char *out_path) {
     char rt_dir[512];
     if (!get_runtime_dir(argv0, rt_dir, sizeof(rt_dir))) {
@@ -388,6 +424,11 @@ int main(int argc, char **argv) {
     if (strcmp(cmd, "build") == 0) {
         if (argc < 5 || strcmp(argv[3], "-o") != 0) {
             usage(stderr);
+            free_program(prog);
+            return 1;
+        }
+        if (output_is_source(path, argv[4])) {
+            fprintf(stderr, "arsenal: output '%s' would overwrite the source file\n", argv[4]);
             free_program(prog);
             return 1;
         }
