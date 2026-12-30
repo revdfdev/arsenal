@@ -1,0 +1,93 @@
+struct Counter {
+    i: int
+}
+
+struct Row {
+    items: []int
+}
+
+struct Parcel {
+    items: []int
+    size: int
+}
+
+fn next(counter: write Counter) -> int {
+    counter.i = counter.i + 1
+    return 0
+}
+
+fn three_rows() -> [][]int {
+    var rows = [][]int()
+    var row = []int()
+    row.push(10)
+    row.push(20)
+    row.push(30)
+    rows.push(row)
+    return rows
+}
+
+fn main() {
+    // An index: the list, then the index.
+    var counter = Counter { i: 0 }
+    var rows = three_rows()
+    say(rows[next(write counter)][counter.i])
+
+    var held = []Row()
+    var items = []int()
+    items.push(10)
+    items.push(20)
+    held.push(Row { items: items })
+    counter = Counter { i: 0 }
+    say(held[next(write counter)].items[counter.i])
+
+    // An assignment: the value, then the target.
+    counter = Counter { i: 0 }
+    var row = []int()
+    row.push(5)
+    row.push(5)
+    row[next(write counter)] = counter.i
+    say(row[0])
+
+    counter = Counter { i: 0 }
+    rows[next(write counter)][counter.i] = 7
+    say(rows[0][1])
+
+    // A method: the arguments, then the receiver.
+    counter = Counter { i: 0 }
+    var lists = [][]int()
+    lists.push([]int())
+    lists[next(write counter)].push(counter.i)
+    say(lists[0][0])
+
+    counter = Counter { i: 0 }
+    var maps = []map[int]int()
+    maps.push(map[int]int())
+    maps[next(write counter)].set(counter.i, 7)
+    say(maps[0].has(0))
+
+    counter = Counter { i: 0 }
+    say(maps[next(write counter)].has(counter.i))
+    counter = Counter { i: 0 }
+    let found = maps[next(write counter)].get(counter.i) else err {
+        say(err)
+        return
+    }
+    say(found)
+
+    counter = Counter { i: 0 }
+    var pipes = []pipe int()
+    pipes.push(pipe(int, 1))
+    pipes[next(write counter)].send(counter.i)
+    let sent = pipes[0].take() else err {
+        say(err)
+        return
+    }
+    say(sent)
+
+    // Reading a list, then giving it away inside a struct value.
+    var parts = []int()
+    parts.push(1)
+    parts.push(2)
+    parts.push(3)
+    say(parts.len() * 10 + Parcel { items: parts, size: 5 }.size)
+}

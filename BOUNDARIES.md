@@ -14,13 +14,10 @@ These programs compile today and break the promise. Each one is being fixed; whe
 
 **Uses freed memory**
 
-- **A method on an element picked by a call**, such as `files[pick(write t)].write(t.text)`: the text can be freed before it is written, and garbage goes into the file.
-- **A text or pipe argument to a method called through a reference**, where the call can change the owner.
 - **Giving a new value to a `write` input** in some forms: the next use reads another variable or memory already freed.
 
 **Mistakes that pass without an error**
 
-- **Order of evaluation:** `rows[f()][n.i]`, `row[f()] = n.i` and methods on `list[f()]` give different answers with gcc and clang.
 - **Reading a variable after it was given away** in some forms, such as `wrap(xs)[0] = show(xs.len())`.
 - **Typos that run:** `let sum = a b` gives `a`, `12 500` gives `12`, and an unclosed `/*` hides the rest of the file.
 - **`main -> int!` that fails** exits with 0 and no message.

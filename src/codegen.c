@@ -995,16 +995,35 @@ typedef struct OrderCheck {
 } OrderCheck;
 
 /* Does building this value give away a variable, other than in a call? */
+/* Does evaluating this expression give a variable away? A variable is given
+ * away where it is passed on (type set), and only read elsewhere (type NULL),
+ * but a struct value or call anywhere inside can give one away. */
 static bool gives_away(const Expr *expression, const TypeRef *type) {
-    if (expression->kind == EXPR_IDENT) {
-        return type && type->borrow == BORROW_NONE && (move_function(type) || type->kind == TY_STRUCT);
+    if (!expression) return false;
+    switch (expression->kind) {
+        case EXPR_IDENT:
+            return type && type->borrow == BORROW_NONE && (move_function(type) || type->kind == TY_STRUCT);
+        case EXPR_STRUCT_LIT:
+            for (size_t i = 0; i < expression->as.struct_lit.init_count; i++) {
+                const Expr *value = expression->as.struct_lit.inits[i].value;
+                if (gives_away(value, value->resolved_type)) return true;
+            }
+            return false;
+        case EXPR_FIELD: return gives_away(expression->as.field.object, NULL);
+        case EXPR_INDEX:
+            return gives_away(expression->as.index.object, NULL) || gives_away(expression->as.index.index, NULL);
+        case EXPR_UNARY: return gives_away(expression->as.unary.operand, NULL);
+        case EXPR_BINARY:
+            return gives_away(expression->as.binary.left, NULL) || gives_away(expression->as.binary.right, NULL);
+        case EXPR_CALL:
+            if (expression->as.call.is_method && gives_away(expression->as.call.receiver, NULL)) return true;
+            for (size_t i = 0; i < expression->as.call.arg_count; i++) {
+                const Expr *argument = expression->as.call.args[i];
+                if (gives_away(argument, argument->resolved_type)) return true;
+            }
+            return false;
+        default: return false;
     }
-    if (expression->kind != EXPR_STRUCT_LIT) return false;
-    for (size_t i = 0; i < expression->as.struct_lit.init_count; i++) {
-        const Expr *value = expression->as.struct_lit.inits[i].value;
-        if (gives_away(value, value->resolved_type)) return true;
-    }
-    return false;
 }
 
 static void order_add(OrderCheck *order, const Expr *expression, const TypeRef *type) {
@@ -1318,8 +1337,12 @@ static void emit_expression(Codegen *g, const Expr *e) {
             fputs("(*((", out);
             emit_type_base(out, ot->elem);
             fputs(" *)", out);
-            /* The index may resize the list that holds obj: find obj after it. */
-            if (obj->kind != EXPR_IDENT && contains_call(e->as.index.index) && !find_hoist(g, e->as.index.index)) {
+            /* Left to right: the list, then the index. A call on either side can
+             * change the other, so both are evaluated first, in that order. */
+            const Expr *index = e->as.index.index;
+            bool call_in_index = obj->kind != EXPR_IDENT && contains_call(index);
+            bool call_in_list = !is_literal(index) && contains_call(obj);
+            if ((call_in_index || call_in_list) && !find_hoist(g, index)) {
                 fputc('(', out);
                 hoist_place(g, obj);
                 hoist(g, e->as.index.index, e->as.index.index->resolved_type, false);
@@ -1402,7 +1425,7 @@ static void emit_expression(Codegen *g, const Expr *e) {
                 for (size_t i = 0; i < e->as.call.arg_count; i++) {
                     order_add(&order, e->as.call.args[i], e->as.call.args[i]->resolved_type);
                 }
-                if (order.call || order_matters(&order)) {
+                if (order.call || order_matters(&order) || (order.values > 0 && contains_call(recv))) {
                     fputc('(', out);
                     for (size_t i = 0; i < e->as.call.arg_count; i++) {
                         const Expr *argument = e->as.call.args[i];
@@ -1867,8 +1890,9 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
             } else {
                 size_t hoist_start = g->hoist_count;
                 emit_indent(g);
-                /* The value may resize the list that holds the target: run it first. */
-                if (tgt->kind != EXPR_IDENT && contains_call(s->as.assign.value)) {
+                /* The value before the target: a call on either side can change the other. */
+                if (tgt->kind != EXPR_IDENT && !is_literal(s->as.assign.value) &&
+                    (contains_call(s->as.assign.value) || contains_call(tgt))) {
                     fputc('(', out);
                     hoist(g, s->as.assign.value, tt, true);
                 }
