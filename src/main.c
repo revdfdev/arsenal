@@ -468,6 +468,12 @@ int main(int argc, char **argv) {
 
     const char *cmd = argv[1];
     const char *path = argv[2];
+    int expected = strcmp(cmd, "build") == 0 ? 5 : 3;
+    if (argc > expected) {
+        fprintf(stderr, "arsenal: unexpected argument '%s'\n", argv[expected]);
+        usage(stderr);
+        return 1;
+    }
 
     Program *prog = load_and_check(path);
     if (!prog) return 1;

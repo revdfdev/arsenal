@@ -582,6 +582,18 @@ else
     echo "SKIP clang builds long chains: clang is not installed"
 fi
 
+# A word the command does not take is an error, not ignored.
+if out=$("$BIN" check tests/ok_own_print.ars extra 2>&1); then
+    echo "FAIL extra argument: accepted"
+    FAIL=$((FAIL + 1))
+elif [[ "$out" == *"unexpected argument 'extra'"* ]]; then
+    echo "PASS extra argument is refused"
+    PASS=$((PASS + 1))
+else
+    echo "FAIL extra argument: $out"
+    FAIL=$((FAIL + 1))
+fi
+
 # Building onto a source file must stop before anything is written.
 expect_source_kept() {
     local label="$1" source="$2"
