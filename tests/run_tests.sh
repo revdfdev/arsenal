@@ -529,6 +529,23 @@ else
 fi
 rm -f tests/.tmp/test_zero_byte
 
+# A file named arsenal_rt.h in the temporary folder must never reach a build.
+# The test plants one in a private /tmp, so other builds on the machine never see it.
+if unshare -rm true 2>/dev/null; then
+    if out=$(unshare -rm sh -c 'mount -t tmpfs tmpfs /tmp &&
+            printf "#error planted header was used\n" > /tmp/arsenal_rt.h &&
+            "$1" run "$2"' sh "$PWD/$BIN" "$PWD/tests/ok_own_print.ars" 2>&1 </dev/null) &&
+            [ "$out" = $'hello\nhello\n42\ntrue' ]; then
+        echo "PASS build ignores a planted runtime header"
+        PASS=$((PASS + 1))
+    else
+        echo "FAIL build ignores a planted runtime header: $out"
+        FAIL=$((FAIL + 1))
+    fi
+else
+    echo "SKIP build ignores a planted runtime header: no private /tmp on this machine"
+fi
+
 echo "---"
 echo "Passed: $PASS  Failed: $FAIL"
 [ "$FAIL" -eq 0 ]

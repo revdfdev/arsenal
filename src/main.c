@@ -6,6 +6,7 @@
 
 #include <dirent.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <libgen.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -285,21 +286,33 @@ static int build_binary(const char *argv0, const Program *prog, const char *out_
         return 1;
     }
 
-    char tmp_c[] = "/tmp/arsenal_gen_XXXXXX";
-    int fd = mkstemp(tmp_c);
+    /* The generated C goes in a folder only this user can open. A quoted
+     * #include is looked up next to the file first, so in a shared folder
+     * anyone could put their own arsenal_rt.h there. */
+    char tmp_dir[] = "/tmp/arsenal_gen_XXXXXX";
+    if (!mkdtemp(tmp_dir)) {
+        fprintf(stderr, "arsenal: cannot create temp folder: %s\n", strerror(errno));
+        return 1;
+    }
+    char tmp_c[sizeof(tmp_dir) + sizeof("/program.c")];
+    snprintf(tmp_c, sizeof(tmp_c), "%s/program.c", tmp_dir);
+    int fd = open(tmp_c, O_WRONLY | O_CREAT | O_EXCL, 0600);
     if (fd < 0) {
         fprintf(stderr, "arsenal: cannot create temp file: %s\n", strerror(errno));
+        rmdir(tmp_dir);
         return 1;
     }
     FILE *f = fdopen(fd, "wb");
     if (!f) {
         close(fd);
         unlink(tmp_c);
+        rmdir(tmp_dir);
         return 1;
     }
     bool ok = emit_c11(prog, f);
     if (fclose(f) != 0 || !ok) {
         unlink(tmp_c);
+        rmdir(tmp_dir);
         fprintf(stderr, "arsenal: failed writing generated C11\n");
         return 1;
     }
@@ -308,6 +321,7 @@ static int build_binary(const char *argv0, const Program *prog, const char *out_
     int in = snprintf(inc_flag, sizeof(inc_flag), "-I%s", rt_dir);
     if (in < 0 || (size_t)in >= sizeof(inc_flag)) {
         unlink(tmp_c);
+        rmdir(tmp_dir);
         fprintf(stderr, "arsenal: runtime include path too long\n");
         return 1;
     }
@@ -344,6 +358,7 @@ static int build_binary(const char *argv0, const Program *prog, const char *out_
     };
     int rc = run_cmd(cc_argv, cc);
     unlink(tmp_c);
+    rmdir(tmp_dir);
     return rc;
 }
 
