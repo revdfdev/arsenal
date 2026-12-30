@@ -135,6 +135,7 @@ Passing a directory compiles all regular `*.ars` files inside it (sorted alphabe
 - Error union return types: `-> T!` (`void!` is not supported yet)
 
 ### Control Flow & Statements
+- Statements end at a new line or `;`: `let sum = a b` and `12 500` are errors, and so is a `/*` comment that never closes
 - Bindings: `let x = expr`, `let x: Type = expr`, `var x = expr`, `var x: Type = expr`, `let x = expr else err { ... }`
 - Branching & loops: `if` / `else`, `while cond`, `for cond`, `for { ... }`, `break`, `continue`
 - Functions: `fn name(params) -> Type { ... }` (return type optional, defaults to `void`)

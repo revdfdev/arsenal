@@ -1,0 +1,8 @@
+fn main() {
+    say(1)
+}
+
+/* this comment is never closed
+fn helper() -> int {
+    return 2
+}

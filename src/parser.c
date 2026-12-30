@@ -16,6 +16,7 @@
 
 typedef struct Parser {
     Lexer lex;
+    Token prev;
     Token cur;
     Token next;
     ParseError *err;
@@ -54,10 +55,19 @@ static void fail_at(Parser *p, int line, int col, const char *fmt, ...) {
     va_end(ap);
 }
 
+/* The lexer stops at a block comment that never closes; say so where it opens. */
+static void check_comment_closed(Parser *p) {
+    if (p->cur.kind == TOK_ERR && p->lex.comment_open && p->cur.len == 2 && memcmp(p->cur.start, "/*", 2) == 0) {
+        fail_at(p, p->cur.line, p->cur.col, "comment is never closed");
+    }
+}
+
 static Token advance_tok(Parser *p) {
     Token prev = p->cur;
+    p->prev = prev;
     p->cur = p->next;
     p->next = lexer_next(&p->lex);
+    check_comment_closed(p);
     return prev;
 }
 
@@ -637,6 +647,15 @@ static Expr *parse_expr(Parser *p) {
 
 static Block *parse_block(Parser *p);
 
+/* A statement ends at ';', '}', the end of the file or the end of its line.
+ * Anything else on the same line, such as the b in 'let sum = a b', is a typo. */
+static void end_statement(Parser *p) {
+    if (match(p, TOK_SEMI) || check(p, TOK_RBRACE) || check(p, TOK_EOF)) return;
+    if (p->cur.line != p->prev.line) return;
+    fail_at(p, p->cur.line, p->cur.col, "expected a new line or ';' before '%.*s'",
+            (int)p->cur.len, p->cur.start);
+}
+
 static Stmt *parse_stmt(Parser *p) {
     if (p->err->has_error) return NULL;
     Token t = p->cur;
@@ -659,7 +678,7 @@ static Stmt *parse_stmt(Parser *p) {
             err_name_len = en.len;
             err_block = parse_block(p);
         }
-        match(p, TOK_SEMI);
+        end_statement(p);
         Stmt *s = new_stmt(is_mut ? STMT_VAR : STMT_LET, t.line, t.col);
         s->as.var_decl.name = name.start;
         s->as.var_decl.name_len = name.len;
@@ -678,7 +697,7 @@ static Stmt *parse_stmt(Parser *p) {
             p->cur.line == t.line) {
             val = parse_expr(p);
         }
-        match(p, TOK_SEMI);
+        end_statement(p);
         Stmt *s = new_stmt(STMT_RETURN, t.line, t.col);
         s->as.ret.value = val;
         return s;
@@ -735,18 +754,18 @@ static Stmt *parse_stmt(Parser *p) {
     }
 
     if (match(p, TOK_BREAK)) {
-        match(p, TOK_SEMI);
+        end_statement(p);
         return new_stmt(STMT_BREAK, t.line, t.col);
     }
 
     if (match(p, TOK_CONTINUE)) {
-        match(p, TOK_SEMI);
+        end_statement(p);
         return new_stmt(STMT_CONTINUE, t.line, t.col);
     }
 
     if (match(p, TOK_DEFER)) {
         Expr *call = parse_expr(p);
-        match(p, TOK_SEMI);
+        end_statement(p);
         Stmt *s = new_stmt(STMT_DEFER, t.line, t.col);
         s->as.defer_stmt.call = call;
         return s;
@@ -754,7 +773,7 @@ static Stmt *parse_stmt(Parser *p) {
 
     if (match(p, TOK_SPAWN)) {
         Expr *call = parse_expr(p);
-        match(p, TOK_SEMI);
+        end_statement(p);
         Stmt *s = new_stmt(STMT_SPAWN, t.line, t.col);
         s->as.spawn_stmt.call = call;
         return s;
@@ -770,14 +789,14 @@ static Stmt *parse_stmt(Parser *p) {
     Expr *expr = parse_expr(p);
     if (match(p, TOK_ASSIGN)) {
         Expr *val = parse_expr(p);
-        match(p, TOK_SEMI);
+        end_statement(p);
         Stmt *s = new_stmt(STMT_ASSIGN, t.line, t.col);
         s->as.assign.target = expr;
         s->as.assign.value = val;
         return s;
     }
 
-    match(p, TOK_SEMI);
+    end_statement(p);
     Stmt *s = new_stmt(STMT_EXPR, t.line, t.col);
     s->as.expr.expr = expr;
     return s;
@@ -906,6 +925,7 @@ Program *parse_program(const char *src, size_t len, ParseError *err) {
     p.struct_lit_allowed = true;
     p.cur = lexer_next(&p.lex);
     p.next = lexer_next(&p.lex);
+    check_comment_closed(&p);
 
     Program *prog = xcalloc(1, sizeof(Program));
     size_t scap = 0;

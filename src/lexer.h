@@ -1,6 +1,7 @@
 #ifndef ARSENAL_LEXER_H
 #define ARSENAL_LEXER_H
 
+#include <stdbool.h>
 #include <stddef.h>
 
 typedef enum TokenKind {
@@ -84,6 +85,7 @@ typedef struct Lexer {
     size_t pos;
     int line;
     int col;
+    bool comment_open;  /* a block comment reached the end of the file */
 } Lexer;
 
 void lexer_init(Lexer *l, const char *src, size_t len);

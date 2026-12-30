@@ -1,0 +1,4 @@
+fn main() {
+    let total = 12 500
+    say(total)
+}

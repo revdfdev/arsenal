@@ -10,6 +10,7 @@ void lexer_init(Lexer *l, const char *src, size_t len) {
     l->pos = 0;
     l->line = 1;
     l->col = 1;
+    l->comment_open = false;
 }
 
 static char peek(const Lexer *l, size_t offset) {
@@ -44,15 +45,28 @@ static void skip_ws_and_comments(Lexer *l) {
             continue;
         }
         if (c == '/' && peek(l, 1) == '*') {
+            size_t start = l->pos;
+            int line = l->line;
+            int col = l->col;
             advance(l);
             advance(l);
+            bool closed = false;
             while (peek(l, 0) != '\0') {
                 if (peek(l, 0) == '*' && peek(l, 1) == '/') {
                     advance(l);
                     advance(l);
+                    closed = true;
                     break;
                 }
                 advance(l);
+            }
+            if (!closed) {
+                /* Point at the opening '/' so the error names it. */
+                l->pos = start;
+                l->line = line;
+                l->col = col;
+                l->comment_open = true;
+                return;
             }
             continue;
         }
@@ -125,6 +139,10 @@ Token lexer_next(Lexer *l) {
     int line = l->line;
     int col = l->col;
     const char *start = l->src + l->pos;
+
+    if (l->comment_open) {
+        return make_tok(TOK_ERR, start, 2, line, col);
+    }
 
     if (l->pos >= l->len) {
         return make_tok(TOK_EOF, start, 0, line, col);

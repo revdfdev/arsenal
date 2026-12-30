@@ -128,6 +128,7 @@ expect_run tests/ok_returned_fields.ars $'7\nabcd\n5\n9\n1\n7\n5\n7\nabcd\n7\n3\
 expect_run tests/ok_eval_order_calls.ars $'20\n20\n0\n7\n0\ntrue\ntrue\n7\n0\n35'
 expect_run tests/ok_rebound_input.ars $'2\n11\n12\n2\n12\n3\n0'
 expect_run tests/ok_assign_into_returned.ars $'1\ndone'
+expect_run tests/ok_statements_on_one_line.ars $'3\n1\nless\n2'
 expect_run tests/ok_gen_ref.ars $'10\n10\n10'
 expect_run tests/ok_list.ars $'3\n25\n65'
 expect_run tests/ok_move_list.ars $'20\n15\n123'
@@ -249,6 +250,9 @@ expect_no_program tests/err_main_inputs.ars "tests/err_main_inputs.ars:1:1: erro
 
 expect_err tests/err_use_after_move.ars "use of moved variable"
 expect_err tests/err_moved_in_receiver_struct.ars "use of moved variable 'names'"
+expect_err tests/err_two_values_one_line.ars "expected a new line or ';' before 'b'"
+expect_err tests/err_number_with_space.ars "expected a new line or ';' before '500'"
+expect_err tests/err_comment_never_closed.ars "5:1: parse error: comment is never closed"
 expect_err tests/err_move_in_loop.ars "'numbers' was moved at line 10 in an earlier round of the loop"
 expect_err tests/err_move_before_continue.ars "in an earlier round of the loop"
 expect_err tests/err_move_in_one_branch.ars "use of moved variable 'numbers'"

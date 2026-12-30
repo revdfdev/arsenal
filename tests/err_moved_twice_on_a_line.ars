@@ -4,5 +4,5 @@ fn consume(numbers: []int) {
 
 fn main() {
     var numbers = []int()
-    defer consume(numbers) numbers = []int() consume(numbers)
+    defer consume(numbers); numbers = []int(); consume(numbers)
 }
