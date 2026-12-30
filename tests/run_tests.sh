@@ -131,6 +131,7 @@ expect_run tests/ok_assign_into_returned.ars $'1\ndone'
 expect_run tests/ok_statements_on_one_line.ars $'3\n1\nless\n2'
 expect_run tests/ok_main_succeeds.ars $'works'
 expect_run tests/ok_main_returns_owned.ars $'1'
+expect_run tests/ok_long_chains.ars $'300\n300\n299'
 expect_run tests/ok_gen_ref.ars $'10\n10\n10'
 expect_run tests/ok_list.ars $'3\n25\n65'
 expect_run tests/ok_move_list.ars $'20\n15\n123'
@@ -561,6 +562,19 @@ if unshare -rm true 2>/dev/null; then
     fi
 else
     echo "SKIP build ignores a planted runtime header: no private /tmp on this machine"
+fi
+
+# clang nests brackets 256 deep by default and crashes on long chains with the normal stack.
+if command -v clang > /dev/null; then
+    if out=$(CC=clang "$BIN" run tests/ok_long_chains.ars 2>&1) && [ "$out" = $'300\n300\n299' ]; then
+        echo "PASS clang builds long chains"
+        PASS=$((PASS + 1))
+    else
+        echo "FAIL clang builds long chains: $(head -c 300 <<< "$out")"
+        FAIL=$((FAIL + 1))
+    fi
+else
+    echo "SKIP clang builds long chains: clang is not installed"
 fi
 
 # Building onto a source file must stop before anything is written.

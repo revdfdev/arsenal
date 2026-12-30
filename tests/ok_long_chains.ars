@@ -1,0 +1,612 @@
+fn main() {
+    let n = 1
+    let total = n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n + n
+    say(total)
+    let text = "a"
+    let all = text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text + text
+    say(all.len())
+    let pick = 299
+    if pick == 0 {
+        say(0)
+    } else if pick == 1 {
+        say(1)
+    } else if pick == 2 {
+        say(2)
+    } else if pick == 3 {
+        say(3)
+    } else if pick == 4 {
+        say(4)
+    } else if pick == 5 {
+        say(5)
+    } else if pick == 6 {
+        say(6)
+    } else if pick == 7 {
+        say(7)
+    } else if pick == 8 {
+        say(8)
+    } else if pick == 9 {
+        say(9)
+    } else if pick == 10 {
+        say(10)
+    } else if pick == 11 {
+        say(11)
+    } else if pick == 12 {
+        say(12)
+    } else if pick == 13 {
+        say(13)
+    } else if pick == 14 {
+        say(14)
+    } else if pick == 15 {
+        say(15)
+    } else if pick == 16 {
+        say(16)
+    } else if pick == 17 {
+        say(17)
+    } else if pick == 18 {
+        say(18)
+    } else if pick == 19 {
+        say(19)
+    } else if pick == 20 {
+        say(20)
+    } else if pick == 21 {
+        say(21)
+    } else if pick == 22 {
+        say(22)
+    } else if pick == 23 {
+        say(23)
+    } else if pick == 24 {
+        say(24)
+    } else if pick == 25 {
+        say(25)
+    } else if pick == 26 {
+        say(26)
+    } else if pick == 27 {
+        say(27)
+    } else if pick == 28 {
+        say(28)
+    } else if pick == 29 {
+        say(29)
+    } else if pick == 30 {
+        say(30)
+    } else if pick == 31 {
+        say(31)
+    } else if pick == 32 {
+        say(32)
+    } else if pick == 33 {
+        say(33)
+    } else if pick == 34 {
+        say(34)
+    } else if pick == 35 {
+        say(35)
+    } else if pick == 36 {
+        say(36)
+    } else if pick == 37 {
+        say(37)
+    } else if pick == 38 {
+        say(38)
+    } else if pick == 39 {
+        say(39)
+    } else if pick == 40 {
+        say(40)
+    } else if pick == 41 {
+        say(41)
+    } else if pick == 42 {
+        say(42)
+    } else if pick == 43 {
+        say(43)
+    } else if pick == 44 {
+        say(44)
+    } else if pick == 45 {
+        say(45)
+    } else if pick == 46 {
+        say(46)
+    } else if pick == 47 {
+        say(47)
+    } else if pick == 48 {
+        say(48)
+    } else if pick == 49 {
+        say(49)
+    } else if pick == 50 {
+        say(50)
+    } else if pick == 51 {
+        say(51)
+    } else if pick == 52 {
+        say(52)
+    } else if pick == 53 {
+        say(53)
+    } else if pick == 54 {
+        say(54)
+    } else if pick == 55 {
+        say(55)
+    } else if pick == 56 {
+        say(56)
+    } else if pick == 57 {
+        say(57)
+    } else if pick == 58 {
+        say(58)
+    } else if pick == 59 {
+        say(59)
+    } else if pick == 60 {
+        say(60)
+    } else if pick == 61 {
+        say(61)
+    } else if pick == 62 {
+        say(62)
+    } else if pick == 63 {
+        say(63)
+    } else if pick == 64 {
+        say(64)
+    } else if pick == 65 {
+        say(65)
+    } else if pick == 66 {
+        say(66)
+    } else if pick == 67 {
+        say(67)
+    } else if pick == 68 {
+        say(68)
+    } else if pick == 69 {
+        say(69)
+    } else if pick == 70 {
+        say(70)
+    } else if pick == 71 {
+        say(71)
+    } else if pick == 72 {
+        say(72)
+    } else if pick == 73 {
+        say(73)
+    } else if pick == 74 {
+        say(74)
+    } else if pick == 75 {
+        say(75)
+    } else if pick == 76 {
+        say(76)
+    } else if pick == 77 {
+        say(77)
+    } else if pick == 78 {
+        say(78)
+    } else if pick == 79 {
+        say(79)
+    } else if pick == 80 {
+        say(80)
+    } else if pick == 81 {
+        say(81)
+    } else if pick == 82 {
+        say(82)
+    } else if pick == 83 {
+        say(83)
+    } else if pick == 84 {
+        say(84)
+    } else if pick == 85 {
+        say(85)
+    } else if pick == 86 {
+        say(86)
+    } else if pick == 87 {
+        say(87)
+    } else if pick == 88 {
+        say(88)
+    } else if pick == 89 {
+        say(89)
+    } else if pick == 90 {
+        say(90)
+    } else if pick == 91 {
+        say(91)
+    } else if pick == 92 {
+        say(92)
+    } else if pick == 93 {
+        say(93)
+    } else if pick == 94 {
+        say(94)
+    } else if pick == 95 {
+        say(95)
+    } else if pick == 96 {
+        say(96)
+    } else if pick == 97 {
+        say(97)
+    } else if pick == 98 {
+        say(98)
+    } else if pick == 99 {
+        say(99)
+    } else if pick == 100 {
+        say(100)
+    } else if pick == 101 {
+        say(101)
+    } else if pick == 102 {
+        say(102)
+    } else if pick == 103 {
+        say(103)
+    } else if pick == 104 {
+        say(104)
+    } else if pick == 105 {
+        say(105)
+    } else if pick == 106 {
+        say(106)
+    } else if pick == 107 {
+        say(107)
+    } else if pick == 108 {
+        say(108)
+    } else if pick == 109 {
+        say(109)
+    } else if pick == 110 {
+        say(110)
+    } else if pick == 111 {
+        say(111)
+    } else if pick == 112 {
+        say(112)
+    } else if pick == 113 {
+        say(113)
+    } else if pick == 114 {
+        say(114)
+    } else if pick == 115 {
+        say(115)
+    } else if pick == 116 {
+        say(116)
+    } else if pick == 117 {
+        say(117)
+    } else if pick == 118 {
+        say(118)
+    } else if pick == 119 {
+        say(119)
+    } else if pick == 120 {
+        say(120)
+    } else if pick == 121 {
+        say(121)
+    } else if pick == 122 {
+        say(122)
+    } else if pick == 123 {
+        say(123)
+    } else if pick == 124 {
+        say(124)
+    } else if pick == 125 {
+        say(125)
+    } else if pick == 126 {
+        say(126)
+    } else if pick == 127 {
+        say(127)
+    } else if pick == 128 {
+        say(128)
+    } else if pick == 129 {
+        say(129)
+    } else if pick == 130 {
+        say(130)
+    } else if pick == 131 {
+        say(131)
+    } else if pick == 132 {
+        say(132)
+    } else if pick == 133 {
+        say(133)
+    } else if pick == 134 {
+        say(134)
+    } else if pick == 135 {
+        say(135)
+    } else if pick == 136 {
+        say(136)
+    } else if pick == 137 {
+        say(137)
+    } else if pick == 138 {
+        say(138)
+    } else if pick == 139 {
+        say(139)
+    } else if pick == 140 {
+        say(140)
+    } else if pick == 141 {
+        say(141)
+    } else if pick == 142 {
+        say(142)
+    } else if pick == 143 {
+        say(143)
+    } else if pick == 144 {
+        say(144)
+    } else if pick == 145 {
+        say(145)
+    } else if pick == 146 {
+        say(146)
+    } else if pick == 147 {
+        say(147)
+    } else if pick == 148 {
+        say(148)
+    } else if pick == 149 {
+        say(149)
+    } else if pick == 150 {
+        say(150)
+    } else if pick == 151 {
+        say(151)
+    } else if pick == 152 {
+        say(152)
+    } else if pick == 153 {
+        say(153)
+    } else if pick == 154 {
+        say(154)
+    } else if pick == 155 {
+        say(155)
+    } else if pick == 156 {
+        say(156)
+    } else if pick == 157 {
+        say(157)
+    } else if pick == 158 {
+        say(158)
+    } else if pick == 159 {
+        say(159)
+    } else if pick == 160 {
+        say(160)
+    } else if pick == 161 {
+        say(161)
+    } else if pick == 162 {
+        say(162)
+    } else if pick == 163 {
+        say(163)
+    } else if pick == 164 {
+        say(164)
+    } else if pick == 165 {
+        say(165)
+    } else if pick == 166 {
+        say(166)
+    } else if pick == 167 {
+        say(167)
+    } else if pick == 168 {
+        say(168)
+    } else if pick == 169 {
+        say(169)
+    } else if pick == 170 {
+        say(170)
+    } else if pick == 171 {
+        say(171)
+    } else if pick == 172 {
+        say(172)
+    } else if pick == 173 {
+        say(173)
+    } else if pick == 174 {
+        say(174)
+    } else if pick == 175 {
+        say(175)
+    } else if pick == 176 {
+        say(176)
+    } else if pick == 177 {
+        say(177)
+    } else if pick == 178 {
+        say(178)
+    } else if pick == 179 {
+        say(179)
+    } else if pick == 180 {
+        say(180)
+    } else if pick == 181 {
+        say(181)
+    } else if pick == 182 {
+        say(182)
+    } else if pick == 183 {
+        say(183)
+    } else if pick == 184 {
+        say(184)
+    } else if pick == 185 {
+        say(185)
+    } else if pick == 186 {
+        say(186)
+    } else if pick == 187 {
+        say(187)
+    } else if pick == 188 {
+        say(188)
+    } else if pick == 189 {
+        say(189)
+    } else if pick == 190 {
+        say(190)
+    } else if pick == 191 {
+        say(191)
+    } else if pick == 192 {
+        say(192)
+    } else if pick == 193 {
+        say(193)
+    } else if pick == 194 {
+        say(194)
+    } else if pick == 195 {
+        say(195)
+    } else if pick == 196 {
+        say(196)
+    } else if pick == 197 {
+        say(197)
+    } else if pick == 198 {
+        say(198)
+    } else if pick == 199 {
+        say(199)
+    } else if pick == 200 {
+        say(200)
+    } else if pick == 201 {
+        say(201)
+    } else if pick == 202 {
+        say(202)
+    } else if pick == 203 {
+        say(203)
+    } else if pick == 204 {
+        say(204)
+    } else if pick == 205 {
+        say(205)
+    } else if pick == 206 {
+        say(206)
+    } else if pick == 207 {
+        say(207)
+    } else if pick == 208 {
+        say(208)
+    } else if pick == 209 {
+        say(209)
+    } else if pick == 210 {
+        say(210)
+    } else if pick == 211 {
+        say(211)
+    } else if pick == 212 {
+        say(212)
+    } else if pick == 213 {
+        say(213)
+    } else if pick == 214 {
+        say(214)
+    } else if pick == 215 {
+        say(215)
+    } else if pick == 216 {
+        say(216)
+    } else if pick == 217 {
+        say(217)
+    } else if pick == 218 {
+        say(218)
+    } else if pick == 219 {
+        say(219)
+    } else if pick == 220 {
+        say(220)
+    } else if pick == 221 {
+        say(221)
+    } else if pick == 222 {
+        say(222)
+    } else if pick == 223 {
+        say(223)
+    } else if pick == 224 {
+        say(224)
+    } else if pick == 225 {
+        say(225)
+    } else if pick == 226 {
+        say(226)
+    } else if pick == 227 {
+        say(227)
+    } else if pick == 228 {
+        say(228)
+    } else if pick == 229 {
+        say(229)
+    } else if pick == 230 {
+        say(230)
+    } else if pick == 231 {
+        say(231)
+    } else if pick == 232 {
+        say(232)
+    } else if pick == 233 {
+        say(233)
+    } else if pick == 234 {
+        say(234)
+    } else if pick == 235 {
+        say(235)
+    } else if pick == 236 {
+        say(236)
+    } else if pick == 237 {
+        say(237)
+    } else if pick == 238 {
+        say(238)
+    } else if pick == 239 {
+        say(239)
+    } else if pick == 240 {
+        say(240)
+    } else if pick == 241 {
+        say(241)
+    } else if pick == 242 {
+        say(242)
+    } else if pick == 243 {
+        say(243)
+    } else if pick == 244 {
+        say(244)
+    } else if pick == 245 {
+        say(245)
+    } else if pick == 246 {
+        say(246)
+    } else if pick == 247 {
+        say(247)
+    } else if pick == 248 {
+        say(248)
+    } else if pick == 249 {
+        say(249)
+    } else if pick == 250 {
+        say(250)
+    } else if pick == 251 {
+        say(251)
+    } else if pick == 252 {
+        say(252)
+    } else if pick == 253 {
+        say(253)
+    } else if pick == 254 {
+        say(254)
+    } else if pick == 255 {
+        say(255)
+    } else if pick == 256 {
+        say(256)
+    } else if pick == 257 {
+        say(257)
+    } else if pick == 258 {
+        say(258)
+    } else if pick == 259 {
+        say(259)
+    } else if pick == 260 {
+        say(260)
+    } else if pick == 261 {
+        say(261)
+    } else if pick == 262 {
+        say(262)
+    } else if pick == 263 {
+        say(263)
+    } else if pick == 264 {
+        say(264)
+    } else if pick == 265 {
+        say(265)
+    } else if pick == 266 {
+        say(266)
+    } else if pick == 267 {
+        say(267)
+    } else if pick == 268 {
+        say(268)
+    } else if pick == 269 {
+        say(269)
+    } else if pick == 270 {
+        say(270)
+    } else if pick == 271 {
+        say(271)
+    } else if pick == 272 {
+        say(272)
+    } else if pick == 273 {
+        say(273)
+    } else if pick == 274 {
+        say(274)
+    } else if pick == 275 {
+        say(275)
+    } else if pick == 276 {
+        say(276)
+    } else if pick == 277 {
+        say(277)
+    } else if pick == 278 {
+        say(278)
+    } else if pick == 279 {
+        say(279)
+    } else if pick == 280 {
+        say(280)
+    } else if pick == 281 {
+        say(281)
+    } else if pick == 282 {
+        say(282)
+    } else if pick == 283 {
+        say(283)
+    } else if pick == 284 {
+        say(284)
+    } else if pick == 285 {
+        say(285)
+    } else if pick == 286 {
+        say(286)
+    } else if pick == 287 {
+        say(287)
+    } else if pick == 288 {
+        say(288)
+    } else if pick == 289 {
+        say(289)
+    } else if pick == 290 {
+        say(290)
+    } else if pick == 291 {
+        say(291)
+    } else if pick == 292 {
+        say(292)
+    } else if pick == 293 {
+        say(293)
+    } else if pick == 294 {
+        say(294)
+    } else if pick == 295 {
+        say(295)
+    } else if pick == 296 {
+        say(296)
+    } else if pick == 297 {
+        say(297)
+    } else if pick == 298 {
+        say(298)
+    } else if pick == 299 {
+        say(299)
+    } else {
+        say(-1)
+    }
+}

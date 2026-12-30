@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -62,13 +63,20 @@ static bool get_runtime_dir(const char *argv0, char *out, size_t cap) {
     return n >= 0 && (size_t)n < cap && access(out, R_OK) == 0;
 }
 
-static int run_cmd(char *const argv[], const char *name) {
+/* big_stack lets the C compiler use all the stack the system allows: clang
+ * parses nested brackets recursively and crashes on long Arsenal chains. */
+static int run_cmd(char *const argv[], const char *name, bool big_stack) {
     pid_t pid = fork();
     if (pid < 0) {
         fprintf(stderr, "arsenal: fork failed: %s\n", strerror(errno));
         return 1;
     }
     if (pid == 0) {
+        struct rlimit stack;
+        if (big_stack && getrlimit(RLIMIT_STACK, &stack) == 0 && stack.rlim_cur != stack.rlim_max) {
+            stack.rlim_cur = stack.rlim_max;
+            setrlimit(RLIMIT_STACK, &stack);
+        }
         execvp(argv[0], argv);
         fprintf(stderr, "arsenal: failed to execute '%s': %s\n", argv[0], strerror(errno));
         _exit(127);
@@ -88,6 +96,48 @@ static int run_cmd(char *const argv[], const char *name) {
                 strsignal(WTERMSIG(status)));
     }
     return 1;
+}
+
+/* Asks the C compiler for its built-in macros: clang defines __clang__,
+ * also when it is installed as cc. */
+static bool compiler_is_clang(const char *cc) {
+    int fds[2];
+    if (pipe(fds) != 0) return false;
+    pid_t pid = fork();
+    if (pid < 0) {
+        close(fds[0]);
+        close(fds[1]);
+        return false;
+    }
+    if (pid == 0) {
+        dup2(fds[1], STDOUT_FILENO);
+        int null_fd = open("/dev/null", O_WRONLY);
+        if (null_fd >= 0) dup2(null_fd, STDERR_FILENO);
+        close(fds[0]);
+        close(fds[1]);
+        execlp(cc, cc, "-dM", "-E", "-x", "c", "/dev/null", (char *)NULL);
+        _exit(127);
+    }
+    close(fds[1]);
+    static const char marker[] = "#define __clang__ ";
+    char buffer[4096];
+    size_t kept = 0;
+    bool found = false;
+    for (;;) {
+        ssize_t got = read(fds[0], buffer + kept, sizeof(buffer) - 1 - kept);
+        if (got < 0 && errno == EINTR) continue;
+        if (got <= 0) break;
+        size_t length = kept + (size_t)got;
+        buffer[length] = '\0';
+        if (!found && strstr(buffer, marker)) found = true;
+        /* Keep the end, in case the marker is split between two reads. */
+        kept = length < sizeof(marker) ? length : sizeof(marker) - 1;
+        memmove(buffer, buffer + length - kept, kept);
+    }
+    close(fds[0]);
+    int status = 0;
+    while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
+    return found && WIFEXITED(status) && WEXITSTATUS(status) == 0;
 }
 
 static void usage(FILE *out) {
@@ -365,8 +415,19 @@ static int build_binary(const char *argv0, const Program *prog, const char *out_
     const char *cc = getenv("CC");
     if (!cc || !*cc) cc = "cc";
 
-    char *const cc_argv[] = {
-        (char *)cc,
+    /* clang stops at 256 nested brackets; Arsenal allows longer chains (parser.c caps).
+     * The generated C compares with an extra pair of brackets, which clang warns about,
+     * and clang warns about its stack although run_cmd raised the limit. */
+    bool clang = compiler_is_clang(cc);
+    char *cc_argv[32];
+    size_t count = 0;
+    cc_argv[count++] = (char *)cc;
+    if (clang) {
+        cc_argv[count++] = "-fbracket-depth=65536";
+        cc_argv[count++] = "-Wno-parentheses-equality";
+        cc_argv[count++] = "-Wno-stack-exhausted"; /* run_cmd gives it the stack it needs */
+    }
+    static char *const flags[] = {
         "-std=c11",
         "-O3",
         "-flto=auto", /* lets the program inline small runtime functions */
@@ -381,18 +442,19 @@ static int build_binary(const char *argv0, const Program *prog, const char *out_
         "-pie",
         "-Wl,-z,relro,-z,now",
         "-Wl,-z,noexecstack",
-        inc_flag,
-        "-x",
-        "c",
-        tmp_c,
-        "-x",
-        "none",
-        rt_c,
-        "-o",
-        (char *)out_path,
-        NULL
     };
-    int rc = run_cmd(cc_argv, cc);
+    for (size_t i = 0; i < sizeof(flags) / sizeof(flags[0]); i++) cc_argv[count++] = flags[i];
+    cc_argv[count++] = inc_flag;
+    cc_argv[count++] = "-x";
+    cc_argv[count++] = "c";
+    cc_argv[count++] = tmp_c;
+    cc_argv[count++] = "-x";
+    cc_argv[count++] = "none";
+    cc_argv[count++] = rt_c;
+    cc_argv[count++] = "-o";
+    cc_argv[count++] = (char *)out_path;
+    cc_argv[count] = NULL;
+    int rc = run_cmd(cc_argv, cc, true);
     unlink(tmp_c);
     rmdir(tmp_dir);
     return rc;
@@ -458,7 +520,7 @@ int main(int argc, char **argv) {
             return rc;
         }
         char *const run_argv[] = {tmp_bin, NULL};
-        rc = run_cmd(run_argv, path);
+        rc = run_cmd(run_argv, path, false);
         unlink(tmp_bin);
         rmdir(tmp_dir);
         return rc;

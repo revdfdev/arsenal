@@ -18,10 +18,6 @@ These programs compile today and break the promise. Each one is being fixed; whe
 
 - **Some tasks waiting forever:** if a task waits on a pipe that nobody will use again while another task keeps running, nothing reports it.
 
-**Outside the language**
-
-- Some programs that pass with gcc fail to build with clang (more than 255 nested `+` or `else if`).
-
 ## Frozen Syntax Decisions
 
 - **Owned bindings:** `let` (immutable) and `var` (mutable).
