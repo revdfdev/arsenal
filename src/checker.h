@@ -7,6 +7,7 @@ typedef struct CheckError {
     bool has_error;
     int line;
     int col;
+    const char *file;   /* the file of a folder build the error is in, else NULL */
     char msg[256];
 } CheckError;
 

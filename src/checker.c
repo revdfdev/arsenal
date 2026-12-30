@@ -75,6 +75,7 @@ typedef struct Checker {
     bool in_next_round;     /* checking a loop body again after its own moves */
     bool path_ended;        /* after 'return', 'break', 'continue' or an endless loop */
     FnDecl *cur_fn;
+    const char *file;   /* the file of the declaration being checked, in a folder build */
     const Expr *returned;   /* the value of the 'return' being checked */
     int next_spawn_id;
     int move_count;
@@ -103,6 +104,7 @@ static void fail_at(Checker *c, int line, int col, const char *fmt, ...) {
     c->err->has_error = true;
     c->err->line = line;
     c->err->col = col;
+    c->err->file = c->file;
     va_list ap;
     va_start(ap, fmt);
     vsnprintf(c->err->msg, sizeof(c->err->msg), fmt, ap);
@@ -2497,9 +2499,11 @@ bool check_program(Program *prog, CheckError *err) {
     /* 1. Validate structs (read/write fields become generational refs) */
     for (size_t i = 0; i < prog->struct_count && !err->has_error; i++) {
         StructDecl *sd = prog->structs[i];
+        c.file = sd->file;
         for (size_t j = i + 1; j < prog->struct_count; j++) {
             if (str_eq(sd->name, sd->name_len,
                        prog->structs[j]->name, prog->structs[j]->name_len)) {
+                c.file = prog->structs[j]->file;
                 fail_at(&c, prog->structs[j]->line, prog->structs[j]->col,
                         "duplicate struct '%.*s'", (int)sd->name_len, sd->name);
                 goto done;
@@ -2532,6 +2536,7 @@ bool check_program(Program *prog, CheckError *err) {
         for (size_t i = 0; i < prog->struct_count; i++) {
             if (state[i] == 0 && struct_has_value_cycle(&c, i, state, ordered, &ordered_count)) {
                 StructDecl *sd = prog->structs[i];
+                c.file = sd->file;
                 fail_at(&c, sd->line, sd->col,
                         "recursive struct '%.*s' cannot contain itself by value (use 'read'/'write')",
                         (int)sd->name_len, sd->name);
@@ -2548,6 +2553,7 @@ bool check_program(Program *prog, CheckError *err) {
     /* 2. Validate function signatures (returned borrows become generational refs) */
     for (size_t i = 0; i < prog->fn_count && !err->has_error; i++) {
         FnDecl *fn = prog->fns[i];
+        c.file = fn->file;
         /* A call would go to the built-in function, not to this one. */
         if (is_builtin_function(fn->name, fn->name_len)) {
             fail_at(&c, fn->line, fn->col, "'%.*s' is a built-in function; choose another name",
@@ -2557,6 +2563,7 @@ bool check_program(Program *prog, CheckError *err) {
         for (size_t j = i + 1; j < prog->fn_count; j++) {
             if (str_eq(fn->name, fn->name_len,
                        prog->fns[j]->name, prog->fns[j]->name_len)) {
+                c.file = prog->fns[j]->file;
                 fail_at(&c, prog->fns[j]->line, prog->fns[j]->col,
                         "duplicate function '%.*s'", (int)fn->name_len, fn->name);
                 goto done;
@@ -2589,6 +2596,7 @@ bool check_program(Program *prog, CheckError *err) {
     for (size_t i = 0; i < prog->fn_count && !err->has_error; i++) {
         FnDecl *fn = prog->fns[i];
         c.cur_fn = fn;
+        c.file = fn->file;
         c.path_ended = false;
         push_scope(&c);
         for (size_t p = 0; p < fn->param_count; p++) {

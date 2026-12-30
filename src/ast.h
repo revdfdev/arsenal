@@ -56,6 +56,7 @@ typedef struct StructDecl {
     bool owns;              /* a field, or a struct inside it, must be freed or closed */
     int line;
     int col;
+    const char *file;       /* the file of a folder build it came from, else NULL */
 } StructDecl;
 
 typedef struct Param {
@@ -277,6 +278,7 @@ typedef struct FnDecl {
     Block *body;
     int line;
     int col;
+    const char *file;       /* the file of a folder build it came from, else NULL */
 } FnDecl;
 
 typedef struct Program {
@@ -284,6 +286,8 @@ typedef struct Program {
     size_t struct_count;
     FnDecl **fns;
     size_t fn_count;
+    char **files;           /* a folder build's file names, owned here */
+    size_t file_count;
 } Program;
 
 #endif /* ARSENAL_AST_H */

@@ -1097,5 +1097,7 @@ void free_program(Program *prog) {
         free(fn);
     }
     free(prog->fns);
+    for (size_t i = 0; i < prog->file_count; i++) free(prog->files[i]);
+    free(prog->files);
     free(prog);
 }

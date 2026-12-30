@@ -278,12 +278,19 @@ static Program *load_dir_program(const char *dir_path) {
                    part->fn_count * sizeof(FnDecl *));
             merged->fn_count = need;
         }
+        for (size_t k = merged->struct_count - part->struct_count; k < merged->struct_count; k++) {
+            merged->structs[k]->file = files[i];
+        }
+        for (size_t k = merged->fn_count - part->fn_count; k < merged->fn_count; k++) {
+            merged->fns[k]->file = files[i];
+        }
         free(part->structs);
         free(part->fns);
         free(part);
     }
-    for (size_t i = 0; i < count; i++) free(files[i]);
-    free(files);
+    /* The declarations point at these names, so the program keeps them. */
+    merged->files = files;
+    merged->file_count = count;
     return merged;
 
 fail:
@@ -300,7 +307,7 @@ static Program *load_and_check(const char *path) {
     CheckError cerr;
     if (!check_program(prog, &cerr)) {
         fprintf(stderr, "%s:%d:%d: error: %s\n",
-                path, cerr.line, cerr.col, cerr.msg);
+                cerr.file ? cerr.file : path, cerr.line, cerr.col, cerr.msg);
         free_program(prog);
         return NULL;
     }
@@ -315,7 +322,7 @@ static bool can_start(const Program *prog, const char *path) {
         const FnDecl *fn = prog->fns[i];
         if (fn->name_len != 4 || memcmp(fn->name, "main", 4) != 0) continue;
         if (fn->param_count == 0) return true;
-        fprintf(stderr, "%s:%d:%d: error: 'main' cannot take inputs\n", path, fn->line, fn->col);
+        fprintf(stderr, "%s:%d:%d: error: 'main' cannot take inputs\n", fn->file ? fn->file : path, fn->line, fn->col);
         return false;
     }
     fprintf(stderr, "%s: error: a program needs a 'main' function\n", path);
