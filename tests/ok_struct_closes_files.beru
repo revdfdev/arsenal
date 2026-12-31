@@ -3,7 +3,7 @@ struct Log {
 }
 
 fn main() {
-    let path = "tests/.tmp/ars_struct_closes_files.txt"
+    let path = "tests/.tmp/beru_struct_closes_files.txt"
     if !write_file(path, "x") {
         say("failed")
     }

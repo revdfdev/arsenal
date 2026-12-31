@@ -3,21 +3,21 @@
   <img alt="BeRu: Strong foundations. Safe software." src="assets/banner.svg">
 </picture>
 
-# Arsenal (`.ars`)
+# BeRu (`.beru`)
 
-Arsenal is an experimental, statically typed systems programming language and compiler that targets ISO C11 (`v0.2` prototype).
+BeRu is an experimental, statically typed systems programming language and compiler that targets ISO C11 (`v0.2` prototype). It was called Arsenal until 0.2. The name is two elements, beryllium (Be) and ruthenium (Ru), and a nod to Beru of Solo Leveling.
 
 ## The Promise
 
-> If an Arsenal program compiles, Arsenal is meant to make sure it never uses freed or out-of-bounds memory, and that mistakes are caught by the compiler or stop the program with a clear error. No garbage collector, no lifetime annotations.
+> If an BeRu program compiles, BeRu is meant to make sure it never uses freed or out-of-bounds memory, and that mistakes are caught by the compiler or stop the program with a clear error. No garbage collector, no lifetime annotations.
 >
-> A program that breaks this is a bug in Arsenal, and fixing it comes before anything else. Every known case is listed in [BOUNDARIES.md](BOUNDARIES.md#known-breaks), and every fix comes with a test so the same break cannot come back.
+> A program that breaks this is a bug in BeRu, and fixing it comes before anything else. Every known case is listed in [BOUNDARIES.md](BOUNDARIES.md#known-breaks), and every fix comes with a test so the same break cannot come back.
 
 > **Status:** `v0.2` prototype. Not production-ready. Semantics, runtime internals, and APIs are incomplete and subject to change.
 
 ## Why Another Language
 
-I am a fan of both Rust and Go. I like the simplicity of Go but hate the garbage collector. I love that Rust has no garbage collector but hate its syntax. Arsenal is my attempt at both: Go's simplicity, Rust's memory safety without a garbage collector, and none of the lifetime labels.
+I am a fan of both Rust and Go. I like the simplicity of Go but hate the garbage collector. I love that Rust has no garbage collector but hate its syntax. BeRu is my attempt at both: Go's simplicity, Rust's memory safety without a garbage collector, and none of the lifetime labels.
 
 ## What We Want
 
@@ -29,7 +29,7 @@ Three goals, under the promise, in this order:
 
 ## What We Do Not Claim
 
-- **Not faster than C or Rust.** Arsenal turns into C, and gcc or clang turn that into machine code. Its speed is theirs minus the cost of its checks, as the table below shows.
+- **Not faster than C or Rust.** BeRu turns into C, and gcc or clang turn that into machine code. Its speed is theirs minus the cost of its checks, as the table below shows.
 - **Not a replacement** for Rust, C, Zig, or Go.
 - **Not for production** before `0.5`, the release meant to leave the prototype stage.
 - **Not checked by anyone else yet.** Every test and audit so far is our own.
@@ -38,7 +38,7 @@ Three goals, under the promise, in this order:
 
 ```mermaid
 flowchart LR
-    A[".ars files"] --> L["lexer"] --> P["parser"] --> C["checker"] --> G["C generator"] --> S["C11 source"]
+    A[".beru files"] --> L["lexer"] --> P["parser"] --> C["checker"] --> G["C generator"] --> S["C11 source"]
     S --> CC["gcc / clang -O3"] --> B["program"]
     R["runtime"] --> CC
 ```
@@ -48,12 +48,12 @@ flowchart LR
 - **Checker** ([src/checker.c](src/checker.c)) decides what is allowed: types, moves, borrows, error handling, and what may cross threads. It also finds which references outlive their function and need a run-time check.
 - **C generator** ([src/codegen.c](src/codegen.c)) writes readable ISO C11.
 - **gcc or clang** compile that C with `-O3`; all the optimizing happens here. [src/main.c](src/main.c) runs it and links the result with the runtime.
-- **Runtime** ([runtime/arsenal_rt.c](runtime/arsenal_rt.c)) holds lists, maps, pipes, tasks, strings, files and sockets, and the checks that happen while the program runs.
+- **Runtime** ([runtime/beru_rt.c](runtime/beru_rt.c)) holds lists, maps, pipes, tasks, strings, files and sockets, and the checks that happen while the program runs.
 
 ## The Memory Model
 
 - **Ownership:** `let` (immutable) and `var` (mutable) bindings own their values. `struct`, `arena`, `[]T`, `map[K]V`, `file`, and `sock` move on transfer.
-- **References:** `read` and `write` parameters that do not escape become raw C pointers. References that are stored or returned carry a generation number (`ArsGenRef`) that is checked at runtime.
+- **References:** `read` and `write` parameters that do not escape become raw C pointers. References that are stored or returned carry a generation number (`BeruGenRef`) that is checked at runtime.
 - **Bounds:** every `[]T` index is checked at runtime.
 - **Errors:** fallible functions return `T!`, and callers must handle the error with `else err { ... }` ending in `return`.
 - **Concurrency:** `spawn` runs a function on its own OS thread, reusing finished threads, and `pipe(T)` is a bounded channel. `read`/`write` references cannot cross threads.
@@ -65,7 +65,7 @@ flowchart LR
 
 **Speed against C**, with every check on. Measured on 2026-12-29 with GCC 13.3 on an Intel i5-4300M laptop, best of five runs. `make bench` repeats it, and the programs are in [bench/](bench/).
 
-| Program | C `-O2` | C `-O3` | Arsenal | |
+| Program | C `-O2` | C `-O3` | BeRu | |
 |---|---|---|---|---|
 | `arithmetic` | 1.42 s | 1.43 s | 1.43 s | same |
 | `primes` | 0.61 s | 0.63 s | 0.68 s | slower |
@@ -98,11 +98,11 @@ make random    # random programs with known answers; needs Python 3
 make bench     # speed against C; needs Python 3
 ```
 
-## Your First Arsenal Program
+## Your First BeRu Program
 
-Save as `hello.ars`:
+Save as `hello.beru`:
 
-```ars
+```beru
 fn greet(name: str) -> str! {
     if name.len() == 0 {
         return fail("name cannot be empty")
@@ -122,35 +122,35 @@ fn main() {
 Run it:
 
 ```sh
-./arsenal run hello.ars
+./beru run hello.beru
 ```
 
 Other CLI modes:
 
 ```sh
-./arsenal check main.ars         # parse and type/borrow check only (no main needed)
-./arsenal emit  main.ars         # print generated ISO C11 to stdout
-./arsenal build main.ars -o app  # compile native binary (needs a main without inputs)
+./beru check main.beru         # parse and type/borrow check only (no main needed)
+./beru emit  main.beru         # print generated ISO C11 to stdout
+./beru build main.beru -o app  # compile native binary (needs a main without inputs)
 ```
 
-Passing a directory compiles all regular `*.ars` files inside it (sorted alphabetically; symlinks and dotfiles ignored) as one unit:
+Passing a directory compiles all regular `*.beru` files inside it (sorted alphabetically; symlinks and dotfiles ignored) as one unit:
 
 ```sh
-./arsenal check tests/pkg_basic
-./arsenal build tests/pkg_basic -o app
-./arsenal run   tests/pkg_basic
+./beru check tests/pkg_basic
+./beru build tests/pkg_basic -o app
+./beru run   tests/pkg_basic
 ```
 
 ## Runnable Examples (in `tests/`)
 
-- Borrowing & `defer`: [tests/ok_borrow.ars](tests/ok_borrow.ars)
-- Stored/returned generational references: [tests/ok_gen_ref.ars](tests/ok_gen_ref.ars)
-- Error unions (`T!`) & propagation: [tests/ok_error_union.ars](tests/ok_error_union.ars)
-- Bounds-checked lists & moves: [tests/ok_list.ars](tests/ok_list.ars), [tests/ok_move_list.ars](tests/ok_move_list.ars)
-- Hash maps (`map[K]V`): [tests/ok_map.ars](tests/ok_map.ars)
-- Fallible file handles: [tests/ok_file_handle.ars](tests/ok_file_handle.ars)
-- Concurrency (`spawn` + `pipe`): [tests/ok_pipe_spawn.ars](tests/ok_pipe_spawn.ars)
-- TCP sockets (`sock`): [tests/ok_tcp.ars](tests/ok_tcp.ars)
+- Borrowing & `defer`: [tests/ok_borrow.beru](tests/ok_borrow.beru)
+- Stored/returned generational references: [tests/ok_gen_ref.beru](tests/ok_gen_ref.beru)
+- Error unions (`T!`) & propagation: [tests/ok_error_union.beru](tests/ok_error_union.beru)
+- Bounds-checked lists & moves: [tests/ok_list.beru](tests/ok_list.beru), [tests/ok_move_list.beru](tests/ok_move_list.beru)
+- Hash maps (`map[K]V`): [tests/ok_map.beru](tests/ok_map.beru)
+- Fallible file handles: [tests/ok_file_handle.beru](tests/ok_file_handle.beru)
+- Concurrency (`spawn` + `pipe`): [tests/ok_pipe_spawn.beru](tests/ok_pipe_spawn.beru)
+- TCP sockets (`sock`): [tests/ok_tcp.beru](tests/ok_tcp.beru)
 - Multi-file directory unit: [tests/pkg_basic/](tests/pkg_basic/)
 - Runtime generational pool tests (C11): [tests/test_gen_pool.c](tests/test_gen_pool.c)
 

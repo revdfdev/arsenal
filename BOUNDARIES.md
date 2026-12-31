@@ -1,14 +1,14 @@
 # Language Boundaries
 
-This document records what `arsenal` currently guarantees, where it falls short, what it enforces at compile time vs runtime, what syntax is frozen, and what is intentionally out of scope.
+This document records what `beru` currently guarantees, where it falls short, what it enforces at compile time vs runtime, what syntax is frozen, and what is intentionally out of scope.
 
 ## The Promise
 
-> If an Arsenal program compiles, Arsenal is meant to make sure it never uses freed or out-of-bounds memory, and that mistakes are caught by the compiler or stop the program with a clear error. No garbage collector, no lifetime annotations.
+> If an BeRu program compiles, BeRu is meant to make sure it never uses freed or out-of-bounds memory, and that mistakes are caught by the compiler or stop the program with a clear error. No garbage collector, no lifetime annotations.
 >
-> A program that breaks this is a bug in Arsenal, and fixing it comes before anything else. Every known case is listed in the list below, and every fix comes with a test so the same break cannot come back.
+> A program that breaks this is a bug in BeRu, and fixing it comes before anything else. Every known case is listed in the list below, and every fix comes with a test so the same break cannot come back.
 
-This is the only promise Arsenal makes. A feature that weakens it does not go in. No language of this kind is free of such bugs, Rust and Go included; the promise is about how Arsenal answers them: in the open, first, and with a test.
+This is the only promise BeRu makes. A feature that weakens it does not go in. No language of this kind is free of such bugs, Rust and Go included; the promise is about how BeRu answers them: in the open, first, and with a test.
 
 ## Known Breaks
 
@@ -18,7 +18,7 @@ Programs that compile and break the promise. When a fix lands, its line goes.
 
 **Mistakes that pass without an error**
 
-- **Some tasks waiting forever:** if a task waits on a pipe that nobody will use again while another task keeps running, nothing reports it. Arsenal does not track which tasks could still use a pipe, so this stays a known limit for now.
+- **Some tasks waiting forever:** if a task waits on a pipe that nobody will use again while another task keeps running, nothing reports it. BeRu does not track which tasks could still use a pipe, so this stays a known limit for now.
 
 ## Frozen Syntax Decisions
 
@@ -26,7 +26,7 @@ Programs that compile and break the promise. When a fix lands, its line goes.
 - **References:** `read` (read-only) and `write` (mutable), written explicitly at both declaration and call site. No `&`, `*`, `&&`, `~`, or `<'a>` sigils.
 - **Error handling:** `-> T!`, `fail("msg")`, and `let x = expr else err { ... }` where the handler must end with `return`. No exceptions, no `Ok`/`Err` wrappers, no trailing `?` operator.
 - **Concurrency:** `spawn fn(...)` and bounded `pipe(T)` channels.
-- **Multi-file layout:** all regular `*.ars` files in a directory compile as one unit.
+- **Multi-file layout:** all regular `*.beru` files in a directory compile as one unit.
 - **Rejected proposals:**
   - `own` / `view` / `mut` / `share` / `copy` single-slot declaration vocabulary (`own` is redundant with `let`/`var`; `mut` conflates owned-mutable with borrowed-mutable; `share` and `copy` are unimplemented runtime models).
   - Rewriting surface syntax to Go's `func`/`type` just to drop `:`/`->`.
@@ -49,10 +49,10 @@ Programs that compile and break the promise. When a fix lands, its line goes.
 - Programs: `build` and `run` need a `main` function without inputs. `check` and `emit` accept code without one, so a file or folder can hold only helpers.
 - Structural safety: rejects by-value recursive struct cycles (reference cycles via `read`/`write` are allowed); rejects `break`/`continue` outside loops; caps parser nesting depth at `256`, one expression at `10000` operations in a row, and `else if` at `3000` branches.
 
-## Runtime Guarantees (`runtime/arsenal_rt.{h,c}`)
+## Runtime Guarantees (`runtime/beru_rt.{h,c}`)
 
 - Calls nested too deeply stop the program with `out of stack: too many calls inside each other`, in the main program and in tasks (Linux). The guard page below the stack catches it, so calls cost nothing extra.
-- **Generational references:** stored/returned `read`/`write` references use `ArsGenRef` with `uint64_t` odd/even generation parity. Dereferencing after scope exit or slot reuse panics cleanly (`use after free: stale reference`).
+- **Generational references:** stored/returned `read`/`write` references use `BeruGenRef` with `uint64_t` odd/even generation parity. Dereferencing after scope exit or slot reuse panics cleanly (`use after free: stale reference`).
 - **Evaluation order:** call arguments, struct fields, and operands are evaluated left to right. In an assignment the value is evaluated before the target, and method arguments before the receiver.
 - **Automatic cleanup:** `[]T`, `map[K]V`, `file`, `sock`, `arena`, and `pipe` values held in a local variable, directly or inside a struct, are freed/closed on scope exit (including on `return`, `break`, and `continue`), and a source variable is zeroed on move. Assigning a new value frees the old one. Lists, maps, and pipes free the structs they hold, and an unused return value is freed. A variable may reuse the name of one in an outer block; each is cleaned up on its own, and a `defer` keeps using the variable it was written for.
 - **Closed pipes:** `send` on a closed pipe stops the program with `cannot send: the pipe is closed`, also when the pipe closes while `send` is waiting for room. `take` returns `T!`: what was sent before the close still arrives, then the error `pipe is closed`.

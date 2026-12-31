@@ -26,7 +26,7 @@ fn main() {
         return
     }
     say(taken)
-    let path = "tests/.tmp/ars_return_owned.txt"
+    let path = "tests/.tmp/beru_return_owned.txt"
     if !write_file(path, "line") {
         say("failed")
     }

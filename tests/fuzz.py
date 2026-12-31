@@ -93,10 +93,10 @@ def work(job):
     compiler, folder, seconds, seed = job
     rng = random.Random(seed)
     programs = []
-    for name in sorted(glob.glob("tests/ok_*.ars")):
+    for name in sorted(glob.glob("tests/ok_*.beru")):
         with open(name, encoding="utf-8") as source:
             programs.append(WORD.findall(source.read()))
-    path = os.path.join(folder, f"{seed}.ars")
+    path = os.path.join(folder, f"{seed}.beru")
     counts = collections.Counter()
     end = time.monotonic() + seconds
     while time.monotonic() < end:
@@ -108,7 +108,7 @@ def work(job):
         counts["accepted"] += accepted
         if problem:
             counts["failed"] += 1
-            saved = f"{FOUND}/{seed}-{counts['failed']}.ars"
+            saved = f"{FOUND}/{seed}-{counts['failed']}.beru"
             shutil.copy(path, saved)
             print(f"FAIL {saved}: {problem}", flush=True)
     return counts
@@ -121,7 +121,7 @@ def main():
     os.makedirs(FOUND, exist_ok=True)
     print(f"seed {seed}", flush=True)
     with tempfile.TemporaryDirectory() as folder:
-        compiler = os.path.join(folder, "arsenal")
+        compiler = os.path.join(folder, "beru")
         subprocess.run(["cc", "-std=c11", "-g", "-O1", "-fsanitize=address,undefined",
                         *sorted(glob.glob("src/*.c")), "-o", compiler, "-pthread"], check=True)
         jobs = [(compiler, folder, seconds, seed * WORKERS + n) for n in range(WORKERS)]

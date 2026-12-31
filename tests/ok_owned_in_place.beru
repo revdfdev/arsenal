@@ -27,7 +27,7 @@ fn ping() {
 }
 
 fn main() {
-    let path = "tests/.tmp/ars_owned_in_place.txt"
+    let path = "tests/.tmp/beru_owned_in_place.txt"
     let log = open_file(path, "w") else err {
         say(err)
         return

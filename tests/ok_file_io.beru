@@ -1,5 +1,5 @@
 fn main() {
-    let path = "tests/.tmp/ars_io_test.txt"
+    let path = "tests/.tmp/beru_io_test.txt"
     say(write_file(path, "hello"))
     say(file_exists(path))
     say(append_file(path, " world"))

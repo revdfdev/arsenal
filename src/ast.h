@@ -1,5 +1,5 @@
-#ifndef ARSENAL_AST_H
-#define ARSENAL_AST_H
+#ifndef BERU_AST_H
+#define BERU_AST_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -29,7 +29,7 @@ typedef enum BorrowKind {
 typedef struct TypeRef {
     TypeKind kind;
     BorrowKind borrow;
-    bool is_gen;            /* true when borrow is represented as ArsGenRef */
+    bool is_gen;            /* true when borrow is represented as BeruGenRef */
     bool can_fail;          /* true for error union T! */
     const char *name;       /* for TY_STRUCT */
     size_t name_len;
@@ -63,8 +63,8 @@ typedef struct Param {
     const char *name;
     size_t name_len;
     TypeRef *type;
-    bool is_gen;            /* true if param uses ArsGenRef */
-    bool is_gen_slot;       /* true if a by-value param is stored in an ArsGenPool slot */
+    bool is_gen;            /* true if param uses BeruGenRef */
+    bool is_gen_slot;       /* true if a by-value param is stored in an BeruGenPool slot */
     int line;
     int col;
 } Param;
@@ -230,7 +230,7 @@ struct Stmt {
             TypeRef *type; /* optional */
             Expr *init;
             bool is_mut;
-            bool is_gen_slot; /* true if local is stored in an ArsGenPool slot */
+            bool is_gen_slot; /* true if local is stored in an BeruGenPool slot */
             int gen_pool_id;  /* pool id inside enclosing function */
             const char *err_name; /* optional `else <err_name> { ... }` */
             size_t err_name_len;
@@ -290,4 +290,4 @@ typedef struct Program {
     size_t file_count;
 } Program;
 
-#endif /* ARSENAL_AST_H */
+#endif /* BERU_AST_H */

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The language is renamed BeRu. The command is `beru`, files end in `.beru`, and runtime errors start with `beru runtime error:`. Rename `.ars` files to `.beru`.
+
 ## 0.2 (2026-12-31)
 
 The first numbered release. Everything before it was the `v0.1` prototype.

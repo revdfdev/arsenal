@@ -1,5 +1,5 @@
-#ifndef ARSENAL_CHECKER_H
-#define ARSENAL_CHECKER_H
+#ifndef BERU_CHECKER_H
+#define BERU_CHECKER_H
 
 #include "ast.h"
 
@@ -19,4 +19,4 @@ bool holds_strings(const Program *prog, const TypeRef *type);
 
 bool check_program(Program *prog, CheckError *err);
 
-#endif /* ARSENAL_CHECKER_H */
+#endif /* BERU_CHECKER_H */

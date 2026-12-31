@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Times each Arsenal program here against the same program in C.
+"""Times each BeRu program here against the same program in C.
 
 Prints the best of five runs. Both must print the same answer. The C is
-built with -O2, the usual setting, and with -O3, which Arsenal uses.
+built with -O2, the usual setting, and with -O3, which BeRu uses.
 """
 import glob
 import os
@@ -13,15 +13,15 @@ import time
 
 RUNS = 5
 HERE = os.path.dirname(os.path.abspath(__file__))
-ARSENAL = os.path.join(HERE, "..", "arsenal")
+BERU = os.path.join(HERE, "..", "beru")
 
 
 def build(name, folder):
     source = os.path.join(HERE, name)
-    programs = [os.path.join(folder, name + end) for end in ("-O2", "-O3", "-arsenal")]
+    programs = [os.path.join(folder, name + end) for end in ("-O2", "-O3", "-beru")]
     for program, level in zip(programs, ("-O2", "-O3")):
         subprocess.run(["cc", "-std=c11", level, source + ".c", "-o", program], check=True)
-    subprocess.run([ARSENAL, "build", source + ".ars", "-o", programs[2]], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([BERU, "build", source + ".beru", "-o", programs[2]], check=True, stdout=subprocess.DEVNULL)
     return programs
 
 
@@ -38,8 +38,8 @@ def measure(programs):
 
 
 def main():
-    names = sorted(os.path.basename(path)[:-4] for path in glob.glob(os.path.join(HERE, "*.ars")))
-    print("| Program | C `-O2` | C `-O3` | Arsenal |\n|---|---|---|---|")
+    names = sorted(os.path.basename(path)[:-5] for path in glob.glob(os.path.join(HERE, "*.beru")))
+    print("| Program | C `-O2` | C `-O3` | BeRu |\n|---|---|---|---|")
     with tempfile.TemporaryDirectory() as folder:
         for name in names:
             best, same = measure(build(name, folder))

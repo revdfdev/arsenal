@@ -1,5 +1,5 @@
 /* A zero byte from the network must be an error, not a shorter text. */
-#include "../runtime/arsenal_rt.h"
+#include "../runtime/beru_rt.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -12,12 +12,12 @@ int main(void) {
         perror("socketpair");
         return 2;
     }
-    ArsSock socket = { .fd = ends[0] };
-    ArsResStr text = ars_sock_read(&socket, 100);
+    BeruSock socket = { .fd = ends[0] };
+    BeruResStr text = beru_sock_read(&socket, 100);
     int failed = !text.is_err || strstr(text.as.err, "zero byte") == NULL;
     if (failed) fprintf(stderr, "got '%s'\n", text.is_err ? text.as.err : text.as.ok);
     close(ends[1]);
-    ars_sock_close(&socket);
-    ars_runtime_cleanup();
+    beru_sock_close(&socket);
+    beru_runtime_cleanup();
     return failed;
 }

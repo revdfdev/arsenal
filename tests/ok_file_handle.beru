@@ -7,7 +7,7 @@ fn try_missing() {
 }
 
 fn main() {
-    let path = "tests/.tmp/ars_handle_test.txt"
+    let path = "tests/.tmp/beru_handle_test.txt"
     var w = open_file(path, "w") else err {
         say(err)
         return

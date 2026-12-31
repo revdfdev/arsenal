@@ -1,5 +1,5 @@
-#ifndef ARSENAL_CODEGEN_H
-#define ARSENAL_CODEGEN_H
+#ifndef BERU_CODEGEN_H
+#define BERU_CODEGEN_H
 
 #include "ast.h"
 
@@ -7,4 +7,4 @@
 
 bool emit_c11(const Program *prog, FILE *out);
 
-#endif /* ARSENAL_CODEGEN_H */
+#endif /* BERU_CODEGEN_H */

@@ -27,21 +27,21 @@ printf '#!/bin/sh\nexec cc "$@" %s -fsanitize=thread\n' "$flags" > "$work/tsan"
 chmod +x "$work/asan" "$work/tsan"
 export UBSAN_OPTIONS=halt_on_error=1
 
-cc -std=c11 -g -O1 -fsanitize=address,undefined src/*.c -o "$work/arsenal" -pthread
+cc -std=c11 -g -O1 -fsanitize=address,undefined src/*.c -o "$work/beru" -pthread
 
 # The compiler. It does not free everything before it ends, so leaks are left out.
 check_compiler() {
     local out
-    out=$(ASAN_OPTIONS=detect_leaks=0 "$1/arsenal" emit "$2" 2>&1 >/dev/null) || true
+    out=$(ASAN_OPTIONS=detect_leaks=0 "$1/beru" emit "$2" 2>&1 >/dev/null) || true
     if grep -qaE 'Sanitizer|runtime error:' <<< "$out"; then echo "$2: $out"; fi
 }
 
 # Loops that only repeat the same work are shortened: they are slow here.
 check_program() {
-    local program="$1/$3.$(basename "$2" .ars)"
-    sed -E 's/< (1000000|300000)\b/< 5000/' "$2" > "$program.ars"
+    local program="$1/$3.$(basename "$2" .beru)"
+    sed -E 's/< (1000000|300000)\b/< 5000/' "$2" > "$program.beru"
     local out
-    if ! CC="$1/$3" ./arsenal build "$program.ars" -o "$program" > "$program.log" 2>&1; then
+    if ! CC="$1/$3" ./beru build "$program.beru" -o "$program" > "$program.log" 2>&1; then
         echo "$2: did not build: $(cat "$program.log")"
         return
     fi
@@ -53,33 +53,33 @@ check_program() {
     rm -f "$program"
 }
 
-# Programs that must stop with an Arsenal error, before any sanitizer finds one.
+# Programs that must stop with an BeRu error, before any sanitizer finds one.
 check_stop() {
-    ./arsenal check "$2" > /dev/null 2>&1 || return 0
-    ./arsenal emit "$2" 2> /dev/null | grep -q '^int main' || return 0
-    local program="$1/stop.$(basename "$2" .ars)"
-    if ! CC="$1/asan" ./arsenal build "$2" -o "$program" > "$program.log" 2>&1; then return 0; fi
+    ./beru check "$2" > /dev/null 2>&1 || return 0
+    ./beru emit "$2" 2> /dev/null | grep -q '^int main' || return 0
+    local program="$1/stop.$(basename "$2" .beru)"
+    if ! CC="$1/asan" ./beru build "$2" -o "$program" > "$program.log" 2>&1; then return 0; fi
     echo "$2" >> "$1/stopped.txt"
     local out
     out=$(timeout 100 "$program" 2>&1 < /dev/null) || true
     # A clear stop is the runtime's own error, or the error a failing main returned.
-    if grep -qaE 'Sanitizer|: runtime error:' <<< "$out" || ! grep -qaE '^(arsenal runtime error|error): ' <<< "$out"; then
+    if grep -qaE 'Sanitizer|: runtime error:' <<< "$out" || ! grep -qaE '^(beru runtime error|error): ' <<< "$out"; then
         echo "$2: $(head -n 20 <<< "$out")"
     fi
     rm -f "$program"
 }
 export -f check_compiler check_program check_stop
 
-ls -d tests/*.ars tests/pkg_* | xargs -P "$JOBS" -I{} bash -c 'check_compiler "$0" "$1"' "$work" {} > "$work/compiler.txt"
+ls -d tests/*.beru tests/pkg_* | xargs -P "$JOBS" -I{} bash -c 'check_compiler "$0" "$1"' "$work" {} > "$work/compiler.txt"
 report "compiler, address and undefined behaviour" "$work/compiler.txt"
 
 # ok_no_main has nothing to run; ok_nested_loops only measures the compiler's speed.
-programs=$(ls tests/ok_*.ars | grep -v -e ok_no_main -e ok_nested_loops)
+programs=$(ls tests/ok_*.beru | grep -v -e ok_no_main -e ok_nested_loops)
 xargs -P "$JOBS" -I{} bash -c 'check_program "$0" "$1" asan ""' "$work" {} <<< "$programs" > "$work/address.txt"
 report "$(wc -l <<< "$programs") programs, address, leaks and undefined behaviour" "$work/address.txt"
 
 touch "$work/stopped.txt"
-ls tests/err_*.ars | xargs -P "$JOBS" -I{} bash -c 'check_stop "$0" "$1"' "$work" {} > "$work/stops.txt"
+ls tests/err_*.beru | xargs -P "$JOBS" -I{} bash -c 'check_stop "$0" "$1"' "$work" {} > "$work/stops.txt"
 report "$(wc -l < "$work/stopped.txt") programs that stop with an error, address and undefined behaviour" "$work/stops.txt"
 
 # ThreadSanitizer stops on some systems unless addresses are fixed.

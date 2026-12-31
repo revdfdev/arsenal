@@ -1,5 +1,5 @@
-#ifndef ARSENAL_PARSER_H
-#define ARSENAL_PARSER_H
+#ifndef BERU_PARSER_H
+#define BERU_PARSER_H
 
 #include "ast.h"
 #include "lexer.h"
@@ -14,4 +14,4 @@ typedef struct ParseError {
 Program *parse_program(const char *src, size_t len, ParseError *err);
 void free_program(Program *prog);
 
-#endif /* ARSENAL_PARSER_H */
+#endif /* BERU_PARSER_H */

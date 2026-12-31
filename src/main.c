@@ -19,32 +19,32 @@
 static char *read_file(const char *path, size_t *out_len) {
     FILE *f = fopen(path, "rb");
     if (!f) {
-        fprintf(stderr, "arsenal: cannot open '%s': %s\n", path, strerror(errno));
+        fprintf(stderr, "beru: cannot open '%s': %s\n", path, strerror(errno));
         return NULL;
     }
     if (fseek(f, 0, SEEK_END) != 0) {
         fclose(f);
-        fprintf(stderr, "arsenal: failed to seek '%s'\n", path);
+        fprintf(stderr, "beru: failed to seek '%s'\n", path);
         return NULL;
     }
     long sz = ftell(f);
     if (sz < 0) {
         fclose(f);
-        fprintf(stderr, "arsenal: failed to measure '%s'\n", path);
+        fprintf(stderr, "beru: failed to measure '%s'\n", path);
         return NULL;
     }
     rewind(f);
     char *buf = malloc((size_t)sz + 1);
     if (!buf) {
         fclose(f);
-        fprintf(stderr, "arsenal: out of memory\n");
+        fprintf(stderr, "beru: out of memory\n");
         return NULL;
     }
     size_t nread = fread(buf, 1, (size_t)sz, f);
     fclose(f);
     if (nread != (size_t)sz) {
         free(buf);
-        fprintf(stderr, "arsenal: short read on '%s'\n", path);
+        fprintf(stderr, "beru: short read on '%s'\n", path);
         return NULL;
     }
     buf[sz] = '\0';
@@ -64,11 +64,11 @@ static bool get_runtime_dir(const char *argv0, char *out, size_t cap) {
 }
 
 /* big_stack lets the C compiler use all the stack the system allows: clang
- * parses nested brackets recursively and crashes on long Arsenal chains. */
+ * parses nested brackets recursively and crashes on long BeRu chains. */
 static int run_cmd(char *const argv[], const char *name, bool big_stack) {
     pid_t pid = fork();
     if (pid < 0) {
-        fprintf(stderr, "arsenal: fork failed: %s\n", strerror(errno));
+        fprintf(stderr, "beru: fork failed: %s\n", strerror(errno));
         return 1;
     }
     if (pid == 0) {
@@ -78,7 +78,7 @@ static int run_cmd(char *const argv[], const char *name, bool big_stack) {
             setrlimit(RLIMIT_STACK, &stack);
         }
         execvp(argv[0], argv);
-        fprintf(stderr, "arsenal: failed to execute '%s': %s\n", argv[0], strerror(errno));
+        fprintf(stderr, "beru: failed to execute '%s': %s\n", argv[0], strerror(errno));
         _exit(127);
     }
     int status = 0;
@@ -87,12 +87,12 @@ static int run_cmd(char *const argv[], const char *name, bool big_stack) {
         ended = waitpid(pid, &status, 0);
     } while (ended < 0 && errno == EINTR);
     if (ended < 0) {
-        fprintf(stderr, "arsenal: waitpid failed: %s\n", strerror(errno));
+        fprintf(stderr, "beru: waitpid failed: %s\n", strerror(errno));
         return 1;
     }
     if (WIFEXITED(status)) return WEXITSTATUS(status);
     if (WIFSIGNALED(status)) {
-        fprintf(stderr, "arsenal: '%s' was stopped by signal %d (%s)\n", name, WTERMSIG(status),
+        fprintf(stderr, "beru: '%s' was stopped by signal %d (%s)\n", name, WTERMSIG(status),
                 strsignal(WTERMSIG(status)));
     }
     return 1;
@@ -143,17 +143,17 @@ static bool compiler_is_clang(const char *cc) {
 static void usage(FILE *out) {
     fputs(
         "usage:\n"
-        "  arsenal check <file.ars>\n"
-        "  arsenal emit  <file.ars>\n"
-        "  arsenal build <file.ars> -o <output>\n"
-        "  arsenal run   <file.ars>\n",
+        "  beru check <file.beru>\n"
+        "  beru emit  <file.beru>\n"
+        "  beru build <file.beru> -o <output>\n"
+        "  beru run   <file.beru>\n",
         out
     );
 }
 
 static bool has_ars_suffix(const char *name) {
     size_t n = strlen(name);
-    return n > 4 && strcmp(name + n - 4, ".ars") == 0;
+    return n > 5 && strcmp(name + n - 5, ".beru") == 0;
 }
 
 static int cmp_cstr(const void *a, const void *b) {
@@ -187,7 +187,7 @@ static Program *parse_one_file(const char *path) {
 static Program *load_dir_program(const char *dir_path) {
     DIR *d = opendir(dir_path);
     if (!d) {
-        fprintf(stderr, "arsenal: cannot open directory '%s': %s\n",
+        fprintf(stderr, "beru: cannot open directory '%s': %s\n",
                 dir_path, strerror(errno));
         return NULL;
     }
@@ -200,7 +200,7 @@ static Program *load_dir_program(const char *dir_path) {
         size_t full_len = strlen(dir_path) + 1 + strlen(ent->d_name) + 1;
         char *full = malloc(full_len);
         if (!full) {
-            fprintf(stderr, "arsenal: out of memory\n");
+            fprintf(stderr, "beru: out of memory\n");
             goto fail;
         }
         snprintf(full, full_len, "%s/%s", dir_path, ent->d_name);
@@ -214,7 +214,7 @@ static Program *load_dir_program(const char *dir_path) {
             char **nf = realloc(files, cap * sizeof(char *));
             if (!nf) {
                 free(full);
-                fprintf(stderr, "arsenal: out of memory\n");
+                fprintf(stderr, "beru: out of memory\n");
                 goto fail;
             }
             files = nf;
@@ -225,7 +225,7 @@ static Program *load_dir_program(const char *dir_path) {
     d = NULL;
 
     if (count == 0) {
-        fprintf(stderr, "arsenal: no .ars files found in '%s'\n", dir_path);
+        fprintf(stderr, "beru: no .beru files found in '%s'\n", dir_path);
         free(files);
         return NULL;
     }
@@ -233,7 +233,7 @@ static Program *load_dir_program(const char *dir_path) {
 
     Program *merged = calloc(1, sizeof(Program));
     if (!merged) {
-        fprintf(stderr, "arsenal: out of memory\n");
+        fprintf(stderr, "beru: out of memory\n");
         goto fail;
     }
     size_t scap = 0;
@@ -252,7 +252,7 @@ static Program *load_dir_program(const char *dir_path) {
                 if (!ns) {
                     free_program(part);
                     free_program(merged);
-                    fprintf(stderr, "arsenal: out of memory\n");
+                    fprintf(stderr, "beru: out of memory\n");
                     goto fail;
                 }
                 merged->structs = ns;
@@ -269,7 +269,7 @@ static Program *load_dir_program(const char *dir_path) {
                 if (!nf) {
                     free_program(part);
                     free_program(merged);
-                    fprintf(stderr, "arsenal: out of memory\n");
+                    fprintf(stderr, "beru: out of memory\n");
                     goto fail;
                 }
                 merged->fns = nf;
@@ -354,7 +354,7 @@ static bool output_is_source(const char *path, const char *out_path) {
         size_t full_len = strlen(path) + 1 + strlen(ent->d_name) + 1;
         char *full = malloc(full_len);
         if (!full) {
-            fprintf(stderr, "arsenal: out of memory\n");
+            fprintf(stderr, "beru: out of memory\n");
             exit(1);
         }
         snprintf(full, full_len, "%s/%s", path, ent->d_name);
@@ -368,30 +368,30 @@ static bool output_is_source(const char *path, const char *out_path) {
 static int build_binary(const char *argv0, const Program *prog, const char *out_path) {
     char rt_dir[512];
     if (!get_runtime_dir(argv0, rt_dir, sizeof(rt_dir))) {
-        fprintf(stderr, "arsenal: cannot find the runtime folder next to the compiler\n");
+        fprintf(stderr, "beru: cannot find the runtime folder next to the compiler\n");
         return 1;
     }
 
     char rt_c[560];
-    int rn = snprintf(rt_c, sizeof(rt_c), "%s/arsenal_rt.c", rt_dir);
+    int rn = snprintf(rt_c, sizeof(rt_c), "%s/beru_rt.c", rt_dir);
     if (rn < 0 || (size_t)rn >= sizeof(rt_c)) {
-        fprintf(stderr, "arsenal: runtime path too long\n");
+        fprintf(stderr, "beru: runtime path too long\n");
         return 1;
     }
 
     /* The generated C goes in a folder only this user can open. A quoted
      * #include is looked up next to the file first, so in a shared folder
-     * anyone could put their own arsenal_rt.h there. */
-    char tmp_dir[] = "/tmp/arsenal_gen_XXXXXX";
+     * anyone could put their own beru_rt.h there. */
+    char tmp_dir[] = "/tmp/beru_gen_XXXXXX";
     if (!mkdtemp(tmp_dir)) {
-        fprintf(stderr, "arsenal: cannot create temp folder: %s\n", strerror(errno));
+        fprintf(stderr, "beru: cannot create temp folder: %s\n", strerror(errno));
         return 1;
     }
     char tmp_c[sizeof(tmp_dir) + sizeof("/program.c")];
     snprintf(tmp_c, sizeof(tmp_c), "%s/program.c", tmp_dir);
     int fd = open(tmp_c, O_WRONLY | O_CREAT | O_EXCL, 0600);
     if (fd < 0) {
-        fprintf(stderr, "arsenal: cannot create temp file: %s\n", strerror(errno));
+        fprintf(stderr, "beru: cannot create temp file: %s\n", strerror(errno));
         rmdir(tmp_dir);
         return 1;
     }
@@ -406,7 +406,7 @@ static int build_binary(const char *argv0, const Program *prog, const char *out_
     if (fclose(f) != 0 || !ok) {
         unlink(tmp_c);
         rmdir(tmp_dir);
-        fprintf(stderr, "arsenal: failed writing generated C11\n");
+        fprintf(stderr, "beru: failed writing generated C11\n");
         return 1;
     }
 
@@ -415,14 +415,14 @@ static int build_binary(const char *argv0, const Program *prog, const char *out_
     if (in < 0 || (size_t)in >= sizeof(inc_flag)) {
         unlink(tmp_c);
         rmdir(tmp_dir);
-        fprintf(stderr, "arsenal: runtime include path too long\n");
+        fprintf(stderr, "beru: runtime include path too long\n");
         return 1;
     }
 
     const char *cc = getenv("CC");
     if (!cc || !*cc) cc = "cc";
 
-    /* clang stops at 256 nested brackets; Arsenal allows longer chains (parser.c caps).
+    /* clang stops at 256 nested brackets; BeRu allows longer chains (parser.c caps).
      * The generated C compares with an extra pair of brackets, which clang warns about,
      * and clang warns about its stack although run_cmd raised the limit. */
     bool clang = compiler_is_clang(cc);
@@ -477,7 +477,7 @@ int main(int argc, char **argv) {
     const char *path = argv[2];
     int expected = strcmp(cmd, "build") == 0 ? 5 : 3;
     if (argc > expected) {
-        fprintf(stderr, "arsenal: unexpected argument '%s'\n", argv[expected]);
+        fprintf(stderr, "beru: unexpected argument '%s'\n", argv[expected]);
         usage(stderr);
         return 1;
     }
@@ -503,7 +503,7 @@ int main(int argc, char **argv) {
             return 1;
         }
         if (output_is_source(path, argv[4])) {
-            fprintf(stderr, "arsenal: output '%s' would overwrite the source file\n", argv[4]);
+            fprintf(stderr, "beru: output '%s' would overwrite the source file\n", argv[4]);
             free_program(prog);
             return 1;
         }
@@ -517,9 +517,9 @@ int main(int argc, char **argv) {
             free_program(prog);
             return 1;
         }
-        char tmp_dir[] = "/tmp/arsenal_run_XXXXXX";
+        char tmp_dir[] = "/tmp/beru_run_XXXXXX";
         if (!mkdtemp(tmp_dir)) {
-            fprintf(stderr, "arsenal: cannot create temp directory: %s\n", strerror(errno));
+            fprintf(stderr, "beru: cannot create temp directory: %s\n", strerror(errno));
             free_program(prog);
             return 1;
         }

@@ -7,12 +7,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define ARS_MAX_PARSE_DEPTH 256
+#define BERU_MAX_PARSE_DEPTH 256
 
 /* Every later step walks expressions and 'else if' chains by recursion. These
  * keep the longest ones within the usual 8 MB stack. */
-#define ARS_MAX_EXPR_HEIGHT 10000
-#define ARS_MAX_ELSE_IFS 3000
+#define BERU_MAX_EXPR_HEIGHT 10000
+#define BERU_MAX_ELSE_IFS 3000
 
 typedef struct Parser {
     Lexer lex;
@@ -29,7 +29,7 @@ typedef struct Parser {
 static void *xcalloc(size_t n, size_t sz) {
     void *p = calloc(n, sz);
     if (!p) {
-        fprintf(stderr, "arsenal: out of memory\n");
+        fprintf(stderr, "beru: out of memory\n");
         exit(1);
     }
     return p;
@@ -38,7 +38,7 @@ static void *xcalloc(size_t n, size_t sz) {
 static void *xrealloc(void *ptr, size_t sz) {
     void *p = realloc(ptr, sz);
     if (!p) {
-        fprintf(stderr, "arsenal: out of memory\n");
+        fprintf(stderr, "beru: out of memory\n");
         exit(1);
     }
     return p;
@@ -111,11 +111,11 @@ static Expr *new_expr(ExprKind kind, int line, int col) {
 static void add_part(Parser *p, Expr *e, const Expr *part) {
     if (!part || part->height < e->height) return;
     e->height = part->height + 1;
-    if (e->height > ARS_MAX_EXPR_HEIGHT) fail_at(p, e->line, e->col, "expression is too long");
+    if (e->height > BERU_MAX_EXPR_HEIGHT) fail_at(p, e->line, e->col, "expression is too long");
 }
 
 static bool enter_prefix(Parser *p) {
-    if (p->prefixes >= ARS_MAX_EXPR_HEIGHT) {
+    if (p->prefixes >= BERU_MAX_EXPR_HEIGHT) {
         fail_at(p, p->cur.line, p->cur.col, "expression is too long");
         return false;
     }
@@ -635,7 +635,7 @@ static Expr *parse_or(Parser *p) {
 }
 
 static Expr *parse_expr(Parser *p) {
-    if (p->depth >= ARS_MAX_PARSE_DEPTH) {
+    if (p->depth >= BERU_MAX_PARSE_DEPTH) {
         fail_at(p, p->cur.line, p->cur.col, "maximum nesting depth exceeded");
         return NULL;
     }
@@ -712,7 +712,7 @@ static Stmt *parse_stmt(Parser *p) {
         Block *else_b = NULL;
         if (match(p, TOK_ELSE)) {
             if (check(p, TOK_IF)) {
-                if (p->else_ifs >= ARS_MAX_ELSE_IFS) {
+                if (p->else_ifs >= BERU_MAX_ELSE_IFS) {
                     fail_at(p, p->cur.line, p->cur.col, "too many 'else if' branches");
                 }
                 p->else_ifs++;
@@ -803,7 +803,7 @@ static Stmt *parse_stmt(Parser *p) {
 }
 
 static Block *parse_block(Parser *p) {
-    if (p->depth >= ARS_MAX_PARSE_DEPTH) {
+    if (p->depth >= BERU_MAX_PARSE_DEPTH) {
         fail_at(p, p->cur.line, p->cur.col, "maximum nesting depth exceeded");
         return NULL;
     }

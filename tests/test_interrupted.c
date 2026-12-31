@@ -2,7 +2,7 @@
  * paused and continued. */
 #define _POSIX_C_SOURCE 200809L
 
-#include "../runtime/arsenal_rt.h"
+#include "../runtime/beru_rt.h"
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -51,7 +51,7 @@ int main(void) {
     sigaction(SIGUSR1, &action, NULL);
     main_thread = pthread_self();
 
-    ArsSock server = { .fd = socket(AF_INET, SOCK_STREAM, 0) };
+    BeruSock server = { .fd = socket(AF_INET, SOCK_STREAM, 0) };
     socklen_t length = sizeof(address);
     address.sin_family = AF_INET;
     address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
@@ -63,19 +63,19 @@ int main(void) {
     pthread_t sender;
     if (pthread_create(&sender, NULL, interrupt_then_send, NULL) != 0) return 2;
 
-    ArsResSock client = ars_sock_accept(&server);
+    BeruResSock client = beru_sock_accept(&server);
     if (client.is_err) {
         fprintf(stderr, "accept: %s\n", client.as.err);
         return 1;
     }
-    ArsResStr text = ars_sock_read(&client.as.ok, 16);
+    BeruResStr text = beru_sock_read(&client.as.ok, 16);
     if (text.is_err || strcmp(text.as.ok, "hello") != 0) {
         fprintf(stderr, "read: %s\n", text.is_err ? text.as.err : text.as.ok);
         return 1;
     }
     pthread_join(sender, NULL);
-    ars_sock_close(&client.as.ok);
-    ars_sock_close(&server);
-    ars_temps_free();
+    beru_sock_close(&client.as.ok);
+    beru_sock_close(&server);
+    beru_temps_free();
     return 0;
 }

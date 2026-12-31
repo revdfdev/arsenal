@@ -34,7 +34,7 @@ typedef struct ResType {
     char *key;
 } ResType;
 
-/* An expression already evaluated into the C variable _ars_t<id>. */
+/* An expression already evaluated into the C variable _beru_t<id>. */
 typedef struct Hoist {
     const Expr *expression;
     int id;
@@ -68,7 +68,7 @@ typedef struct Codegen {
     size_t hoist_count;
     size_t hoist_cap;
 
-    /* Pipes that are used once and freed after: emitted as (_ars_tN = pipe). */
+    /* Pipes that are used once and freed after: emitted as (_beru_tN = pipe). */
     Hoist *used_pipes;
     size_t used_pipe_count;
     size_t used_pipe_cap;
@@ -80,7 +80,7 @@ typedef struct Codegen {
     bool uses_temps;    /* the current function makes strings */
     int handler_depth;  /* inside this many 'else err' blocks */
 
-    FILE *declarations; /* declarations of the current function's _ars_t variables */
+    FILE *declarations; /* declarations of the current function's _beru_t variables */
 
     int *loop_depths;
     int *loop_handlers; /* handler_depth where each loop starts */
@@ -91,7 +91,7 @@ typedef struct Codegen {
 static void *xrealloc(void *p, size_t sz) {
     void *n = realloc(p, sz);
     if (!n) {
-        fprintf(stderr, "arsenal: out of memory\n");
+        fprintf(stderr, "beru: out of memory\n");
         exit(1);
     }
     return n;
@@ -110,12 +110,12 @@ static const char *field_prefix(const char *name, size_t len) {
         "float", "goto", "inline", "long", "register", "restrict", "short", "signed", "sizeof",
         "static", "switch", "typedef", "union", "unsigned", "volatile", "asm", "typeof"
     };
-    if (name[0] == '_' || (len > 4 && memcmp(name, "ars_", 4) == 0)) return "ars_f_";
+    if (name[0] == '_' || (len > 4 && memcmp(name, "beru_", 4) == 0)) return "beru_f_";
     for (size_t i = 0; i < len; i++) {
-        if (name[i] >= 'A' && name[i] <= 'Z') return "ars_f_";
+        if (name[i] >= 'A' && name[i] <= 'Z') return "beru_f_";
     }
     for (size_t i = 0; i < sizeof(taken) / sizeof(taken[0]); i++) {
-        if (str_eq(name, len, taken[i], strlen(taken[i]))) return "ars_f_";
+        if (str_eq(name, len, taken[i], strlen(taken[i]))) return "beru_f_";
     }
     return "";
 }
@@ -133,16 +133,16 @@ static void emit_indent(Codegen *g) {
 static void emit_type_base(FILE *out, const TypeRef *t) {
     switch (t->kind) {
         case TY_VOID:   fputs("void", out); break;
-        case TY_INT:    fputs("ars_int", out); break;
+        case TY_INT:    fputs("beru_int", out); break;
         case TY_BOOL:   fputs("bool", out); break;
-        case TY_STR:    fputs("ars_str", out); break;
-        case TY_ARENA:  fputs("ArsArena", out); break;
-        case TY_FILE:   fputs("ArsFile", out); break;
-        case TY_SOCK:   fputs("ArsSock", out); break;
-        case TY_MAP:    fputs("ArsMap", out); break;
-        case TY_PIPE:   fputs("ArsPipe *", out); break;
-        case TY_LIST:   fputs("ArsList", out); break;
-        case TY_STRUCT: fprintf(out, "ars_s_%.*s", (int)t->name_len, t->name); break;
+        case TY_STR:    fputs("beru_str", out); break;
+        case TY_ARENA:  fputs("BeruArena", out); break;
+        case TY_FILE:   fputs("BeruFile", out); break;
+        case TY_SOCK:   fputs("BeruSock", out); break;
+        case TY_MAP:    fputs("BeruMap", out); break;
+        case TY_PIPE:   fputs("BeruPipe *", out); break;
+        case TY_LIST:   fputs("BeruList", out); break;
+        case TY_STRUCT: fprintf(out, "beru_s_%.*s", (int)t->name_len, t->name); break;
         default:        fputs("void", out); break;
     }
 }
@@ -191,7 +191,7 @@ static char *type_key(const TypeRef *t) {
     FILE *out = open_memstream(&key, &len);
     if (out) emit_type_key(out, t);
     if (!out || fclose(out) != 0) {
-        fprintf(stderr, "arsenal: out of memory\n");
+        fprintf(stderr, "beru: out of memory\n");
         exit(1);
     }
     return key;
@@ -199,12 +199,12 @@ static char *type_key(const TypeRef *t) {
 
 static void emit_type(FILE *out, const TypeRef *t) {
     if (t->can_fail) {
-        fputs("ars_res_", out);
+        fputs("beru_res_", out);
         emit_type_key(out, t);
         return;
     }
     if (t->borrow != BORROW_NONE && t->is_gen) {
-        fputs("ArsGenRef", out);
+        fputs("BeruGenRef", out);
     } else if (t->borrow != BORROW_NONE) {
         emit_pointer_type(out, t, t->borrow == BORROW_VIEW);
     } else {
@@ -306,7 +306,7 @@ static const ScopeItem *find_local(const Codegen *g, const char *name, size_t le
     for (size_t i = g->local_count; i > 0; i--) {
         if (str_eq(g->locals[i - 1].name, g->locals[i - 1].len, name, len)) return &g->locals[i - 1];
     }
-    fprintf(stderr, "arsenal: internal error: no variable '%.*s'\n", (int)len, name);
+    fprintf(stderr, "beru: internal error: no variable '%.*s'\n", (int)len, name);
     exit(1);
 }
 
@@ -331,7 +331,7 @@ static void push_local(Codegen *g, ScopeItem local) {
 /* A variable that hides others gets its own C name, because cleanup and
  * deferred calls may still need the hidden ones. */
 static void emit_local(FILE *out, const ScopeItem *local) {
-    fputs("ars_v", out);
+    fputs("beru_v", out);
     if (local->hidden_count > 0) fprintf(out, "%d", local->hidden_count + 1);
     fprintf(out, "_%.*s", (int)local->len, local->name);
 }
@@ -348,16 +348,16 @@ static void move_to_slot(Codegen *g, const ScopeItem *source, TypeRef *type, boo
     slot.is_gen_slot = true;
     slot.gen_pool_id = ensure_gen_pool(g, type);
     emit_indent(g);
-    fputs("ArsGenRef ", g->out);
+    fputs("BeruGenRef ", g->out);
     emit_local(g->out, &slot);
-    fprintf(g->out, " = ars_gen_alloc(&_ars_gp_%d);\n", slot.gen_pool_id);
+    fprintf(g->out, " = beru_gen_alloc(&_beru_gp_%d);\n", slot.gen_pool_id);
     emit_indent(g);
     fputs("*((", g->out);
     emit_type_base(g->out, type);
-    fputs(" *)ars_gen_deref(", g->out);
+    fputs(" *)beru_gen_deref(", g->out);
     emit_local(g->out, &slot);
     fprintf(g->out, ")) = %s(",
-            !is_shared ? "" : type->kind == TY_PIPE ? "ars_pipe_retain" : "ars_str_retain");
+            !is_shared ? "" : type->kind == TY_PIPE ? "beru_pipe_retain" : "beru_str_retain");
     emit_local(g->out, source);
     fputs(");\n", g->out);
     push_local(g, slot);
@@ -416,7 +416,7 @@ static bool makes_temps(const Expr *expression) {
 static void emit_release_temps(Codegen *g, int handler_depth) {
     g->uses_temps = true;
     emit_indent(g);
-    fprintf(g->out, "ars_temps_release(_ars_temps_%d);\n", handler_depth);
+    fprintf(g->out, "beru_temps_release(_beru_temps_%d);\n", handler_depth);
 }
 
 /* Emits an 'if' or loop condition, letting go of its strings before the body. */
@@ -426,7 +426,7 @@ static void emit_condition(Codegen *g, const Expr *condition) {
         return;
     }
     g->uses_temps = true;
-    fprintf(g->out, "ars_temps_condition(_ars_temps_%d, ", g->handler_depth);
+    fprintf(g->out, "beru_temps_condition(_beru_temps_%d, ", g->handler_depth);
     emit_expr(g, condition);
     fputc(')', g->out);
 }
@@ -436,13 +436,13 @@ static void emit_condition(Codegen *g, const Expr *condition) {
 static const char *drop_function(const TypeRef *type) {
     if (type->borrow != BORROW_NONE) return NULL;
     switch (type->kind) {
-        case TY_LIST:  return "ars_list_free";
-        case TY_MAP:   return "ars_map_free";
-        case TY_FILE:  return "ars_file_close";
-        case TY_SOCK:  return "ars_sock_close";
-        case TY_ARENA: return "ars_arena_free";
-        case TY_PIPE:  return "ars_drop_pipe";
-        case TY_STR:   return "ars_drop_str";
+        case TY_LIST:  return "beru_list_free";
+        case TY_MAP:   return "beru_map_free";
+        case TY_FILE:  return "beru_file_close";
+        case TY_SOCK:  return "beru_sock_close";
+        case TY_ARENA: return "beru_arena_free";
+        case TY_PIPE:  return "beru_drop_pipe";
+        case TY_STR:   return "beru_drop_str";
         default:       return NULL;
     }
 }
@@ -450,11 +450,11 @@ static const char *drop_function(const TypeRef *type) {
 /* Runtime function that moves a value of this type out of a variable. */
 static const char *move_function(const TypeRef *type) {
     switch (type->kind) {
-        case TY_LIST:  return "ars_list_move";
-        case TY_MAP:   return "ars_map_move";
-        case TY_FILE:  return "ars_file_move";
-        case TY_SOCK:  return "ars_sock_move";
-        case TY_ARENA: return "ars_arena_move";
+        case TY_LIST:  return "beru_list_move";
+        case TY_MAP:   return "beru_map_move";
+        case TY_FILE:  return "beru_file_move";
+        case TY_SOCK:  return "beru_sock_move";
+        case TY_ARENA: return "beru_arena_move";
         default:       return NULL;
     }
 }
@@ -466,7 +466,7 @@ static bool has_drop_function(const TypeRef *type) {
 /* Emits "name(" for the call that cleans up a value of this type. */
 static void emit_drop_name(FILE *out, const TypeRef *type) {
     if (type->kind == TY_STRUCT) {
-        fprintf(out, "ars_drop_s_%.*s(", (int)type->name_len, type->name);
+        fprintf(out, "beru_drop_s_%.*s(", (int)type->name_len, type->name);
     } else {
         fprintf(out, "%s(", drop_function(type));
     }
@@ -489,13 +489,13 @@ static void emit_unused(Codegen *g, const Expr *e) {
         (builds_value(e) || (fresh_source(g, e) && (type->kind == TY_PIPE || !type_owns(g->prog, type))))) {
         unused = ++g->tmp_id;
         emit_type(g->out, type);
-        fprintf(g->out, " _ars_unused_%d = ", unused);
+        fprintf(g->out, " _beru_unused_%d = ", unused);
     }
     emit_expr(g, e);
     fputs(";\n", g->out);
     if (unused) {
         emit_drop_open(g, type);
-        fprintf(g->out, "&_ars_unused_%d);\n", unused);
+        fprintf(g->out, "&_beru_unused_%d);\n", unused);
     }
 }
 
@@ -518,7 +518,7 @@ static void emit_cleanup_since(Codegen *g, int min_depth, const ScopeItem *moved
             if (it->is_gen_slot) {
                 fputc('(', g->out);
                 emit_type_base(g->out, it->type);
-                fputs(" *)ars_gen_deref(", g->out);
+                fputs(" *)beru_gen_deref(", g->out);
                 emit_local(g->out, it);
                 fputs("));\n", g->out);
             } else {
@@ -529,7 +529,7 @@ static void emit_cleanup_since(Codegen *g, int min_depth, const ScopeItem *moved
         }
         if (it->is_gen_slot) {
             emit_indent(g);
-            fprintf(g->out, "ars_gen_free(&_ars_gp_%d, ", it->gen_pool_id);
+            fprintf(g->out, "beru_gen_free(&_beru_gp_%d, ", it->gen_pool_id);
             emit_local(g->out, it);
             fputs(");\n", g->out);
         }
@@ -549,19 +549,19 @@ static void pop_scope(Codegen *g, bool emit_code) {
     g->depth--;
 }
 
-/* For each struct: ars_drop_s_X frees what its fields own, ars_move_s_X copies
- * it out and empties those fields in the source, and ars_copy_s_X makes the
+/* For each struct: beru_drop_s_X frees what its fields own, beru_move_s_X copies
+ * it out and empties those fields in the source, and beru_copy_s_X makes the
  * copy a user of its strings. */
 static void emit_struct_helpers(Codegen *g) {
     FILE *out = g->out;
-    fputs("static inline void ars_drop_pipe(ArsPipe **p) { ars_pipe_release(*p); *p = NULL; }\n"
-          "static inline void ars_dropv_pipe(void *p) { ars_drop_pipe((ArsPipe **)p); }\n", out);
+    fputs("static inline void beru_drop_pipe(BeruPipe **p) { beru_pipe_release(*p); *p = NULL; }\n"
+          "static inline void beru_dropv_pipe(void *p) { beru_drop_pipe((BeruPipe **)p); }\n", out);
     for (size_t i = 0; i < g->prog->struct_count; i++) {
         const StructDecl *struct_decl = g->prog->structs[i];
         int name_len = (int)struct_decl->name_len;
-        fprintf(out, "static inline void ars_drop_s_%.*s(ars_s_%.*s *s);\n"
-                     "static inline ars_s_%.*s ars_move_s_%.*s(ars_s_%.*s *s);\n"
-                     "static inline ars_s_%.*s ars_copy_s_%.*s(ars_s_%.*s v);\n",
+        fprintf(out, "static inline void beru_drop_s_%.*s(beru_s_%.*s *s);\n"
+                     "static inline beru_s_%.*s beru_move_s_%.*s(beru_s_%.*s *s);\n"
+                     "static inline beru_s_%.*s beru_copy_s_%.*s(beru_s_%.*s v);\n",
                 name_len, struct_decl->name, name_len, struct_decl->name, name_len, struct_decl->name,
                 name_len, struct_decl->name, name_len, struct_decl->name, name_len, struct_decl->name,
                 name_len, struct_decl->name, name_len, struct_decl->name);
@@ -569,7 +569,7 @@ static void emit_struct_helpers(Codegen *g) {
     for (size_t i = 0; i < g->prog->struct_count; i++) {
         const StructDecl *struct_decl = g->prog->structs[i];
         int name_len = (int)struct_decl->name_len;
-        fprintf(out, "static inline void ars_drop_s_%.*s(ars_s_%.*s *s) {\n    (void)s;\n",
+        fprintf(out, "static inline void beru_drop_s_%.*s(beru_s_%.*s *s) {\n    (void)s;\n",
                 name_len, struct_decl->name, name_len, struct_decl->name);
         g->indent = 1;
         for (size_t field_index = 0; field_index < struct_decl->field_count; field_index++) {
@@ -579,7 +579,7 @@ static void emit_struct_helpers(Codegen *g) {
                         (int)field->name_len, field->name);
             }
         }
-        fprintf(out, "}\nstatic inline ars_s_%.*s ars_move_s_%.*s(ars_s_%.*s *s) {\n    ars_s_%.*s v = *s;\n",
+        fprintf(out, "}\nstatic inline beru_s_%.*s beru_move_s_%.*s(beru_s_%.*s *s) {\n    beru_s_%.*s v = *s;\n",
                 name_len, struct_decl->name, name_len, struct_decl->name,
                 name_len, struct_decl->name, name_len, struct_decl->name);
         for (size_t field_index = 0; field_index < struct_decl->field_count; field_index++) {
@@ -590,14 +590,14 @@ static void emit_struct_helpers(Codegen *g) {
             if (field->type->kind == TY_PIPE || field->type->kind == TY_STR) {
                 fprintf(out, "    s->%s%.*s = NULL;\n", prefix, field_len, field->name);
             } else if (field->type->kind == TY_STRUCT) {
-                fprintf(out, "    v.%s%.*s = ars_move_s_%.*s(&s->%s%.*s);\n", prefix, field_len, field->name,
+                fprintf(out, "    v.%s%.*s = beru_move_s_%.*s(&s->%s%.*s);\n", prefix, field_len, field->name,
                         (int)field->type->name_len, field->type->name, prefix, field_len, field->name);
             } else if (move_function(field->type)) {
                 fprintf(out, "    v.%s%.*s = %s(&s->%s%.*s);\n", prefix, field_len, field->name,
                         move_function(field->type), prefix, field_len, field->name);
             }
         }
-        fprintf(out, "    return v;\n}\nstatic inline ars_s_%.*s ars_copy_s_%.*s(ars_s_%.*s v) {\n",
+        fprintf(out, "    return v;\n}\nstatic inline beru_s_%.*s beru_copy_s_%.*s(beru_s_%.*s v) {\n",
                 name_len, struct_decl->name, name_len, struct_decl->name, name_len, struct_decl->name);
         for (size_t field_index = 0; field_index < struct_decl->field_count; field_index++) {
             const Field *field = &struct_decl->fields[field_index];
@@ -605,14 +605,14 @@ static void emit_struct_helpers(Codegen *g) {
             const char *prefix = field_prefix(field->name, field->name_len);
             if (!holds_strings(g->prog, field->type)) continue;
             if (field->type->kind == TY_STR) {
-                fprintf(out, "    ars_str_retain(v.%s%.*s);\n", prefix, field_len, field->name);
+                fprintf(out, "    beru_str_retain(v.%s%.*s);\n", prefix, field_len, field->name);
             } else {
-                fprintf(out, "    v.%s%.*s = ars_copy_s_%.*s(v.%s%.*s);\n", prefix, field_len, field->name,
+                fprintf(out, "    v.%s%.*s = beru_copy_s_%.*s(v.%s%.*s);\n", prefix, field_len, field->name,
                         (int)field->type->name_len, field->type->name, prefix, field_len, field->name);
             }
         }
         fputs("    return v;\n}\n", out);
-        fprintf(out, "static inline void ars_dropv_s_%.*s(void *p) { ars_drop_s_%.*s((ars_s_%.*s *)p); }\n",
+        fprintf(out, "static inline void beru_dropv_s_%.*s(void *p) { beru_drop_s_%.*s((beru_s_%.*s *)p); }\n",
                 name_len, struct_decl->name, name_len, struct_decl->name, name_len, struct_decl->name);
     }
     g->indent = 0;
@@ -620,19 +620,19 @@ static void emit_struct_helpers(Codegen *g) {
 
 static void emit_pipe_helpers(Codegen *g) {
     fprintf(g->out,
-        "static inline void ars_send_int(ArsPipe *p, ars_int v) { ars_pipe_send(p, &v); }\n"
-        "static inline void ars_send_bool(ArsPipe *p, bool v) { ars_pipe_send(p, &v); }\n"
-        "static inline void ars_send_str(ArsPipe *p, ars_str v) { ars_pipe_send(p, &v); }\n"
-        "static inline void ars_send_pipe(ArsPipe *p, ArsPipe *v) { ars_pipe_send(p, &v); }\n"
-        "static inline void ars_push_int(ArsList *l, ars_int v) { ars_list_push(l, &v); }\n"
-        "static inline void ars_push_bool(ArsList *l, bool v) { ars_list_push(l, &v); }\n"
-        "static inline void ars_push_str(ArsList *l, ars_str v) { ars_list_push(l, &v); }\n"
+        "static inline void beru_send_int(BeruPipe *p, beru_int v) { beru_pipe_send(p, &v); }\n"
+        "static inline void beru_send_bool(BeruPipe *p, bool v) { beru_pipe_send(p, &v); }\n"
+        "static inline void beru_send_str(BeruPipe *p, beru_str v) { beru_pipe_send(p, &v); }\n"
+        "static inline void beru_send_pipe(BeruPipe *p, BeruPipe *v) { beru_pipe_send(p, &v); }\n"
+        "static inline void beru_push_int(BeruList *l, beru_int v) { beru_list_push(l, &v); }\n"
+        "static inline void beru_push_bool(BeruList *l, bool v) { beru_list_push(l, &v); }\n"
+        "static inline void beru_push_str(BeruList *l, beru_str v) { beru_list_push(l, &v); }\n"
     );
     for (size_t i = 0; i < g->prog->struct_count; i++) {
         const StructDecl *sd = g->prog->structs[i];
         fprintf(g->out,
-            "static inline void ars_send_s_%.*s(ArsPipe *p, ars_s_%.*s v) { ars_pipe_send(p, &v); }\n"
-            "static inline void ars_push_s_%.*s(ArsList *l, ars_s_%.*s v) { ars_list_push(l, &v); }\n",
+            "static inline void beru_send_s_%.*s(BeruPipe *p, beru_s_%.*s v) { beru_pipe_send(p, &v); }\n"
+            "static inline void beru_push_s_%.*s(BeruList *l, beru_s_%.*s v) { beru_list_push(l, &v); }\n",
             (int)sd->name_len, sd->name, (int)sd->name_len, sd->name,
             (int)sd->name_len, sd->name, (int)sd->name_len, sd->name);
     }
@@ -644,19 +644,19 @@ static void emit_pipe_helpers(Codegen *g) {
  * needs them. */
 static void emit_container_helpers(FILE *out) {
     static const struct { const char *kind; const char *c_type; const char *drop; } kinds[] = {
-        {"list", "ArsList", "ars_list_free"}, {"map", "ArsMap", "ars_map_free"},
-        {"sock", "ArsSock", "ars_sock_close"}, {"file", "ArsFile", "ars_file_close"},
-        {"arena", "ArsArena", "ars_arena_free"}
+        {"list", "BeruList", "beru_list_free"}, {"map", "BeruMap", "beru_map_free"},
+        {"sock", "BeruSock", "beru_sock_close"}, {"file", "BeruFile", "beru_file_close"},
+        {"arena", "BeruArena", "beru_arena_free"}
     };
-    fputs("static inline void ars_push_pipe(ArsList *l, ArsPipe *v) { ars_list_push(l, &v); }\n", out);
+    fputs("static inline void beru_push_pipe(BeruList *l, BeruPipe *v) { beru_list_push(l, &v); }\n", out);
     for (size_t i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++) {
-        fprintf(out, "static inline void ars_dropv_%s(void *p) { %s((%s *)p); }\n"
-                     "static inline void ars_push_%s(ArsList *l, %s v) { ars_list_push(l, &v); }\n",
+        fprintf(out, "static inline void beru_dropv_%s(void *p) { %s((%s *)p); }\n"
+                     "static inline void beru_push_%s(BeruList *l, %s v) { beru_list_push(l, &v); }\n",
                 kinds[i].kind, kinds[i].drop, kinds[i].c_type, kinds[i].kind, kinds[i].c_type);
     }
     /* Pipes carry only what may go to another task. */
     for (size_t i = 0; i < 3; i++) {
-        fprintf(out, "static inline void ars_send_%s(ArsPipe *p, %s v) { ars_pipe_send(p, &v); }\n",
+        fprintf(out, "static inline void beru_send_%s(BeruPipe *p, %s v) { beru_pipe_send(p, &v); }\n",
                 kinds[i].kind, kinds[i].c_type);
     }
     fputc('\n', out);
@@ -668,7 +668,7 @@ static void write_container_helpers(Codegen *g) {
     g->wrote_container_helpers = true;
 }
 
-/* The end of the helper names for elements of this type, such as ars_push_<key>. */
+/* The end of the helper names for elements of this type, such as beru_push_<key>. */
 static void emit_element_key(Codegen *g, const TypeRef *elem) {
     const char *kind = NULL;
     switch (elem->kind) {
@@ -689,7 +689,7 @@ static void emit_element_key(Codegen *g, const TypeRef *elem) {
 }
 
 /* A container whose elements own something is told how to free them:
- *     ars_list_owning(ars_list_new(...), ars_dropv_s_X) */
+ *     beru_list_owning(beru_list_new(...), beru_dropv_s_X) */
 static bool open_owning(Codegen *g, const TypeRef *elem, const char *wrapper) {
     if (!needs_drop(g->prog, elem)) return false;
     fprintf(g->out, "%s(", wrapper);
@@ -697,20 +697,20 @@ static bool open_owning(Codegen *g, const TypeRef *elem, const char *wrapper) {
 }
 
 static void close_owning(Codegen *g, const TypeRef *elem) {
-    fputs(", ars_dropv_", g->out);
+    fputs(", beru_dropv_", g->out);
     emit_element_key(g, elem);
     fputc(')', g->out);
 }
 
 static void open_list_new(Codegen *g, const TypeRef *elem) {
-    fputs("ars_list_new(sizeof(", g->out);
+    fputs("beru_list_new(sizeof(", g->out);
     emit_type_base(g->out, elem);
     fputs("), ", g->out);
 }
 
 static void emit_map_new(Codegen *g, const TypeRef *key, const TypeRef *value) {
-    bool owning = open_owning(g, value, "ars_map_owning");
-    fprintf(g->out, "ars_map_new(%s, sizeof(", key->kind == TY_INT ? "ARS_KEY_INT" : "ARS_KEY_STR");
+    bool owning = open_owning(g, value, "beru_map_owning");
+    fprintf(g->out, "beru_map_new(%s, sizeof(", key->kind == TY_INT ? "BERU_KEY_INT" : "BERU_KEY_STR");
     emit_type_base(g->out, value);
     fputs("))", g->out);
     if (owning) close_owning(g, value);
@@ -723,8 +723,8 @@ static void emit_str_val(Codegen *g, const Expr *e) {
     const TypeRef *t = e->resolved_type;
     if (t && t->borrow != BORROW_NONE && t->is_gen) {
         fputs(t->borrow == BORROW_VIEW
-                  ? "(*((const ars_str *)ars_gen_deref("
-                  : "(*((ars_str *)ars_gen_deref(",
+                  ? "(*((const beru_str *)beru_gen_deref("
+                  : "(*((beru_str *)beru_gen_deref(",
               out);
         emit_expr(g, e);
         fputs(")))", out);
@@ -741,11 +741,11 @@ static void emit_str_val(Codegen *g, const Expr *e) {
  * result is not a valid int. NULL for other operators. */
 static const char *checked_arithmetic(BinOp op) {
     switch (op) {
-        case BIN_ADD: return "ars_add";
-        case BIN_SUB: return "ars_sub";
-        case BIN_MUL: return "ars_mul";
-        case BIN_DIV: return "ars_div";
-        case BIN_MOD: return "ars_mod";
+        case BIN_ADD: return "beru_add";
+        case BIN_SUB: return "beru_sub";
+        case BIN_MUL: return "beru_mul";
+        case BIN_DIV: return "beru_div";
+        case BIN_MOD: return "beru_mod";
         default: return NULL;
     }
 }
@@ -768,7 +768,7 @@ static void emit_list_ptr(Codegen *g, const Expr *recv) {
     FILE *out = g->out;
     const TypeRef *rt = recv->resolved_type;
     if (rt && rt->borrow != BORROW_NONE && rt->is_gen) {
-        fputs(rt->borrow == BORROW_VIEW ? "((const ArsList *)ars_gen_deref(" : "((ArsList *)ars_gen_deref(", out);
+        fputs(rt->borrow == BORROW_VIEW ? "((const BeruList *)beru_gen_deref(" : "((BeruList *)beru_gen_deref(", out);
         emit_expr(g, recv);
         fputs("))", out);
     } else if (rt && rt->borrow != BORROW_NONE) {
@@ -797,7 +797,7 @@ static bool builds_value(const Expr *expression) {
 }
 
 /* The value that no variable holds and that this field or element sits in, or
- * is. NULL if there is none, or if it is in an _ars_t variable already. */
+ * is. NULL if there is none, or if it is in an _beru_t variable already. */
 static const Expr *fresh_owner(const Codegen *g, const Expr *place) {
     while (true) {
         const TypeRef *type = place->resolved_type;
@@ -830,7 +830,7 @@ static void emit_stored_str(Codegen *g, const Expr *expression) {
     if (expression->kind != EXPR_STR) {
         bool is_new = expression->kind == EXPR_CALL || expression->kind == EXPR_BINARY ||
                       fresh_source(g, expression);
-        fputs(is_new ? "ars_str_own(" : "ars_str_retain(", g->out);
+        fputs(is_new ? "beru_str_own(" : "beru_str_retain(", g->out);
     }
     emit_expr(g, expression);
     if (expression->kind != EXPR_STR) fputc(')', g->out);
@@ -853,7 +853,7 @@ static void emit_value(Codegen *g, const Expr *e) {
     if (gives_saved_reference(e)) {
         fputc('(', g->out);
         emit_pointer_type(g->out, type, type->borrow == BORROW_VIEW);
-        fputs(")ars_gen_deref(", g->out);
+        fputs(")beru_gen_deref(", g->out);
         emit_expr(g, e);
         fputc(')', g->out);
     } else {
@@ -871,7 +871,7 @@ static void emit_move_expr(Codegen *g, const Expr *e, const TypeRef *ty) {
     if (ty && ty->borrow != BORROW_NONE && !ty->is_gen && gives_saved_reference(e)) {
         fputs("((", out);
         emit_pointer_type(out, ty, ty->borrow == BORROW_VIEW);
-        fputs(")ars_gen_deref(", out);
+        fputs(")beru_gen_deref(", out);
         emit_expr(g, e);
         fputs("))", out);
         return;
@@ -882,20 +882,20 @@ static void emit_move_expr(Codegen *g, const Expr *e, const TypeRef *ty) {
         emit_expr(g, e);
     } else if (holds_strings(g->prog, ty) &&
                (e->kind == EXPR_INDEX || e->kind == EXPR_FIELD)) {
-        fprintf(out, "ars_copy_s_%.*s(", (int)ty->name_len, ty->name);
+        fprintf(out, "beru_copy_s_%.*s(", (int)ty->name_len, ty->name);
         emit_expr(g, e);
         fputc(')', out);
     } else if (e->kind == EXPR_IDENT && ty && ty->borrow == BORROW_NONE &&
         (move_function(ty) || ty->kind == TY_STRUCT)) {
         if (ty->kind == TY_STRUCT) {
-            fprintf(out, "ars_move_s_%.*s(", (int)ty->name_len, ty->name);
+            fprintf(out, "beru_move_s_%.*s(", (int)ty->name_len, ty->name);
         } else {
             fprintf(out, "%s(", move_function(ty));
         }
         if (e->as.ident.is_gen_slot) {
             fputc('(', out);
             emit_type_base(out, ty);
-            fputs(" *)ars_gen_deref(", out);
+            fputs(" *)beru_gen_deref(", out);
             emit_variable(g, e);
             fputc(')', out);
         } else {
@@ -905,7 +905,7 @@ static void emit_move_expr(Codegen *g, const Expr *e, const TypeRef *ty) {
         fputc(')', out);
     } else if (ty && ty->kind == TY_PIPE && ty->borrow == BORROW_NONE &&
                (e->kind == EXPR_IDENT || e->kind == EXPR_FIELD || e->kind == EXPR_INDEX)) {
-        fputs("ars_pipe_retain(", out);
+        fputs("beru_pipe_retain(", out);
         emit_expr(g, e);
         fputc(')', out);
     } else {
@@ -916,7 +916,7 @@ static void emit_move_expr(Codegen *g, const Expr *e, const TypeRef *ty) {
 /* C does not fix the order in which call arguments and operands run, so one
  * could use a variable another has moved or resized. When that matters, they
  * are evaluated left to right into variables first:
- *     (_ars_t1 = a, _ars_t2 = b, f(_ars_t1, _ars_t2))
+ *     (_beru_t1 = a, _beru_t2 = b, f(_beru_t1, _beru_t2))
  */
 static const Hoist *find_hoist(const Codegen *g, const Expr *expression) {
     for (size_t i = g->hoist_count; i > 0; i--) {
@@ -957,19 +957,19 @@ static int declare_temp(Codegen *g, const TypeRef *type) {
     int id = ++g->tmp_id;
     fputs("    ", g->declarations);
     emit_type(g->declarations, type);
-    fprintf(g->declarations, " _ars_t%d;\n", id);
+    fprintf(g->declarations, " _beru_t%d;\n", id);
     return id;
 }
 
-/* Emits "_ars_tN = value, " and makes later uses of the expression emit _ars_tN. */
+/* Emits "_beru_tN = value, " and makes later uses of the expression emit _beru_tN. */
 static void hoist(Codegen *g, const Expr *expression, const TypeRef *type, bool move) {
     int id = declare_temp(g, type);
-    fprintf(g->out, "_ars_t%d = ", id);
+    fprintf(g->out, "_beru_t%d = ", id);
     if (move) {
         emit_move_expr(g, expression, type);
     } else if (type->kind == TY_STR && type->borrow == BORROW_NONE) {
         /* What runs next may replace the variable or element it came from. */
-        fputs("ars_str_keep(", g->out);
+        fputs("beru_str_keep(", g->out);
         emit_expr(g, expression);
         fputc(')', g->out);
     } else {
@@ -1087,7 +1087,7 @@ static bool method_stores_arguments(const Expr *call) {
 static void emit_drop_temp(Codegen *g, const TypeRef *type, int id) {
     fputs(", ", g->out);
     emit_drop_name(g->out, type);
-    fprintf(g->out, "&_ars_t%d)", id);
+    fprintf(g->out, "&_beru_t%d)", id);
 }
 
 static void use_pipe_once(Codegen *g, const Expr *expression) {
@@ -1111,7 +1111,7 @@ static void find_used_pipes(Codegen *g, const Expr *e) {
 }
 
 /* Values that no variable holds are freed as soon as this expression has used them:
- *     (_ars_t1 = value, _ars_t2 = expression using _ars_t1, free _ars_t1, _ars_t2)
+ *     (_beru_t1 = value, _beru_t2 = expression using _beru_t1, free _beru_t1, _beru_t2)
  * Returns false, with nothing emitted, if there are none. */
 static bool emit_with_fresh_values(Codegen *g, const Expr *e) {
     const Expr *owner = fresh_source(g, e);
@@ -1139,15 +1139,15 @@ static bool emit_with_fresh_values(Codegen *g, const Expr *e) {
     }
     if (type->kind != TY_VOID || type->can_fail) {
         result_id = declare_temp(g, type);
-        fprintf(out, "_ars_t%d = ", result_id);
+        fprintf(out, "_beru_t%d = ", result_id);
     }
     /* What is read out of the value has to outlive it. */
     if (takes_value && type->borrow == BORROW_NONE) {
-        if (type->kind == TY_STR) fputs("ars_str_keep", out);
-        else if (type->kind == TY_PIPE) fputs("ars_pipe_retain", out);
+        if (type->kind == TY_STR) fputs("beru_str_keep", out);
+        else if (type->kind == TY_PIPE) fputs("beru_pipe_retain", out);
         /* A struct that owns something cannot be taken out, so it is only looked at. */
         else if (holds_strings(g->prog, type) && !type_owns(g->prog, type)) {
-            fprintf(out, "ars_copy_s_%.*s", (int)type->name_len, type->name);
+            fprintf(out, "beru_copy_s_%.*s", (int)type->name_len, type->name);
         }
     }
     fputc('(', out);
@@ -1159,7 +1159,7 @@ static bool emit_with_fresh_values(Codegen *g, const Expr *e) {
     }
     g->used_pipe_count = first_pipe;
     if (owner) emit_drop_temp(g, owner->resolved_type, owner_id);
-    if (result_id) fprintf(out, ", _ars_t%d", result_id);
+    if (result_id) fprintf(out, ", _beru_t%d", result_id);
     fputc(')', out);
     return true;
 }
@@ -1167,13 +1167,13 @@ static bool emit_with_fresh_values(Codegen *g, const Expr *e) {
 static void emit_expr(Codegen *g, const Expr *e) {
     const Hoist *hoisted = find_hoist(g, e);
     if (hoisted) {
-        fprintf(g->out, "_ars_t%d", hoisted->id);
+        fprintf(g->out, "_beru_t%d", hoisted->id);
         return;
     }
     for (size_t i = 0; i < g->used_pipe_count; i++) {
         if (g->used_pipes[i].expression != e || g->used_pipes[i].id) continue;
         g->used_pipes[i].id = declare_temp(g, e->resolved_type);
-        fprintf(g->out, "(_ars_t%d = ", g->used_pipes[i].id);
+        fprintf(g->out, "(_beru_t%d = ", g->used_pipes[i].id);
         emit_expr(g, e);
         fputc(')', g->out);
         return;
@@ -1194,7 +1194,7 @@ static void emit_expression(Codegen *g, const Expr *e) {
             fputs(e->as.bool_val ? "true" : "false", out);
             break;
         case EXPR_STR:
-            fputs("ARS_LIT(\"", out);
+            fputs("BERU_LIT(\"", out);
             for (size_t i = 0; i < e->as.str_val.len; i++) {
                 unsigned char ch = (unsigned char)e->as.str_val.ptr[i];
                 if (ch == '\\') {
@@ -1217,7 +1217,7 @@ static void emit_expression(Codegen *g, const Expr *e) {
             if (e->as.ident.is_gen_slot) {
                 fputs("(*((", out);
                 emit_type_base(out, e->resolved_type);
-                fputs(" *)ars_gen_deref(", out);
+                fputs(" *)beru_gen_deref(", out);
                 emit_variable(g, e);
                 fputs(")))", out);
             } else {
@@ -1227,13 +1227,13 @@ static void emit_expression(Codegen *g, const Expr *e) {
         case EXPR_BORROW: {
             const Expr *t = e->as.borrow.target;
             if (e->as.borrow.emit_gen_ref) {
-                /* Target is already an ArsGenRef (gen slot local or gen param). */
+                /* Target is already an BeruGenRef (gen slot local or gen param). */
                 emit_variable(g, t);
             } else if (e->as.borrow.target_is_gen_slot || e->as.borrow.target_is_gen_param) {
                 /* Non-escaping call site borrowing a gen-backed var/param: check once & pass raw ptr. */
                 fputs("((", out);
                 emit_pointer_type(out, t->resolved_type, e->as.borrow.kind == BORROW_VIEW);
-                fputs(")ars_gen_deref(", out);
+                fputs(")beru_gen_deref(", out);
                 emit_variable(g, t);
                 fputs("))", out);
             } else if (t->resolved_type && t->resolved_type->borrow != BORROW_NONE) {
@@ -1251,7 +1251,7 @@ static void emit_expression(Codegen *g, const Expr *e) {
                 /* Only the smallest number has no opposite. */
                 const Expr *operand = e->as.unary.operand;
                 bool is_safe = operand->kind == EXPR_INT && operand->as.int_val != INT64_MIN;
-                fputs(is_safe ? "-(" : "ars_sub(0, ", out);
+                fputs(is_safe ? "-(" : "beru_sub(0, ", out);
             } else {
                 fputs("!(", out);
             }
@@ -1274,7 +1274,7 @@ static void emit_expression(Codegen *g, const Expr *e) {
             if (e->as.binary.left->resolved_type &&
                 e->as.binary.left->resolved_type->kind == TY_STR) {
                 if (e->as.binary.op == BIN_ADD) {
-                    fputs("ars_str_concat(", out);
+                    fputs("beru_str_concat(", out);
                     emit_expr(g, e->as.binary.left);
                     fputs(", ", out);
                     emit_expr(g, e->as.binary.right);
@@ -1283,7 +1283,7 @@ static void emit_expression(Codegen *g, const Expr *e) {
                 }
                 if (e->as.binary.op == BIN_EQ || e->as.binary.op == BIN_NE) {
                     if (e->as.binary.op == BIN_NE) fputc('!', out);
-                    fputs("ars_str_eq(", out);
+                    fputs("beru_str_eq(", out);
                     emit_str_val(g, e->as.binary.left);
                     fputs(", ", out);
                     emit_str_val(g, e->as.binary.right);
@@ -1314,7 +1314,7 @@ static void emit_expression(Codegen *g, const Expr *e) {
                 fputs("((", out);
                 if (obj->resolved_type->borrow == BORROW_VIEW) fputs("const ", out);
                 emit_type_base(out, obj->resolved_type);
-                fputs(" *)ars_gen_deref(", out);
+                fputs(" *)beru_gen_deref(", out);
                 emit_expr(g, obj);
                 fputs("))->", out);
                 emit_field_name(out, e->as.field.name, e->as.field.len);
@@ -1346,7 +1346,7 @@ static void emit_expression(Codegen *g, const Expr *e) {
                 hoist_place(g, obj);
                 hoist(g, e->as.index.index, e->as.index.index->resolved_type, false);
             }
-            fputs("ars_list_at(", out);
+            fputs("beru_list_at(", out);
             emit_list_ptr(g, obj);
             fputs(", ", out);
             emit_expr(g, e->as.index.index);
@@ -1359,10 +1359,10 @@ static void emit_expression(Codegen *g, const Expr *e) {
             emit_map_new(g, e->as.map_new.key_type, e->as.map_new.val_type);
             break;
         case EXPR_LIST_NEW: {
-            bool owning = open_owning(g, e->as.list_new.elem_type, "ars_list_owning");
+            bool owning = open_owning(g, e->as.list_new.elem_type, "beru_list_owning");
             open_list_new(g, e->as.list_new.elem_type);
             if (e->as.list_new.capacity) {
-                fputs("ars_size(", out);
+                fputs("beru_size(", out);
                 emit_expr(g, e->as.list_new.capacity);
                 fputc(')', out);
             } else {
@@ -1385,7 +1385,7 @@ static void emit_expression(Codegen *g, const Expr *e) {
                     if (!is_literal(value)) hoist(g, value, value->resolved_type, true);
                 }
             }
-            fprintf(out, "(ars_s_%.*s){", (int)e->as.struct_lit.name_len, e->as.struct_lit.name);
+            fprintf(out, "(beru_s_%.*s){", (int)e->as.struct_lit.name_len, e->as.struct_lit.name);
             if (e->as.struct_lit.init_count == 0) fputc('0', out);
             for (size_t i = 0; i < e->as.struct_lit.init_count; i++) {
                 if (i > 0) fputs(", ", out);
@@ -1399,15 +1399,15 @@ static void emit_expression(Codegen *g, const Expr *e) {
             break;
         }
         case EXPR_ARENA_NEW:
-            fputs("ars_arena_new(0)", out);
+            fputs("beru_arena_new(0)", out);
             break;
         case EXPR_PIPE_NEW: {
-            bool owning = open_owning(g, e->as.pipe_new.elem_type, "ars_pipe_owning");
-            fputs("ars_pipe_new(sizeof(", out);
+            bool owning = open_owning(g, e->as.pipe_new.elem_type, "beru_pipe_owning");
+            fputs("beru_pipe_new(sizeof(", out);
             emit_type_base(out, e->as.pipe_new.elem_type);
             fputs("), ", out);
             if (e->as.pipe_new.capacity) {
-                fputs("ars_size(", out);
+                fputs("beru_size(", out);
                 emit_expr(g, e->as.pipe_new.capacity);
                 fputc(')', out);
             } else {
@@ -1437,12 +1437,12 @@ static void emit_expression(Codegen *g, const Expr *e) {
                 }
                 if (rt->kind == TY_LIST) {
                     if (str_eq(e->as.call.method_name, e->as.call.method_len, "len", 3)) {
-                        fputs("ars_list_len(", out);
+                        fputs("beru_list_len(", out);
                         emit_list_ptr(g, recv);
                         fputc(')', out);
                     } else if (str_eq(e->as.call.method_name, e->as.call.method_len, "push", 4)) {
                         if (rt->elem->kind == TY_PIPE) g->uses_container_helpers = true;
-                        fputs("ars_push_", out);
+                        fputs("beru_push_", out);
                         emit_element_key(g, rt->elem);
                         fputc('(', out);
                         emit_list_ptr(g, recv);
@@ -1454,7 +1454,7 @@ static void emit_expression(Codegen *g, const Expr *e) {
                 }
                 if (rt->kind == TY_STR) {
                     if (str_eq(e->as.call.method_name, e->as.call.method_len, "len", 3)) {
-                        fputs("ars_str_len(", out);
+                        fputs("beru_str_len(", out);
                         emit_str_val(g, recv);
                         fputc(')', out);
                     }
@@ -1465,22 +1465,22 @@ static void emit_expression(Codegen *g, const Expr *e) {
                     size_t ml = e->as.call.method_len;
                     const char *ks = (rt->key->kind == TY_INT) ? "int" : "str";
                     if (str_eq(mn, ml, "len", 3)) {
-                        fputs("ars_map_len(", out);
+                        fputs("beru_map_len(", out);
                     } else if (str_eq(mn, ml, "has", 3)) {
-                        fprintf(out, "ars_map_has_%s(", ks);
+                        fprintf(out, "beru_map_has_%s(", ks);
                     } else if (str_eq(mn, ml, "del", 3)) {
-                        fprintf(out, "ars_map_del_%s(", ks);
+                        fprintf(out, "beru_map_del_%s(", ks);
                     } else if (str_eq(mn, ml, "set", 3)) {
-                        fprintf(out, "ars_map_set_%s_", ks);
+                        fprintf(out, "beru_map_set_%s_", ks);
                         emit_type_key(out, rt->elem);
                         fputc('(', out);
                     } else if (str_eq(mn, ml, "get", 3)) {
-                        fprintf(out, "ars_map_get_%s_", ks);
+                        fprintf(out, "beru_map_get_%s_", ks);
                         emit_type_key(out, rt->elem);
                         fputc('(', out);
                     }
                     if (rt->borrow != BORROW_NONE && rt->is_gen) {
-                        fputs(rt->borrow == BORROW_VIEW ? "((const ArsMap *)ars_gen_deref(" : "((ArsMap *)ars_gen_deref(", out);
+                        fputs(rt->borrow == BORROW_VIEW ? "((const BeruMap *)beru_gen_deref(" : "((BeruMap *)beru_gen_deref(", out);
                         emit_expr(g, recv);
                         fputs("))", out);
                     } else if (rt->borrow != BORROW_NONE) {
@@ -1505,19 +1505,19 @@ static void emit_expression(Codegen *g, const Expr *e) {
                     const char *mn = e->as.call.method_name;
                     size_t ml = e->as.call.method_len;
                     const char *fn_name = NULL;
-                    if (str_eq(mn, ml, "accept", 6)) fn_name = "ars_sock_accept";
-                    else if (str_eq(mn, ml, "read", 4)) fn_name = "ars_sock_read";
-                    else if (str_eq(mn, ml, "write", 5)) fn_name = "ars_sock_write";
-                    else if (str_eq(mn, ml, "close", 5)) fn_name = "ars_sock_close";
+                    if (str_eq(mn, ml, "accept", 6)) fn_name = "beru_sock_accept";
+                    else if (str_eq(mn, ml, "read", 4)) fn_name = "beru_sock_read";
+                    else if (str_eq(mn, ml, "write", 5)) fn_name = "beru_sock_write";
+                    else if (str_eq(mn, ml, "close", 5)) fn_name = "beru_sock_close";
                     if (fn_name) {
                         fprintf(out, "%s(", fn_name);
                         if (rt->borrow != BORROW_NONE && rt->is_gen) {
-                            fputs("(ArsSock *)ars_gen_deref(", out);
+                            fputs("(BeruSock *)beru_gen_deref(", out);
                             emit_expr(g, recv);
                             fputc(')', out);
                         } else if (rt->borrow != BORROW_NONE) {
                             /* Using a handle does not change which one it is. */
-                            if (rt->borrow == BORROW_VIEW) fputs("(ArsSock *)", out);
+                            if (rt->borrow == BORROW_VIEW) fputs("(BeruSock *)", out);
                             emit_expr(g, recv);
                         } else {
                             fputs("&(", out);
@@ -1536,19 +1536,19 @@ static void emit_expression(Codegen *g, const Expr *e) {
                     const char *mn = e->as.call.method_name;
                     size_t ml = e->as.call.method_len;
                     const char *fn_name = NULL;
-                    if (str_eq(mn, ml, "read_line", 9)) fn_name = "ars_file_read_line";
-                    else if (str_eq(mn, ml, "read_all", 8)) fn_name = "ars_file_read_all";
-                    else if (str_eq(mn, ml, "write", 5)) fn_name = "ars_file_write_handle";
-                    else if (str_eq(mn, ml, "close", 5)) fn_name = "ars_file_close";
+                    if (str_eq(mn, ml, "read_line", 9)) fn_name = "beru_file_read_line";
+                    else if (str_eq(mn, ml, "read_all", 8)) fn_name = "beru_file_read_all";
+                    else if (str_eq(mn, ml, "write", 5)) fn_name = "beru_file_write_handle";
+                    else if (str_eq(mn, ml, "close", 5)) fn_name = "beru_file_close";
                     if (fn_name) {
                         fprintf(out, "%s(", fn_name);
                         if (rt->borrow != BORROW_NONE && rt->is_gen) {
-                            fputs("(ArsFile *)ars_gen_deref(", out);
+                            fputs("(BeruFile *)beru_gen_deref(", out);
                             emit_expr(g, recv);
                             fputc(')', out);
                         } else if (rt->borrow != BORROW_NONE) {
                             /* Using a handle does not change which one it is. */
-                            if (rt->borrow == BORROW_VIEW) fputs("(ArsFile *)", out);
+                            if (rt->borrow == BORROW_VIEW) fputs("(BeruFile *)", out);
                             emit_expr(g, recv);
                         } else {
                             fputs("&(", out);
@@ -1565,7 +1565,7 @@ static void emit_expression(Codegen *g, const Expr *e) {
                 }
                 if (rt->kind != TY_PIPE) break;
                 if (str_eq(e->as.call.method_name, e->as.call.method_len, "send", 4)) {
-                    fputs("ars_send_", out);
+                    fputs("beru_send_", out);
                     emit_element_key(g, rt->elem);
                     fputc('(', out);
                     emit_value(g, recv);
@@ -1573,13 +1573,13 @@ static void emit_expression(Codegen *g, const Expr *e) {
                     emit_move_expr(g, e->as.call.args[0], rt->elem);
                     fputc(')', out);
                 } else if (str_eq(e->as.call.method_name, e->as.call.method_len, "take", 4)) {
-                    fputs("ars_take_", out);
+                    fputs("beru_take_", out);
                     emit_type_key(out, rt->elem);
                     fputc('(', out);
                     emit_value(g, recv);
                     fputc(')', out);
                 } else if (str_eq(e->as.call.method_name, e->as.call.method_len, "close", 5)) {
-                    fputs("ars_pipe_close(", out);
+                    fputs("beru_pipe_close(", out);
                     emit_value(g, recv);
                     fputc(')', out);
                 }
@@ -1590,14 +1590,14 @@ static void emit_expression(Codegen *g, const Expr *e) {
                 str_eq(callee->as.ident.name, callee->as.ident.len, "say", 3)) {
                 const Expr *arg = e->as.call.args[0];
                 const TypeRef *at = arg->resolved_type;
-                if (at->kind == TY_INT) fputs("ars_print_int(", out);
-                else if (at->kind == TY_BOOL) fputs("ars_print_bool(", out);
-                else fputs("ars_print_str(", out);
+                if (at->kind == TY_INT) fputs("beru_print_int(", out);
+                else if (at->kind == TY_BOOL) fputs("beru_print_bool(", out);
+                else fputs("beru_print_str(", out);
                 if (at->borrow != BORROW_NONE && at->is_gen) {
                     fputs("(*((", out);
                     if (at->borrow == BORROW_VIEW) fputs("const ", out);
                     emit_type_base(out, at);
-                    fputs(" *)ars_gen_deref(", out);
+                    fputs(" *)beru_gen_deref(", out);
                     emit_expr(g, arg);
                     fputs(")))", out);
                 } else if (at->borrow != BORROW_NONE) {
@@ -1614,14 +1614,14 @@ static void emit_expression(Codegen *g, const Expr *e) {
                 const char *nm = callee->as.ident.name;
                 size_t nl = callee->as.ident.len;
                 const char *rt_fn = NULL;
-                if (str_eq(nm, nl, "read_file", 9)) rt_fn = "ars_file_read";
-                else if (str_eq(nm, nl, "tcp_listen", 10)) rt_fn = "ars_tcp_listen";
-                else if (str_eq(nm, nl, "tcp_connect", 11)) rt_fn = "ars_tcp_connect";
-                else if (str_eq(nm, nl, "open_file", 9)) rt_fn = "ars_file_open";
-                else if (str_eq(nm, nl, "write_file", 10)) rt_fn = "ars_file_write";
-                else if (str_eq(nm, nl, "append_file", 11)) rt_fn = "ars_file_append";
-                else if (str_eq(nm, nl, "file_exists", 11)) rt_fn = "ars_file_exists";
-                else if (str_eq(nm, nl, "remove_file", 11)) rt_fn = "ars_file_remove";
+                if (str_eq(nm, nl, "read_file", 9)) rt_fn = "beru_file_read";
+                else if (str_eq(nm, nl, "tcp_listen", 10)) rt_fn = "beru_tcp_listen";
+                else if (str_eq(nm, nl, "tcp_connect", 11)) rt_fn = "beru_tcp_connect";
+                else if (str_eq(nm, nl, "open_file", 9)) rt_fn = "beru_file_open";
+                else if (str_eq(nm, nl, "write_file", 10)) rt_fn = "beru_file_write";
+                else if (str_eq(nm, nl, "append_file", 11)) rt_fn = "beru_file_append";
+                else if (str_eq(nm, nl, "file_exists", 11)) rt_fn = "beru_file_exists";
+                else if (str_eq(nm, nl, "remove_file", 11)) rt_fn = "beru_file_remove";
                 if (rt_fn) {
                     OrderCheck order = {0};
                     for (size_t i = 0; i < e->as.call.arg_count; i++) {
@@ -1656,7 +1656,7 @@ static void emit_expression(Codegen *g, const Expr *e) {
                     if (!is_literal(argument)) hoist(g, argument, param_type, param_moves(cfn, param_type));
                 }
             }
-            fprintf(out, "ars_fn_%.*s(", (int)callee->as.ident.len, callee->as.ident.name);
+            fprintf(out, "beru_fn_%.*s(", (int)callee->as.ident.len, callee->as.ident.name);
             for (size_t i = 0; i < e->as.call.arg_count; i++) {
                 if (i > 0) fputs(", ", out);
                 if (cfn && i < cfn->param_count && param_moves(cfn, cfn->params[i].type)) {
@@ -1703,7 +1703,7 @@ static void emit_spawn_helpers_stmt(Codegen *g, const Stmt *s) {
             const FnDecl *fn = find_fn(g->prog, call->as.call.callee->as.ident.name,
                                        call->as.call.callee->as.ident.len);
             int id = s->as.spawn_stmt.spawn_id;
-            fprintf(g->out, "typedef struct ars_spawn_ctx_%d {\n", id);
+            fprintf(g->out, "typedef struct beru_spawn_ctx_%d {\n", id);
             if (fn->param_count == 0) {
                 fputs("    int _unused;\n", g->out);
             } else {
@@ -1713,20 +1713,20 @@ static void emit_spawn_helpers_stmt(Codegen *g, const Stmt *s) {
                     fprintf(g->out, " a%zu;\n", i);
                 }
             }
-            fprintf(g->out, "} ars_spawn_ctx_%d;\n", id);
-            fprintf(g->out, "static void ars_spawn_tramp_%d(void *_raw) {\n", id);
-            fprintf(g->out, "    ars_spawn_ctx_%d *ctx = (ars_spawn_ctx_%d *)_raw;\n", id, id);
+            fprintf(g->out, "} beru_spawn_ctx_%d;\n", id);
+            fprintf(g->out, "static void beru_spawn_tramp_%d(void *_raw) {\n", id);
+            fprintf(g->out, "    beru_spawn_ctx_%d *ctx = (beru_spawn_ctx_%d *)_raw;\n", id, id);
             /* Nobody gets the result, so the task frees it. */
             const TypeRef *result = fn->ret_type;
             bool is_text = result->kind == TY_STR && result->borrow == BORROW_NONE;
             bool is_owned = !is_text && needs_drop(g->prog, result);
-            if (is_text) fputs("    const size_t temps = ars_temps_mark();\n", g->out);
+            if (is_text) fputs("    const size_t temps = beru_temps_mark();\n", g->out);
             fputs("    ", g->out);
             if (is_owned) {
                 emit_type(g->out, result);
                 fputs(" result = ", g->out);
             }
-            fprintf(g->out, "ars_fn_%.*s(", (int)fn->name_len, fn->name);
+            fprintf(g->out, "beru_fn_%.*s(", (int)fn->name_len, fn->name);
             for (size_t i = 0; i < fn->param_count; i++) {
                 if (i > 0) fputs(", ", g->out);
                 fprintf(g->out, "ctx->a%zu", i);
@@ -1734,10 +1734,10 @@ static void emit_spawn_helpers_stmt(Codegen *g, const Stmt *s) {
             fputs(");\n", g->out);
             for (size_t i = 0; i < fn->param_count; i++) {
                 if (fn->params[i].type->kind == TY_STR && borrows_strings(fn)) {
-                    fprintf(g->out, "    ars_str_release(ctx->a%zu);\n", i);
+                    fprintf(g->out, "    beru_str_release(ctx->a%zu);\n", i);
                 }
             }
-            if (is_text) fputs("    ars_temps_release(temps);\n", g->out);
+            if (is_text) fputs("    beru_temps_release(temps);\n", g->out);
             if (is_owned) {
                 fputs("    ", g->out);
                 emit_drop_name(g->out, result);
@@ -1778,29 +1778,29 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
             if (s->as.var_decl.err_block) {
                 int rid = ++g->tmp_id;
                 emit_indent(g);
-                fputs("ars_res_", out);
+                fputs("beru_res_", out);
                 emit_type_key(out, s->as.var_decl.init->resolved_type);
-                fprintf(out, " _ars_res_%d = ", rid);
+                fprintf(out, " _beru_res_%d = ", rid);
                 g->handled = s->as.var_decl.init;
                 emit_expr(g, s->as.var_decl.init);
                 g->handled = NULL;
                 fputs(";\n", out);
                 emit_indent(g);
-                fprintf(out, "if (_ars_res_%d.is_err) {\n", rid);
+                fprintf(out, "if (_beru_res_%d.is_err) {\n", rid);
                 g->indent++;
                 g->uses_temps = true;
                 g->handler_depth++;
                 emit_indent(g);
-                fprintf(out, "const size_t _ars_temps_%d = ars_temps_mark(); /* keeps the error message */\n",
+                fprintf(out, "const size_t _beru_temps_%d = beru_temps_mark(); /* keeps the error message */\n",
                         g->handler_depth);
                 emit_indent(g);
                 size_t outer_count = g->local_count;
                 ScopeItem message = new_local(g, s->as.var_decl.err_name, s->as.var_decl.err_name_len,
                                               &message_type);
                 message.needs_cleanup = false;
-                fputs("ars_str ", out);
+                fputs("beru_str ", out);
                 emit_local(out, &message);
-                fprintf(out, " = _ars_res_%d.as.err;\n", rid);
+                fprintf(out, " = _beru_res_%d.as.err;\n", rid);
                 emit_indent(g);
                 fputs("(void)", out);
                 emit_local(out, &message);
@@ -1816,22 +1816,22 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
 
                 emit_indent(g);
                 if (local.is_gen_slot) {
-                    fputs("ArsGenRef ", out);
+                    fputs("BeruGenRef ", out);
                     emit_local(out, &local);
-                    fprintf(out, " = ars_gen_alloc(&_ars_gp_%d);\n", local.gen_pool_id);
+                    fprintf(out, " = beru_gen_alloc(&_beru_gp_%d);\n", local.gen_pool_id);
                     emit_indent(g);
                     fputs("*((", out);
                     emit_type_base(out, ty);
-                    fputs(" *)ars_gen_deref(", out);
+                    fputs(" *)beru_gen_deref(", out);
                     emit_local(out, &local);
-                    fprintf(out, ")) = %s(_ars_res_%d.as.ok);\n",
-                            ty->kind == TY_STR ? "ars_str_own" : "", rid);
+                    fprintf(out, ")) = %s(_beru_res_%d.as.ok);\n",
+                            ty->kind == TY_STR ? "beru_str_own" : "", rid);
                 } else {
                     emit_type_ok(out, ty);
                     fputc(' ', out);
                     emit_local(out, &local);
-                    fprintf(out, " = %s(_ars_res_%d.as.ok);\n",
-                            ty->kind == TY_STR && ty->borrow == BORROW_NONE ? "ars_str_own" : "", rid);
+                    fprintf(out, " = %s(_beru_res_%d.as.ok);\n",
+                            ty->kind == TY_STR && ty->borrow == BORROW_NONE ? "beru_str_own" : "", rid);
                 }
                 push_local(g, local);
                 emit_release_temps(g, g->handler_depth);
@@ -1839,13 +1839,13 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
             }
             emit_indent(g);
             if (local.is_gen_slot) {
-                fputs("ArsGenRef ", out);
+                fputs("BeruGenRef ", out);
                 emit_local(out, &local);
-                fprintf(out, " = ars_gen_alloc(&_ars_gp_%d);\n", local.gen_pool_id);
+                fprintf(out, " = beru_gen_alloc(&_beru_gp_%d);\n", local.gen_pool_id);
                 emit_indent(g);
                 fputs("*((", out);
                 emit_type_base(out, ty);
-                fputs(" *)ars_gen_deref(", out);
+                fputs(" *)beru_gen_deref(", out);
                 emit_local(out, &local);
                 fputs(")) = ", out);
             } else {
@@ -1881,18 +1881,18 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
                 int tmp = ++g->tmp_id;
                 emit_indent(g);
                 emit_type(out, tt);
-                fprintf(out, " _ars_asg_%d = ", tmp);
+                fprintf(out, " _beru_asg_%d = ", tmp);
                 emit_move_expr(g, s->as.assign.value, tt);
                 fputs(";\n", out);
                 emit_indent(g);
                 emit_type(out, tt);
-                fprintf(out, " *_ars_dst_%d = &(", tmp);
+                fprintf(out, " *_beru_dst_%d = &(", tmp);
                 emit_expr(g, tgt);
                 fputs(");\n", out);
                 emit_drop_open(g, tt);
-                fprintf(out, "_ars_dst_%d);\n", tmp);
+                fprintf(out, "_beru_dst_%d);\n", tmp);
                 emit_indent(g);
-                fprintf(out, "*_ars_dst_%d = _ars_asg_%d;\n", tmp, tmp);
+                fprintf(out, "*_beru_dst_%d = _beru_asg_%d;\n", tmp, tmp);
             } else {
                 size_t hoist_start = g->hoist_count;
                 emit_indent(g);
@@ -1910,7 +1910,7 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
             }
             if (fresh_target) {
                 emit_drop_open(g, fresh_target->resolved_type);
-                fprintf(out, "&_ars_t%d);\n", g->hoists[target_hoist].id);
+                fprintf(out, "&_beru_t%d);\n", g->hoists[target_hoist].id);
                 g->hoist_count = first_hoist;
             }
             if (makes_temps(s->as.assign.value) || makes_temps(tgt)) emit_release_temps(g, g->handler_depth);
@@ -1934,37 +1934,37 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
                 int id = ++g->tmp_id;
                 if (is_fail) {
                     emit_indent(g);
-                    fprintf(out, "ars_str _ars_err_%d = ", id);
+                    fprintf(out, "beru_str _beru_err_%d = ", id);
                     emit_stored_str(g, rv->as.call.args[0]);
                     fputs(";\n", out);
                     emit_cleanup_since(g, 1, NULL);
                     emit_release_temps(g, 0);
                     emit_indent(g);
-                    fprintf(out, "return (ars_res_%s){ .is_err = true, .as.err = ars_str_temp(_ars_err_%d) };\n",
+                    fprintf(out, "return (beru_res_%s){ .is_err = true, .as.err = beru_str_temp(_beru_err_%d) };\n",
                             rkey, id);
                 } else if (rv->resolved_type && rv->resolved_type->can_fail) {
                     emit_indent(g);
-                    fprintf(out, "ars_res_%s _ars_ret_%d = ", rkey, id);
+                    fprintf(out, "beru_res_%s _beru_ret_%d = ", rkey, id);
                     emit_expr(g, rv);
                     fputs(";\n", out);
                     /* The string in the result moves from this function to its caller. */
                     bool ok_is_str = returns_str(g->cur_fn);
                     emit_indent(g);
-                    fprintf(out, "if (_ars_ret_%d.is_err) ars_str_retain(_ars_ret_%d.as.err);\n", id, id);
+                    fprintf(out, "if (_beru_ret_%d.is_err) beru_str_retain(_beru_ret_%d.as.err);\n", id, id);
                     if (ok_is_str) {
                         emit_indent(g);
-                        fprintf(out, "else ars_str_retain(_ars_ret_%d.as.ok);\n", id);
+                        fprintf(out, "else beru_str_retain(_beru_ret_%d.as.ok);\n", id);
                     }
                     emit_cleanup_since(g, 1, NULL);
                     emit_release_temps(g, 0);
                     emit_indent(g);
-                    fprintf(out, "if (_ars_ret_%d.is_err) ars_str_temp(_ars_ret_%d.as.err);\n", id, id);
+                    fprintf(out, "if (_beru_ret_%d.is_err) beru_str_temp(_beru_ret_%d.as.err);\n", id, id);
                     if (ok_is_str) {
                         emit_indent(g);
-                        fprintf(out, "else ars_str_temp(_ars_ret_%d.as.ok);\n", id);
+                        fprintf(out, "else beru_str_temp(_beru_ret_%d.as.ok);\n", id);
                     }
                     emit_indent(g);
-                    fprintf(out, "return _ars_ret_%d;\n", id);
+                    fprintf(out, "return _beru_ret_%d;\n", id);
                 } else {
                     const ScopeItem *moved = NULL;
                     if (rv->kind == EXPR_IDENT && rv->resolved_type &&
@@ -1974,14 +1974,14 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
                     }
                     emit_indent(g);
                     emit_type_ok(out, g->cur_fn->ret_type);
-                    fprintf(out, " _ars_ok_%d = ", id);
+                    fprintf(out, " _beru_ok_%d = ", id);
                     emit_move_expr(g, rv, rv->resolved_type);
                     fputs(";\n", out);
                     emit_cleanup_since(g, 1, moved);
                     if (makes_temps(rv) || g->handler_depth > 0) emit_release_temps(g, 0);
                     emit_indent(g);
-                    fprintf(out, "return (ars_res_%s){ .is_err = false, .as.ok = %s(_ars_ok_%d) };\n",
-                            rkey, returns_str(g->cur_fn) ? "ars_str_temp" : "", id);
+                    fprintf(out, "return (beru_res_%s){ .is_err = false, .as.ok = %s(_beru_ok_%d) };\n",
+                            rkey, returns_str(g->cur_fn) ? "beru_str_temp" : "", id);
                 }
                 free(rkey);
                 break;
@@ -1998,13 +1998,13 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
                 }
                 emit_indent(g);
                 emit_type(out, s->as.ret.value->resolved_type);
-                fprintf(out, " _ars_ret_%d = ", id);
+                fprintf(out, " _beru_ret_%d = ", id);
                 emit_move_expr(g, s->as.ret.value, s->as.ret.value->resolved_type);
                 fputs(";\n", out);
                 emit_cleanup_since(g, 1, moved);
                 if (makes_temps(s->as.ret.value) || g->handler_depth > 0) emit_release_temps(g, 0);
                 emit_indent(g);
-                fprintf(out, "return %s(_ars_ret_%d);\n", returns_str(g->cur_fn) ? "ars_str_temp" : "", id);
+                fprintf(out, "return %s(_beru_ret_%d);\n", returns_str(g->cur_fn) ? "beru_str_temp" : "", id);
             } else {
                 emit_cleanup_since(g, 1, NULL);
                 if (g->handler_depth > 0) emit_release_temps(g, 0);
@@ -2081,16 +2081,16 @@ static void emit_stmt(Codegen *g, const Stmt *s) {
             int id = s->as.spawn_stmt.spawn_id;
             int tmp = ++g->tmp_id;
             emit_indent(g);
-            fprintf(out, "ars_spawn_ctx_%d *_ars_sc_%d = (ars_spawn_ctx_%d *)ars_task_inputs(sizeof(ars_spawn_ctx_%d));\n",
+            fprintf(out, "beru_spawn_ctx_%d *_beru_sc_%d = (beru_spawn_ctx_%d *)beru_task_inputs(sizeof(beru_spawn_ctx_%d));\n",
                     id, tmp, id, id);
             for (size_t i = 0; i < fn->param_count; i++) {
                 emit_indent(g);
-                fprintf(out, "_ars_sc_%d->a%zu = ", tmp, i);
+                fprintf(out, "_beru_sc_%d->a%zu = ", tmp, i);
                 emit_move_expr(g, call->as.call.args[i], fn->params[i].type);
                 fputs(";\n", out);
             }
             emit_indent(g);
-            fprintf(out, "ars_spawn(ars_spawn_tramp_%d, _ars_sc_%d);\n", id, tmp);
+            fprintf(out, "beru_spawn(beru_spawn_tramp_%d, _beru_sc_%d);\n", id, tmp);
             if (makes_temps(call)) emit_release_temps(g, g->handler_depth);
             break;
         }
@@ -2117,14 +2117,14 @@ static void emit_block(Codegen *g, const Block *b) {
 
 static void emit_fn_sig(FILE *out, const FnDecl *fn) {
     emit_type(out, fn->ret_type);
-    fprintf(out, " ars_fn_%.*s(", (int)fn->name_len, fn->name);
+    fprintf(out, " beru_fn_%.*s(", (int)fn->name_len, fn->name);
     if (fn->param_count == 0) {
         fputs("void", out);
     } else {
         for (size_t i = 0; i < fn->param_count; i++) {
             if (i > 0) fputs(", ", out);
             emit_type(out, fn->params[i].type);
-            fprintf(out, " ars_v_%.*s", (int)fn->params[i].name_len, fn->params[i].name);
+            fprintf(out, " beru_v_%.*s", (int)fn->params[i].name_len, fn->params[i].name);
         }
     }
     fputc(')', out);
@@ -2206,37 +2206,37 @@ static void emit_take_helpers(Codegen *g) {
         const char *key = g->res_types[i].key;
         if (kind == TY_VOID || kind == TY_FILE || kind == TY_ARENA) continue; /* never in a pipe */
         fprintf(g->out,
-            "static inline ars_res_%s ars_take_%s(ArsPipe *p) {\n"
-            "    ars_res_%s result = { .is_err = false };\n"
-            "    if (!ars_pipe_take(p, &result.as.ok)) return (ars_res_%s){ .is_err = true, .as.err = ARS_LIT(\"pipe is closed\") };\n"
+            "static inline beru_res_%s beru_take_%s(BeruPipe *p) {\n"
+            "    beru_res_%s result = { .is_err = false };\n"
+            "    if (!beru_pipe_take(p, &result.as.ok)) return (beru_res_%s){ .is_err = true, .as.err = BERU_LIT(\"pipe is closed\") };\n"
             "%s"
             "    return result;\n}\n",
-            key, key, key, key, kind == TY_STR ? "    ars_str_temp(result.as.ok);\n" : "");
+            key, key, key, key, kind == TY_STR ? "    beru_str_temp(result.as.ok);\n" : "");
     }
     fputc('\n', g->out);
 }
 
 static void emit_map_helpers(Codegen *g) {
     static const struct { const char *k; const char *ct; } keys[2] = {
-        {"int", "ars_int"}, {"str", "ars_str"}
+        {"int", "beru_int"}, {"str", "beru_str"}
     };
     static const struct { const char *v; const char *ct; } prims[3] = {
-        {"int", "ars_int"}, {"bool", "bool"}, {"str", "ars_str"}
+        {"int", "beru_int"}, {"bool", "bool"}, {"str", "beru_str"}
     };
     for (int ki = 0; ki < 2; ki++) {
         for (int vi = 0; vi < 3; vi++) {
             fprintf(g->out,
-                "static inline void ars_map_set_%s_%s(ArsMap *m, %s k, %s v) { ars_map_set_%s(m, k, &v); }\n"
-                "static inline ars_res_%s ars_map_get_%s_%s(const ArsMap *m, %s k) { %s v = 0; if (!ars_map_get_%s(m, k, &v)) return (ars_res_%s){ .is_err = true, .as.err = ARS_LIT(\"key not found\") }; return (ars_res_%s){ .is_err = false, .as.ok = %s(v) }; }\n",
+                "static inline void beru_map_set_%s_%s(BeruMap *m, %s k, %s v) { beru_map_set_%s(m, k, &v); }\n"
+                "static inline beru_res_%s beru_map_get_%s_%s(const BeruMap *m, %s k) { %s v = 0; if (!beru_map_get_%s(m, k, &v)) return (beru_res_%s){ .is_err = true, .as.err = BERU_LIT(\"key not found\") }; return (beru_res_%s){ .is_err = false, .as.ok = %s(v) }; }\n",
                 keys[ki].k, prims[vi].v, keys[ki].ct, prims[vi].ct, keys[ki].k,
                 prims[vi].v, keys[ki].k, prims[vi].v, keys[ki].ct, prims[vi].ct, keys[ki].k, prims[vi].v, prims[vi].v,
-                vi == 2 ? "ars_str_keep" : "");
+                vi == 2 ? "beru_str_keep" : "");
         }
         for (size_t si = 0; si < g->prog->struct_count; si++) {
             const StructDecl *sd = g->prog->structs[si];
             fprintf(g->out,
-                "static inline void ars_map_set_%s_s_%.*s(ArsMap *m, %s k, ars_s_%.*s v) { ars_map_set_%s(m, k, &v); }\n"
-                "static inline ars_res_s_%.*s ars_map_get_%s_s_%.*s(const ArsMap *m, %s k) { ars_s_%.*s v = {0}; if (!ars_map_get_%s(m, k, &v)) return (ars_res_s_%.*s){ .is_err = true, .as.err = ARS_LIT(\"key not found\") }; return (ars_res_s_%.*s){ .is_err = false, .as.ok = ars_copy_s_%.*s(v) }; }\n",
+                "static inline void beru_map_set_%s_s_%.*s(BeruMap *m, %s k, beru_s_%.*s v) { beru_map_set_%s(m, k, &v); }\n"
+                "static inline beru_res_s_%.*s beru_map_get_%s_s_%.*s(const BeruMap *m, %s k) { beru_s_%.*s v = {0}; if (!beru_map_get_%s(m, k, &v)) return (beru_res_s_%.*s){ .is_err = true, .as.err = BERU_LIT(\"key not found\") }; return (beru_res_s_%.*s){ .is_err = false, .as.ok = beru_copy_s_%.*s(v) }; }\n",
                 keys[ki].k, (int)sd->name_len, sd->name, keys[ki].ct, (int)sd->name_len, sd->name, keys[ki].k,
                 (int)sd->name_len, sd->name, keys[ki].k, (int)sd->name_len, sd->name, keys[ki].ct,
                 (int)sd->name_len, sd->name, keys[ki].k,
@@ -2253,21 +2253,21 @@ bool emit_c11(const Program *prog, FILE *out) {
     g.out = out;
 
     fputs(
-        "/* Generated by arsenal v0.2 */\n"
+        "/* Generated by beru v0.2 */\n"
         "#include <stdbool.h>\n"
         "#include <stdint.h>\n"
         "#include <stdlib.h>\n"
-        "#include \"arsenal_rt.h\"\n\n"
-        "typedef ArsResStr ars_res_str;\n"
-        "typedef ArsResFile ars_res_file;\n"
-        "typedef ArsResSock ars_res_sock;\n\n",
+        "#include \"beru_rt.h\"\n\n"
+        "typedef BeruResStr beru_res_str;\n"
+        "typedef BeruResFile beru_res_file;\n"
+        "typedef BeruResSock beru_res_sock;\n\n",
         out
     );
 
     /* Forward struct declarations */
     for (size_t i = 0; i < prog->struct_count; i++) {
         const StructDecl *sd = prog->structs[i];
-        fprintf(out, "typedef struct ars_s_%.*s ars_s_%.*s;\n",
+        fprintf(out, "typedef struct beru_s_%.*s beru_s_%.*s;\n",
                 (int)sd->name_len, sd->name, (int)sd->name_len, sd->name);
     }
     if (prog->struct_count > 0) fputc('\n', out);
@@ -2275,7 +2275,7 @@ bool emit_c11(const Program *prog, FILE *out) {
     /* Struct definitions */
     for (size_t i = 0; i < prog->struct_count; i++) {
         const StructDecl *sd = prog->structs[i];
-        fprintf(out, "struct ars_s_%.*s {\n", (int)sd->name_len, sd->name);
+        fprintf(out, "struct beru_s_%.*s {\n", (int)sd->name_len, sd->name);
         for (size_t f = 0; f < sd->field_count; f++) {
             fputs("    ", out);
             emit_type(out, sd->fields[f].type);
@@ -2283,7 +2283,7 @@ bool emit_c11(const Program *prog, FILE *out) {
             emit_field_name(out, sd->fields[f].name, sd->fields[f].name_len);
             fputs(";\n", out);
         }
-        if (sd->field_count == 0) fputs("    char ars_empty; /* C structs need a field */\n", out);
+        if (sd->field_count == 0) fputs("    char beru_empty; /* C structs need a field */\n", out);
         fputs("};\n\n", out);
     }
 
@@ -2299,7 +2299,7 @@ bool emit_c11(const Program *prog, FILE *out) {
         collect_gen_pools_block(&g, prog->fns[i]->body);
     }
     for (size_t i = 0; i < g.gen_pool_count; i++) {
-        fprintf(out, "static ArsGenPool _ars_gp_%d;\n", g.gen_pools[i].id);
+        fprintf(out, "static BeruGenPool _beru_gp_%d;\n", g.gen_pools[i].id);
     }
     if (g.gen_pool_count > 0) fputc('\n', out);
 
@@ -2326,17 +2326,17 @@ bool emit_c11(const Program *prog, FILE *out) {
         if (strcmp(g.res_types[i].key, "str") == 0 ||
             strcmp(g.res_types[i].key, "file") == 0 ||
             strcmp(g.res_types[i].key, "sock") == 0) {
-            continue; /* typedef'd to ArsResStr / ArsResFile from arsenal_rt.h */
+            continue; /* typedef'd to BeruResStr / BeruResFile from beru_rt.h */
         }
-        fprintf(out, "typedef struct ars_res_%s {\n"
+        fprintf(out, "typedef struct beru_res_%s {\n"
                      "    bool is_err;\n"
                      "    union {\n"
                      "        ", g.res_types[i].key);
         emit_type_ok(out, &g.res_types[i].type);
         fputs(" ok;\n"
-              "        ars_str err;\n"
+              "        beru_str err;\n"
               "    } as;\n"
-              "} ars_res_", out);
+              "} beru_res_", out);
         fprintf(out, "%s;\n\n", g.res_types[i].key);
     }
 
@@ -2382,7 +2382,7 @@ bool emit_c11(const Program *prog, FILE *out) {
         g.out = open_memstream(&body, &body_len);
         g.declarations = open_memstream(&declarations, &declarations_len);
         if (!g.out || !g.declarations) {
-            fprintf(stderr, "arsenal: out of memory\n");
+            fprintf(stderr, "beru: out of memory\n");
             exit(1);
         }
         g.depth = 1;
@@ -2396,7 +2396,7 @@ bool emit_c11(const Program *prog, FILE *out) {
         g.depth = 0;
         emit_block(&g, fn->body);
         if (fclose(g.out) != 0 || fclose(g.declarations) != 0) {
-            fprintf(stderr, "arsenal: out of memory\n");
+            fprintf(stderr, "beru: out of memory\n");
             exit(1);
         }
         g.out = out;
@@ -2404,7 +2404,7 @@ bool emit_c11(const Program *prog, FILE *out) {
         emit_fn_sig(out, fn);
         fputs(" {\n", out);
         if (g.uses_temps) {
-            fputs("    const size_t _ars_temps_0 = ars_temps_mark();\n", out);
+            fputs("    const size_t _beru_temps_0 = beru_temps_mark();\n", out);
         }
         fwrite(declarations, 1, declarations_len, out);
         fwrite(body, 1, body_len, out);
@@ -2416,7 +2416,7 @@ bool emit_c11(const Program *prog, FILE *out) {
     if (has_main) {
         fputs("int main(void) {\n", out);
         for (size_t i = 0; i < g.gen_pool_count; i++) {
-            fprintf(out, "    _ars_gp_%d = ars_gen_pool_new(sizeof(", g.gen_pools[i].id);
+            fprintf(out, "    _beru_gp_%d = beru_gen_pool_new(sizeof(", g.gen_pools[i].id);
             emit_type_base(out, g.gen_pools[i].type);
             fputs("), 0);\n", out);
         }
@@ -2427,10 +2427,10 @@ bool emit_c11(const Program *prog, FILE *out) {
         if (main_can_fail) {
             fputs("    ", out);
             emit_type(out, main_type);
-            fputs(" result = ars_fn_main();\n"
+            fputs(" result = beru_fn_main();\n"
                   "    int status = 0;\n"
                   "    if (result.is_err) {\n"
-                  "        ars_main_failed(result.as.err);\n"
+                  "        beru_main_failed(result.as.err);\n"
                   "        status = 1;\n",
                   out);
             TypeRef ok_type = *main_type;
@@ -2443,15 +2443,15 @@ bool emit_c11(const Program *prog, FILE *out) {
             }
             fputs("    }\n", out);
         } else {
-            fputs("    ars_fn_main();\n", out);
+            fputs("    beru_fn_main();\n", out);
         }
         fputs(
-            "    ars_runtime_join_all();\n"
-            "    ars_runtime_cleanup();\n",
+            "    beru_runtime_join_all();\n"
+            "    beru_runtime_cleanup();\n",
             out
         );
         for (size_t i = 0; i < g.gen_pool_count; i++) {
-            fprintf(out, "    ars_gen_pool_free(&_ars_gp_%d);\n", g.gen_pools[i].id);
+            fprintf(out, "    beru_gen_pool_free(&_beru_gp_%d);\n", g.gen_pools[i].id);
         }
         fputs(main_can_fail ? "    return status;\n}\n" : "    return 0;\n}\n", out);
     }

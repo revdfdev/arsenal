@@ -559,7 +559,7 @@ def make_program(seed):
 def run_one(job):
     seed, folder, compiler, runtime = job
     source, expected = make_program(seed)
-    path = os.path.join(folder, f"{seed}.ars")
+    path = os.path.join(folder, f"{seed}.beru")
     with open(path, "w") as file:
         file.write(source)
     made = subprocess.run([compiler, "emit", path], capture_output=True, text=True)
@@ -586,15 +586,15 @@ def run_one(job):
 def main():
     seconds = float(sys.argv[1]) if len(sys.argv) > 1 else 40
     seed = int(sys.argv[2]) if len(sys.argv) > 2 else random.randrange(10**6)
-    folder = tempfile.mkdtemp(prefix="arsenal_random_")
+    folder = tempfile.mkdtemp(prefix="beru_random_")
     runtime = os.path.join(folder, "runtime.o")
-    subprocess.run(["cc", *FLAGS, "-c", os.path.join(ROOT, "runtime", "arsenal_rt.c"), "-o", runtime], check=True)
+    subprocess.run(["cc", *FLAGS, "-c", os.path.join(ROOT, "runtime", "beru_rt.c"), "-o", runtime], check=True)
     print(f"seed {seed}", flush=True)
     end = time.time() + seconds
     done, problems = 0, []
     with ThreadPoolExecutor(4) as pool:
         while time.time() < end and len(problems) < 5:
-            jobs = [(seed * 10**6 + done + i, folder, os.path.join(ROOT, "arsenal"), runtime) for i in range(8)]
+            jobs = [(seed * 10**6 + done + i, folder, os.path.join(ROOT, "beru"), runtime) for i in range(8)]
             problems += [problem for problem in pool.map(run_one, jobs) if problem]
             done += len(jobs)
     for problem in problems:

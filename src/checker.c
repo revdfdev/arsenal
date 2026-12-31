@@ -11,7 +11,7 @@ typedef struct VarEntry {
     TypeRef *type;      /* owned copy */
     bool is_mut;        /* var or write-borrowed param */
     bool is_moved;
-    bool is_gen_slot;   /* local stored in an ArsGenPool slot */
+    bool is_gen_slot;   /* local stored in an BeruGenPool slot */
     int move_line;      /* negative if a 'defer' gives it away when it runs */
     int move_number;    /* Checker.move_count at the last move */
     int scope_depth;
@@ -84,7 +84,7 @@ typedef struct Checker {
 static void *xcalloc(size_t n, size_t sz) {
     void *p = calloc(n, sz);
     if (!p) {
-        fprintf(stderr, "arsenal: out of memory\n");
+        fprintf(stderr, "beru: out of memory\n");
         exit(1);
     }
     return p;
@@ -93,7 +93,7 @@ static void *xcalloc(size_t n, size_t sz) {
 static void *xrealloc(void *ptr, size_t sz) {
     void *p = realloc(ptr, sz);
     if (!p) {
-        fprintf(stderr, "arsenal: out of memory\n");
+        fprintf(stderr, "beru: out of memory\n");
         exit(1);
     }
     return p;
@@ -2207,7 +2207,7 @@ static void check_block(Checker *c, Block *b) {
     pop_scope(c);
 }
 
-/* Only read and write references that escape become ArsGenRef. */
+/* Only read and write references that escape become BeruGenRef. */
 
 typedef struct EscapeBinding {
     const char *name;

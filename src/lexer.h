@@ -1,5 +1,5 @@
-#ifndef ARSENAL_LEXER_H
-#define ARSENAL_LEXER_H
+#ifndef BERU_LEXER_H
+#define BERU_LEXER_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -92,4 +92,4 @@ void lexer_init(Lexer *l, const char *src, size_t len);
 Token lexer_next(Lexer *l);
 const char *token_kind_name(TokenKind k);
 
-#endif /* ARSENAL_LEXER_H */
+#endif /* BERU_LEXER_H */

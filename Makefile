@@ -16,7 +16,7 @@ HEADERS := \
 	src/checker.h \
 	src/codegen.h
 
-BIN := arsenal
+BIN := beru
 
 .PHONY: all clean test sanitize fuzz random bench
 

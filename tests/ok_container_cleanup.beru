@@ -73,7 +73,7 @@ fn new_log(path: str) -> Log {
 }
 
 fn main() {
-    let path = "tests/.tmp/ars_container_cleanup.txt"
+    let path = "tests/.tmp/beru_container_cleanup.txt"
     if !write_file(path, "x") {
         say("failed")
     }
