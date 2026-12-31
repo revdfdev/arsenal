@@ -9,15 +9,15 @@ These tests cover each feature on its own. What is known to fail is listed in [B
 | Milestone | Scope | Verification |
 | :--- | :--- | :--- |
 | Plain reference keywords | `read` / `write` (replacing `view` / `mut`) | `make test` |
-| Generational slot pool | `ArsGenPool`, `ArsGenRef`, odd/even `uint64_t` generation parity, `static inline ars_gen_deref` | `tests/test_gen_pool.c` (basic, stale deref, stale-after-reuse, double-free) |
-| Escape analysis for `read`/`write` | Non-escaping params → raw pointers (`0.00 s` vs C `0.00 s` in 50M-iter bench); escaping refs → `ArsGenRef` (`0.02 s` vs C `0.00 s`) | `ok_borrow`, `ok_gen_ref`, `err_gen_stale`, ASan/LSan/UBSan |
+| Generational slot pool | `BeruGenPool`, `BeruGenRef`, odd/even `uint64_t` generation parity, `static inline beru_gen_deref` | `tests/test_gen_pool.c` (basic, stale deref, stale-after-reuse, double-free) |
+| Escape analysis for `read`/`write` | Non-escaping params → raw pointers (`0.00 s` vs C `0.00 s` in 50M-iter bench); escaping refs → `BeruGenRef` (`0.02 s` vs C `0.00 s`) | `ok_borrow`, `ok_gen_ref`, `err_gen_stale`, ASan/LSan/UBSan |
 | Bounds-checked `[]T` lists | `[]T()`, `.push`, `.len`, `xs[i]` read/write, move-zeroing for plain variables on transfer/reassign/`spawn` | `ok_list`, `ok_move_list`, `ok_gen_list_ref`, `err_list_oob`, ASan/LSan/UBSan |
 | Basic `str` ops | `s.len()`, `==`/`!=` content equality, `+` concat | `ok_str`, `ok_sec_fixes`, ASan/LSan/UBSan |
 | File I/O builtins | `read_file`, `write_file`, `append_file`, `file_exists`, `remove_file` | `ok_file_io`, `err_file_read_missing`, ASan/LSan/UBSan |
 | Error unions `T!` | `-> T!`, `fail(msg)`, mandatory `else err { ... }` ending in `return`, expression-level rejection of unhandled `T!` | `ok_error_union`, `err_unhandled_error`, `err_fail_outside_fallible`, `err_fallible_in_expr` |
 | Fallible `file` handles | `open_file(path, mode) -> file!`, `.read_line`, `.read_all`, `.write`, `.close` (auto-close on exit) | `ok_file_handle`, `err_file_write_immut`, ASan/LSan/UBSan |
 | `map[K]V` hash tables | Open addressing, per-map seeded hashes (`getrandom` / `/dev/urandom`), tombstone reuse, `.get -> V!` | `ok_map`, ASan/LSan/UBSan |
-| Directory compilation | `arsenal check/emit/build/run <dir>` compiles regular `*.ars` files sorted alphabetically (`lstat`, ignores symlinks) | `tests/pkg_basic` |
+| Directory compilation | `beru check/emit/build/run <dir>` compiles regular `*.beru` files sorted alphabetically (`lstat`, ignores symlinks) | `tests/pkg_basic` |
 | Moving owned values into structs | A list, map, file, socket, arena, or pipe moved into a struct literal is no longer freed by the original variable | `ok_struct_owns_list`, `ok_struct_owns_pipe`, ASan |
 | Struct cleanup | Values owned by a struct in a variable are freed at scope exit, early `return`, `continue`, and reassignment of the variable or a field | `ok_struct_cleanup`, `ok_struct_closes_files`, `ok_struct_into_container`, ASan/LSan, TSan |
 | Container cleanup | Structs in lists, maps, and pipes are freed with the container, on map replace and delete, and on send to a closed pipe; unused return values are freed | `ok_container_cleanup`, `ok_closed_pipe_struct`, ASan/LSan, TSan |
@@ -41,27 +41,30 @@ These tests cover each feature on its own. What is known to fail is listed in [B
 
 We know of no way to break the promise, except the limit in [BOUNDARIES.md](BOUNDARIES.md#known-breaks). What changed is in [CHANGELOG.md](CHANGELOG.md).
 
+## 0.2.1: Closing a File
+
+- Closing a file no longer stops a program for a failed write that `write` already reported.
+
 ## 0.3: References Checked at Compile Time
 
-- **First:** a saved or returned reference that may outlive its value is a compile error, not a run-time stop. The checker rejects what it cannot prove, even if that rejects some safe programs. No lifetime labels.
+- **First:** a saved or returned reference that may outlive its value is a compile error, not a run-time stop. The checker rejects what it cannot prove, even if that rejects some safe programs. No lifetime labels. The run-time check stays as a backup until an audit passes.
+- A variable or input that is never used, and code after `return`, `break` or `continue`, are compile errors.
+- Values inside text: `"age ${age}"`, with any expression inside `${ }`. Takes `int`, `bool` and `str`; a value that may be an error must be handled first; `\${` gives a plain `${`.
+- `void!`: a function that returns nothing but can fail. The call must handle it with `else err { }`.
+- `else err { }` may end in `break` or `continue`, not only `return`.
+- Tests that try to share memory between tasks, then an audit, before the promise says "no data races".
 - Decide what a value returned from `main` means. Today it is ignored, so `-> int` always exits with 0.
 - Fix the random tester's simulator, which expected an answer the program cannot give, and teach the tester pipes, tasks and saved references.
 - Run clang and the memory checker on every change, not only gcc.
 - Run a fresh audit after these changes, since the last one found bugs after every test had passed.
 
-## Alongside: The Compiler Answers the Agent
-
-An AI agent writing Arsenal reads one `skill.md` file, then learns the rest from `arsenal check`. The compiler's errors are the docs, so each one has to say what to write instead.
-
-- Write `skill.md`: the rules, the syntax, and the check, fix, run loop. A developer keeps it in the program's repo.
-- Give every checker error a "do this instead" part, the way calling `print` already says to use `say`. Today roughly 7 of about 99 do. Each message already has a test.
-- Measure it: give an agent only `skill.md` and the compiler, and count how many small programs it gets right on the first try. Publish the number, not the word "AI-native".
-- No new commands and no new syntax.
-
 ## 0.4: Small Programs
 
-- Write small programs in Arsenal, such as command-line tools and file processors, to find where the language is hard to use.
-- Close the gaps they hit first: `void!`, `else err { break / continue }`, kinds of error, reading a struct that owns something back from a map, a byte type, imports across folders.
+- `T?` for a value that may be `none`, as in Kotlin but with no `!!`: `user?.name`, `port ?: 8080`, `?: return`, `?.let { it }`, and smart casts after `if x != none`. A struct can hold its own kind as `next: Node?`.
+- `map.get` and `pipe.take` give `T?` instead of an error. This breaks code that uses `else err` on them.
+- Multiple return values: `-> (int, str)` and `let count, name = f()`.
+- Write small programs in BeRu, such as command-line tools and file processors, to find where the language is hard to use.
+- Close the gaps they hit first: kinds of error, reading a struct that owns something back from a map, a byte type, imports across folders.
 - Run coverage-guided fuzzing (AFL++ / libFuzzer) on the lexer, parser, and checker.
 - Run the suite on ARM Linux and macOS.
 
@@ -74,9 +77,9 @@ An AI agent writing Arsenal reads one `skill.md` file, then learns the rest from
 
 ## After 0.5
 
-- Write the compiler in Arsenal. The runtime stays in C.
+- Write the compiler in BeRu. The runtime stays in C.
 - Bigger programs, including the HTTP/1.1 server: string helpers (`starts_with`, `find`, `slice`), strict request parsing with size limits, and proof under load with the sanitizers.
-- Remaining file and network calls (seek, stat, directory listing, IPv6/DNS) and a standard library written in Arsenal.
+- Remaining file and network calls (seek, stat, directory listing, IPv6/DNS) and a standard library written in BeRu.
 - Generics, only if real programs show the same code repeated.
 
 ### Idea: Routines
@@ -90,6 +93,17 @@ Not started. It is built only if the HTTP server shows that threads are the limi
 - **Done when:** 10,000 waiting connections use a few threads, and the full suite is clean under ASan and TSan.
 
 A feature that weakens the promise does not go in, at any stage.
+
+## 0.9: The Compiler Answers the Agent (before 1.0)
+
+This comes with the compiler written in BeRu, not before.
+
+An AI agent writing BeRu reads one `skill.md` file, then learns the rest from `beru check`. The compiler's errors are the docs, so each one has to say what to write instead.
+
+- Write `skill.md`: the rules, the syntax, and the check, fix, run loop. A developer keeps it in the program's repo.
+- Give every checker error a "do this instead" part, the way calling `print` already says to use `say`. Today roughly 7 of about 99 do. Each message already has a test.
+- Measure it: give an agent only `skill.md` and the compiler, and count how many small programs it gets right on the first try. Publish the number, not the word "AI-native".
+- No new commands and no new syntax.
 
 ## Explicit Non-Goals (For Now)
 
