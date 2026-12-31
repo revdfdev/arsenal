@@ -619,7 +619,6 @@ static void emit_struct_helpers(Codegen *g) {
 }
 
 static void emit_pipe_helpers(Codegen *g) {
-    /* Emit static inline helpers for built-in types and structs. */
     fprintf(g->out,
         "static inline void ars_send_int(ArsPipe *p, ars_int v) { ars_pipe_send(p, &v); }\n"
         "static inline void ars_send_bool(ArsPipe *p, bool v) { ars_pipe_send(p, &v); }\n"

@@ -19,7 +19,7 @@
 #include <sys/random.h>
 #endif
 
-/* --- Running out of stack --- */
+/* Running out of stack */
 
 /* Calls inside each other use up the stack until one touches the guard page
  * below it. The system then sends SIGSEGV, which is handled on a small stack of
@@ -80,7 +80,7 @@ __attribute__((constructor)) static void ars_watch_main_stack(void) {
 }
 #endif
 
-/* --- Arena allocator --- */
+/* Arena allocator */
 
 #define ARS_DEFAULT_BLOCK_SIZE (64u * 1024u)
 
@@ -175,7 +175,7 @@ void ars_arena_free(ArsArena *a) {
     a->head = NULL;
 }
 
-/* --- Generational slot pool --- */
+/* Generational slot pool */
 
 #define ARS_DEFAULT_GEN_SLOTS 64u
 
@@ -292,7 +292,7 @@ void ars_gen_free(ArsGenPool *pool, ArsGenRef ref) {
     pthread_mutex_unlock(&g_gen_mu);
 }
 
-/* --- Bounds-checked dynamic list ([]T) --- */
+/* Bounds-checked dynamic list ([]T) */
 
 ArsList ars_list_new(size_t elem_size, size_t init_cap) {
     if (elem_size == 0) {
@@ -348,7 +348,7 @@ void ars_list_free(ArsList *l) {
     l->cap = 0;
 }
 
-/* --- Open-addressing hash map (map[K]V) --- */
+/* Open-addressing hash map (map[K]V) */
 
 static uint64_t ars_random_seed(void) {
     static uint64_t counter = 0;
@@ -620,7 +620,7 @@ void ars_map_free(ArsMap *m) {
     m->used = 0;
 }
 
-/* --- Thread-safe bounded pipe --- */
+/* Thread-safe bounded pipe */
 
 /* Tasks, see "Task spawning". Lock order: a pipe's lock, then this one. */
 static pthread_mutex_t g_tasks_mu = PTHREAD_MUTEX_INITIALIZER;
@@ -806,7 +806,7 @@ void ars_pipe_close(ArsPipe *p) {
     pthread_mutex_unlock(&p->mu);
 }
 
-/* --- Task spawning --- */
+/* Task spawning */
 
 /* Each task runs on its own thread. A thread that finishes its task waits for
  * the next one, so short tasks reuse a few threads. A task is only handed to a
@@ -909,7 +909,7 @@ void ars_runtime_join_all(void) {
     pthread_mutex_unlock(&g_tasks_mu);
 }
 
-/* --- String helpers --- */
+/* String helpers */
 
 _Thread_local ArsTemps ars_temps;
 
@@ -967,7 +967,7 @@ void ars_runtime_cleanup(void) {
     if (fflush(stdout) != 0 || ferror(stdout)) ars_fatal("could not write the program's output");
 }
 
-/* --- File I/O --- */
+/* File I/O */
 
 static ars_str ars_str_dup_c(const char *s) {
     return ars_str_concat("", s ? s : "unknown error");
@@ -1153,7 +1153,7 @@ bool ars_file_remove(ars_str path) {
     return remove(path) == 0;
 }
 
-/* --- TCP sockets (sock) --- */
+/* TCP sockets (sock) */
 
 #define ARS_SOCK_TIMEOUT_SECS 5
 
@@ -1326,7 +1326,7 @@ void ars_arith_panic(const char *msg) {
     ars_fatal(msg ? msg : "arithmetic error");
 }
 
-/* --- Built-in printing --- */
+/* Built-in printing */
 
 void ars_print_int(ars_int v) {
     ars_is_printing = 1;

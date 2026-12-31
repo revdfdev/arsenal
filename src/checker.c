@@ -442,7 +442,7 @@ static bool must_stay_in_task(const Checker *c, const TypeRef *t) {
     return type_contains(c, t, is_file_or_arena);
 }
 
-/* --- What references refer to. A set has one bool per variable. --- */
+/* What references refer to. A set has one bool per variable. */
 
 static bool *new_variable_set(const Checker *c) {
     return xcalloc(c->var_count + 1, sizeof(bool));
@@ -2207,7 +2207,7 @@ static void check_block(Checker *c, Block *b) {
     pop_scope(c);
 }
 
-/* --- Escape analysis: promote only escaping read/write refs to ArsGenRef --- */
+/* Only read and write references that escape become ArsGenRef. */
 
 typedef struct EscapeBinding {
     const char *name;
@@ -2496,7 +2496,7 @@ bool check_program(Program *prog, CheckError *err) {
     c.prog = prog;
     c.err = err;
 
-    /* 1. Validate structs (read/write fields become generational refs) */
+    /* A read or write field is stored as a generational reference. */
     for (size_t i = 0; i < prog->struct_count && !err->has_error; i++) {
         StructDecl *sd = prog->structs[i];
         c.file = sd->file;
@@ -2528,7 +2528,7 @@ bool check_program(Program *prog, CheckError *err) {
         }
     }
 
-    /* 1b. Reject by-value recursive struct cycles (read/write ref cycles are allowed). */
+    /* A struct may hold itself through read or write, never by value. */
     if (prog->struct_count > 0) {
         unsigned char *state = xcalloc(prog->struct_count, 1);
         StructDecl **ordered = xcalloc(prog->struct_count, sizeof(StructDecl *));
@@ -2550,7 +2550,7 @@ bool check_program(Program *prog, CheckError *err) {
         free(ordered);
     }
 
-    /* 2. Validate function signatures (returned borrows become generational refs) */
+    /* A returned read or write is a generational reference. */
     for (size_t i = 0; i < prog->fn_count && !err->has_error; i++) {
         FnDecl *fn = prog->fns[i];
         c.file = fn->file;
@@ -2589,10 +2589,8 @@ bool check_program(Program *prog, CheckError *err) {
         }
     }
 
-    /* 3. Promote only escaping read/write refs to ArsGenRef */
     mark_escaping_borrows(prog);
 
-    /* 4. Type & borrow check function bodies */
     for (size_t i = 0; i < prog->fn_count && !err->has_error; i++) {
         FnDecl *fn = prog->fns[i];
         c.cur_fn = fn;

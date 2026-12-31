@@ -10,7 +10,7 @@
 typedef int64_t ars_int;
 typedef const char *ars_str;
 
-/* --- Arena allocator --- */
+/* Arena allocator */
 typedef struct ArsArenaBlock ArsArenaBlock;
 
 typedef struct ArsArena {
@@ -28,7 +28,7 @@ static inline ArsArena ars_arena_move(ArsArena *a) {
     return out;
 }
 
-/* --- Generational slot pool --- */
+/* Generational slot pool */
 typedef struct ArsGenSlot {
     /* 0 = unused, odd = alive, even = freed. Atomic because a stale reference
      * may check it while another thread reuses the slot. */
@@ -68,7 +68,7 @@ static inline void *ars_gen_deref(ArsGenRef ref) {
 /* Frees what one container element owns. NULL when elements own nothing. */
 typedef void (*ars_drop_fn)(void *elem);
 
-/* --- Bounds-checked dynamic list ([]T) --- */
+/* Bounds-checked dynamic list ([]T) */
 typedef struct ArsList {
     unsigned char *data;
     size_t len;
@@ -106,7 +106,7 @@ static inline ArsList ars_list_move(ArsList *l) {
     return out;
 }
 
-/* --- Open-addressing hash map (map[K]V) --- */
+/* Open-addressing hash map (map[K]V) */
 enum {
     ARS_KEY_INT = 0,
     ARS_KEY_STR = 1
@@ -156,7 +156,7 @@ static inline ArsMap ars_map_move(ArsMap *m) {
     return out;
 }
 
-/* --- Thread-safe bounded pipe --- */
+/* Thread-safe bounded pipe */
 typedef struct ArsPipe ArsPipe;
 
 ArsPipe *ars_pipe_new(size_t elem_size, size_t capacity);
@@ -167,7 +167,7 @@ void ars_pipe_send(ArsPipe *p, const void *elem);
 bool ars_pipe_take(ArsPipe *p, void *out_elem);
 void ars_pipe_close(ArsPipe *p);
 
-/* --- Task spawning (joined automatically on exit) --- */
+/* Task spawning (joined automatically on exit) */
 typedef void (*ars_task_fn)(void *arg);
 void *ars_task_inputs(size_t size);
 void ars_spawn(ars_task_fn fn, void *arg);
@@ -176,7 +176,7 @@ void ars_runtime_cleanup(void);
 size_t ars_size(ars_int size);
 void ars_main_failed(ars_str message);
 
-/* --- Strings ---
+/* Strings
  * The byte before the text says what kind of string it is. Text written in the
  * program is never freed. A string made while running counts its users and is
  * freed with the last one.
@@ -262,7 +262,7 @@ ars_int ars_str_len(ars_str s);
 bool ars_str_eq(ars_str a, ars_str b);
 ars_str ars_str_concat(ars_str a, ars_str b);
 
-/* --- File I/O --- */
+/* File I/O */
 typedef struct ArsFile {
     void *fp; /* FILE *, NULL when closed or moved */
 } ArsFile;
@@ -301,7 +301,7 @@ bool ars_file_append(ars_str path, ars_str text);
 bool ars_file_exists(ars_str path);
 bool ars_file_remove(ars_str path);
 
-/* --- TCP sockets (sock) --- */
+/* TCP sockets (sock) */
 typedef struct ArsSock {
     int fd; /* -1 when closed or moved */
 } ArsSock;
@@ -327,7 +327,7 @@ static inline ArsSock ars_sock_move(ArsSock *s) {
     return out;
 }
 
-/* --- Checked integer division / modulo --- */
+/* Checked integer division / modulo */
 _Noreturn void ars_arith_panic(const char *msg);
 
 #define ARS_TOO_BIG "number too big: the result does not fit in an int"
@@ -362,7 +362,7 @@ static inline ars_int ars_mod(ars_int a, ars_int b) {
     return a % b;
 }
 
-/* --- Built-in printing --- */
+/* Built-in printing */
 void ars_print_int(ars_int v);
 void ars_print_bool(bool v);
 void ars_print_str(ars_str v);
