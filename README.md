@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
+  <img alt="BeRu: Strong foundations. Safe software." src="assets/banner.svg">
+</picture>
+
 # Arsenal (`.ars`)
 
 Arsenal is an experimental, statically typed systems programming language and compiler that targets ISO C11 (`v0.2` prototype).
