@@ -1,6 +1,6 @@
 # Security Model & Open Concerns
 
-`arsenal` is an experimental `v0.1` language. This document records what has been audited and hardened, and what remains open. Do not deploy untrusted-facing services built with `v0.1` until the open concerns below are resolved.
+`arsenal` is an experimental `v0.2` language. This document records what has been audited and hardened, and what remains open. Do not deploy untrusted-facing services built with Arsenal until the open concerns below are resolved.
 
 ## Hardening Currently In Place
 
@@ -36,7 +36,7 @@
 - `make sanitize` runs the compiler on every test program, and every working program it builds, under **ASan + LSan + UBSan**. Programs that start tasks also run under **TSan**. `ok_nested_loops` is left out and long loops are shortened, because they are slow there.
 - `make fuzz` feeds scrambled test programs and random bytes to an ASan + UBSan build of the compiler. It fails if the compiler crashes or hangs, or accepts a program that is not valid C.
 
-All three passed on 2026-12-29.
+All three passed in a fresh copy on 2026-12-31.
 
 ## Known Open Concerns
 

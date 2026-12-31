@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: early `v0.1` prototype. Not a release plan or commitment.
+Status: early `v0.2` prototype. Not a release plan or commitment.
 
 ## Implemented
 
@@ -37,29 +37,49 @@ These tests cover each feature on its own. What is known to fail is listed in [B
 | Thread reuse | A finished thread takes the next `spawn`; at most 64 wait idle, the rest exit | `ok_many_tasks`, `ok_threads_save_refs`, ASan, TSan |
 | Secure TCP sockets (`sock`) | `tcp_listen`, `tcp_connect`, `.accept` (5s timeouts), `.read(1..65536)`, `.write` (`MSG_NOSIGNAL`), `.close` | `ok_tcp`, ASan/LSan/UBSan, TSan |
 
-## 1. Now: Keep the Promise
+## 0.2: The Promise, Kept (released 2026-12-31)
 
-> If an Arsenal program compiles, Arsenal is meant to make sure it never uses freed or out-of-bounds memory, and that mistakes are caught by the compiler or stop the program with a clear error. A program that breaks this is a bug in Arsenal, fixed before anything else.
+We know of no way to break the promise, except the limit in [BOUNDARIES.md](BOUNDARIES.md#known-breaks). What changed is in [CHANGELOG.md](CHANGELOG.md).
 
-- Fix the known cases in [BOUNDARIES.md](BOUNDARIES.md).
-- Teach the random program tester pipes, tasks and saved references: most of the bugs the audit found were there, and the tester cannot write them yet.
-- Give every error message a test, and run clang and the memory checker on every change, not only gcc.
-- Run a fresh audit after the fixes, since the last one found bugs after every test had passed.
+## 0.3: References Checked at Compile Time
 
-**Done when:** every case under "Known Breaks" in [BOUNDARIES.md](BOUNDARIES.md), except the limits listed there, is a passing test, and `make sanitize` passes.
+- **First:** a saved or returned reference that may outlive its value is a compile error, not a run-time stop. The checker rejects what it cannot prove, even if that rejects some safe programs. No lifetime labels.
+- Decide what a value returned from `main` means. Today it is ignored, so `-> int` always exits with 0.
+- Fix the random tester's simulator, which expected an answer the program cannot give, and teach the tester pipes, tasks and saved references.
+- Run clang and the memory checker on every change, not only gcc.
+- Run a fresh audit after these changes, since the last one found bugs after every test had passed.
 
-## 2. Next: Keep It in Long-Running Programs
+## Alongside: The Compiler Answers the Agent
 
-- **First:** move checks from run time to compile time where the compiler can prove them. Saved references and `defer` that outlive a move are done. The run-time check stays for the rest.
-- Run coverage-guided fuzzing (AFL++ / libFuzzer) on `lexer.c`, `parser.c`, and `checker.c`; `make fuzz` only changes programs at random.
+An AI agent writing Arsenal reads one `skill.md` file, then learns the rest from `arsenal check`. The compiler's errors are the docs, so each one has to say what to write instead.
 
-## 3. Then: Prove It with an HTTP/1.1 Server
+- Write `skill.md`: the rules, the syntax, and the check, fix, run loop. A developer keeps it in the program's repo.
+- Give every checker error a "do this instead" part, the way calling `print` already says to use `say`. Today roughly 7 of about 99 do. Each message already has a test.
+- Measure it: give an agent only `skill.md` and the compiler, and count how many small programs it gets right on the first try. Publish the number, not the word "AI-native".
+- No new commands and no new syntax.
 
-- Add the string helpers it needs: `starts_with`, `find`, `slice` (bounds-clamped).
-- Build `examples/http_server/` (multi-file `.ars` directory project) with strict request validation, size caps, security headers, and end-to-end `curl` verification.
-- Run it under sustained load with sanitizers and show that memory and thread use stay flat.
+## 0.4: Small Programs
 
-## 4. Idea: Routines
+- Write small programs in Arsenal, such as command-line tools and file processors, to find where the language is hard to use.
+- Close the gaps they hit first: `void!`, `else err { break / continue }`, kinds of error, reading a struct that owns something back from a map, a byte type, imports across folders.
+- Run coverage-guided fuzzing (AFL++ / libFuzzer) on the lexer, parser, and checker.
+- Run the suite on ARM Linux and macOS.
+
+## 0.5: Out of the Prototype Stage
+
+**Done when:**
+- No memory-safety check is left to run time, and the known breaks list only stated limits.
+- Someone outside the project has audited it.
+- The syntax holds still between releases, and every release has a changelog entry with what may break.
+
+## After 0.5
+
+- Write the compiler in Arsenal. The runtime stays in C.
+- Bigger programs, including the HTTP/1.1 server: string helpers (`starts_with`, `find`, `slice`), strict request parsing with size limits, and proof under load with the sanitizers.
+- Remaining file and network calls (seek, stat, directory listing, IPv6/DNS) and a standard library written in Arsenal.
+- Generics, only if real programs show the same code repeated.
+
+### Idea: Routines
 
 Not started. It is built only if the HTTP server shows that threads are the limit.
 
@@ -68,15 +88,6 @@ Not started. It is built only if the HTTP server shows that threads are the limi
 - **Stacks:** Go moves a stack to grow it. Generated C cannot do that safely, so each task needs a fixed stack with a guard page, and overflow must stop the program with a clear error.
 - **Open questions:** the stack size, file calls that block a thread, tasks that never wait, and running under ASan and TSan.
 - **Done when:** 10,000 waiting connections use a few threads, and the full suite is clean under ASan and TSan.
-
-## Not Until the First Three Are Done
-
-- Cross-folder package imports and visibility rules.
-- Remaining OS file/network operations (seek, stat, directory listing, IPv6/DNS).
-- `void!` error unions and `else err { break / continue }` inside loops.
-- Byte-buffer type for binary I/O.
-- Standard library written in `.ars`.
-- Generics (only if real `.ars` programs show concrete duplication).
 
 A feature that weakens the promise does not go in, at any stage.
 
@@ -87,4 +98,4 @@ A feature that weakens the promise does not go in, at any stage.
 - Rust-style `<'a>` lifetime annotations.
 - Algebraic effects or multiple dispatch.
 - General refcounting (`share` / `Arc`) or implicit deep cloning (`copy`).
-- Calling `v0.1` production-ready.
+- Calling anything before `0.5` production-ready.

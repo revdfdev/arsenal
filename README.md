@@ -1,6 +1,6 @@
 # Arsenal (`.ars`)
 
-Arsenal is an experimental, statically typed systems programming language and compiler that targets ISO C11 (`v0.1` prototype).
+Arsenal is an experimental, statically typed systems programming language and compiler that targets ISO C11 (`v0.2` prototype).
 
 ## The Promise
 
@@ -8,9 +8,44 @@ Arsenal is an experimental, statically typed systems programming language and co
 >
 > A program that breaks this is a bug in Arsenal, and fixing it comes before anything else. Every known case is listed in [BOUNDARIES.md](BOUNDARIES.md#known-breaks), and every fix comes with a test so the same break cannot come back.
 
-> **Status:** Active `v0.1` prototype — not a release, announcement, or production-ready language. Semantics, runtime internals, and APIs are incomplete and subject to change.
+> **Status:** `v0.2` prototype. Not production-ready. Semantics, runtime internals, and APIs are incomplete and subject to change.
 
-## How It Works
+## Why Another Language
+
+I am a fan of both Rust and Go. I like the simplicity of Go but hate the garbage collector. I love that Rust has no garbage collector but hate its syntax. Arsenal is my attempt at both: Go's simplicity, Rust's memory safety without a garbage collector, and none of the lifetime labels.
+
+## What We Want
+
+Three goals, under the promise, in this order:
+
+1. **Safe:** memory mistakes are caught by the compiler, or stop the program with a clear error. Not up for trade.
+2. **Easy:** few keywords, one way to do each thing, plain-English errors. Not up for trade either; where it clashes with safe, safe wins.
+3. **Fast:** last. Matching Rust is enough.
+
+## What We Do Not Claim
+
+- **Not faster than C or Rust.** Arsenal turns into C, and gcc or clang turn that into machine code. Its speed is theirs minus the cost of its checks, as the table below shows.
+- **Not a replacement** for Rust, C, Zig, or Go.
+- **Not for production** before `0.5`, the release meant to leave the prototype stage.
+- **Not checked by anyone else yet.** Every test and audit so far is our own.
+
+## How the Compiler Works
+
+```mermaid
+flowchart LR
+    A[".ars files"] --> L["lexer"] --> P["parser"] --> C["checker"] --> G["C generator"] --> S["C11 source"]
+    S --> CC["gcc / clang -O3"] --> B["program"]
+    R["runtime"] --> CC
+```
+
+- **Lexer** ([src/lexer.c](src/lexer.c)) splits the text into words, 26 of them keywords.
+- **Parser** ([src/parser.c](src/parser.c)) builds the program's tree ([src/ast.h](src/ast.h)).
+- **Checker** ([src/checker.c](src/checker.c)) decides what is allowed: types, moves, borrows, error handling, and what may cross threads. It also finds which references outlive their function and need a run-time check.
+- **C generator** ([src/codegen.c](src/codegen.c)) writes readable ISO C11.
+- **gcc or clang** compile that C with `-O3`; all the optimizing happens here. [src/main.c](src/main.c) runs it and links the result with the runtime.
+- **Runtime** ([runtime/arsenal_rt.c](runtime/arsenal_rt.c)) holds lists, maps, pipes, tasks, strings, files and sockets, and the checks that happen while the program runs.
+
+## The Memory Model
 
 - **Ownership:** `let` (immutable) and `var` (mutable) bindings own their values. `struct`, `arena`, `[]T`, `map[K]V`, `file`, and `sock` move on transfer.
 - **References:** `read` and `write` parameters that do not escape become raw C pointers. References that are stored or returned carry a generation number (`ArsGenRef`) that is checked at runtime.
@@ -18,8 +53,6 @@ Arsenal is an experimental, statically typed systems programming language and co
 - **Errors:** fallible functions return `T!`, and callers must handle the error with `else err { ... }` ending in `return`.
 - **Concurrency:** `spawn` runs a function on its own OS thread, reusing finished threads, and `pipe(T)` is a bounded channel. `read`/`write` references cannot cross threads.
 - **Output:** the compiler emits readable ISO C11 and builds it with the host C compiler, linked against a small POSIX-threads runtime.
-
-Arsenal does not claim to replace Rust, C, Zig, or Go.
 
 ## Progress
 
@@ -45,16 +78,7 @@ Arsenal does not claim to replace Rust, C, Zig, or Go.
 - [ROADMAP.md](ROADMAP.md) — what comes first, what waits, and explicit non-goals.
 - [BOUNDARIES.md](BOUNDARIES.md) — the promise, its known breaks, frozen syntax, and compile-time vs runtime checks.
 - [SECURITY.md](SECURITY.md) — compiler/runtime hardening flags, sanitizer verification status, and known open concerns.
-
-### Compiler & Runtime Source
-
-- Driver & directory compilation: [src/main.c](src/main.c)
-- Tokenizer (26 keywords): [src/lexer.h](src/lexer.h), [src/lexer.c](src/lexer.c)
-- AST & type definitions: [src/ast.h](src/ast.h)
-- Recursive-descent parser (nesting cap 256): [src/parser.c](src/parser.c)
-- Type, ownership, borrow, escape, error-union, and concurrency checker: [src/checker.c](src/checker.c)
-- ISO C11 code generator: [src/codegen.c](src/codegen.c)
-- C11 runtime (`arena`, generational slot pool, `[]T`, `map[K]V`, `pipe`, `spawn`, `str`, `file`, `sock`, checked arithmetic): [runtime/arsenal_rt.h](runtime/arsenal_rt.h), [runtime/arsenal_rt.c](runtime/arsenal_rt.c)
+- [CHANGELOG.md](CHANGELOG.md) — what each release changed, and what may break your code.
 
 ## Prerequisites, Build & Test
 
@@ -157,7 +181,7 @@ Passing a directory compiles all regular `*.ars` files inside it (sorted alphabe
 
 ## Current Limitations
 
-Known gaps in `v0.1` (full details in [BOUNDARIES.md](BOUNDARIES.md) and [SECURITY.md](SECURITY.md)):
+Known gaps in `v0.2` (full details in [BOUNDARIES.md](BOUNDARIES.md) and [SECURITY.md](SECURITY.md)):
 - Every task that is running or waiting holds an OS thread, so tens of thousands at once are not practical.
 - No cross-folder `import` system, generics, TLS, IPv6/DNS, or byte-buffer type yet.
-- Tested on Linux x86-64 only; not recommended for untrusted-facing services in `v0.1`.
+- Tested on Linux x86-64 only; not recommended for untrusted-facing services before `0.5`.
