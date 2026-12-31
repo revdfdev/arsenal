@@ -28,7 +28,7 @@
 - **Hash-flooding resistance (`CWE-407`, `CWE-338`):** `BeruMap` seeds hashes per map with a 64-bit random seed from Linux `getrandom()` (falling back to `/dev/urandom`).
 - **Arithmetic (`CWE-369`, `CWE-190`):** `beru_add`, `beru_sub`, `beru_mul`, `beru_div`, and `beru_mod` stop the program on division by `0` and on any result that does not fit; allocators guard `SIZE_MAX` and multiplication overflow.
 - **Sockets (`CWE-400`):** 5s `SO_RCVTIMEO`/`SO_SNDTIMEO`, `sock.read` capped at `1..65536` bytes, `sock.write` loops on short writes with `MSG_NOSIGNAL`.
-- **Files:** `open_file` strictly allows only `"r"`, `"w"`, or `"a"`; `file.write` requires mutable `var`/`write`; `write_file` and `append_file` check both `fwrite` count and `fclose`, and closing a handle whose text could not all be written stops the program.
+- **Files:** `open_file` strictly allows only `"r"`, `"w"`, or `"a"`; `file.write` requires mutable `var`/`write`; `write_file` and `append_file` check both `fwrite` count and `fclose`, and closing a handle whose text could not all be written stops the program, unless `write` already returned `false` for it.
 
 ## Verification Status
 

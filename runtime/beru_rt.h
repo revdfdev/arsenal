@@ -266,6 +266,7 @@ beru_str beru_int_text(beru_int value);
 /* File I/O */
 typedef struct BeruFile {
     void *fp; /* FILE *, NULL when closed or moved */
+    bool write_failed; /* a write returned false, so the program knows text was lost */
 } BeruFile;
 
 typedef struct BeruResStr {

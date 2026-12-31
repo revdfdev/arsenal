@@ -59,7 +59,7 @@ Programs that compile and break the promise. When a fix lands, its line goes.
 - **Stuck programs:** when every task waits on a pipe, nothing can wake them, and the program stops with `stuck: every task is waiting on a pipe, and none can go on`.
 - **Bounds checking:** `[]T` indexing checks `idx < 0 || (size_t)idx >= len` and panics on out-of-bounds.
 - **Arithmetic safety:** `/` and `%` check for a divisor of `0`, and every operator, unary `-` included, stops the program with `number too big` when the result does not fit in an `int`.
-- **File writes:** written text is buffered, so `file.write` can return `true` before the text reaches the disk. If any of it could not be written, closing the file, by `close()` or at scope exit, stops the program with `could not write everything to a file`.
+- **File writes:** written text is buffered, so `file.write` can return `true` before the text reaches the disk. If any of it could not be written, closing the file, by `close()` or at scope exit, stops the program with `could not write everything to a file`. Once `write` has returned `false`, the program knows: every later `write` on that file also returns `false`, and closing it does not stop the program.
 - **Socket safety:** ports validated `1..65535`; accepted/connected sockets have 5s `SO_RCVTIMEO`/`SO_SNDTIMEO`; `sock.read` caps `max_bytes` to `1..65536`; `sock.write` loops on short writes and passes `MSG_NOSIGNAL`.
 - **String memory:** each string made while running counts its users and is freed with the last one. Strings a statement makes and does not store are freed when that statement ends.
 - **Map safety:** open-addressing maps use a per-map 64-bit random seed (`getrandom()` on Linux, `/dev/urandom` fallback) and overflow-guarded resizing.

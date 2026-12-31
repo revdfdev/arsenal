@@ -1,0 +1,19 @@
+// A failed write that the program was told about does not stop it at close.
+fn main() {
+    var log = open_file("/dev/full", "w") else err {
+        say(err)
+        return
+    }
+    var big = "x"
+    var i = 0
+    while i < 14 {
+        big = big + big
+        i = i + 1
+    }
+    if !log.write(big) {
+        say("disk full, handled")
+    }
+    say(log.write("more"))
+    log.close()
+    say("still running")
+}

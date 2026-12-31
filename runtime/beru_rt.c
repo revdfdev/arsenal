@@ -1101,23 +1101,27 @@ BeruResStr beru_file_read_all(BeruFile *f) {
 }
 
 bool beru_file_write_handle(BeruFile *f, beru_str text) {
-    if (!f || !f->fp) return false;
+    if (!f || !f->fp || f->write_failed) return false;
     if (!text) text = "";
     size_t n = strlen(text);
     if (n == 0) return true;
-    return fwrite(text, 1, n, (FILE *)f->fp) == n;
+    if (fwrite(text, 1, n, (FILE *)f->fp) == n) return true;
+    f->write_failed = true;
+    return false;
 }
 
 void beru_file_close(BeruFile *f) {
     if (!f || !f->fp) return;
     FILE *fp = (FILE *)f->fp;
+    bool reported = f->write_failed;
     f->fp = NULL;
+    f->write_failed = false;
     /* A failed read was reported by the read itself; only lost text matters here. */
     bool can_write = (fcntl(fileno(fp), F_GETFL) & O_ACCMODE) != O_RDONLY;
     bool failed = ferror(fp) != 0;
     if (fclose(fp) != 0) failed = true;
     /* Written text is buffered, so a full disk may only show now. */
-    if (can_write && failed) beru_fatal("could not write everything to a file");
+    if (can_write && failed && !reported) beru_fatal("could not write everything to a file");
 }
 
 beru_str beru_file_read(beru_str path) {

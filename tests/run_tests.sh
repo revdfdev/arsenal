@@ -422,6 +422,7 @@ expect_run_err tests/err_endless_recursion_in_task.beru "before"
 if [ -e /dev/full ]; then
     expect_run_err tests/err_lost_file_write.beru "could not write everything to a file"
     expect_run_err tests/err_lost_file_write_at_end.beru "could not write everything to a file"
+    expect_run tests/ok_reported_write_failure.beru $'disk full, handled\nfalse\nstill running'
 fi
 expect_run_err tests/err_list_oob.beru "index out of bounds"
 expect_run_err tests/err_file_read_missing.beru "read_file: failed to open file"
