@@ -1,6 +1,6 @@
 # BeRu graphics
 
-An ant seen from above, carrying a block in its jaws: small, but it holds up many times its size.
+A violet ant seen from above, carrying a block in its jaws: small, but it holds up many times its size. Violet for Beru, the shadow soldier.
 
 | File | Use |
 |---|---|
@@ -10,8 +10,8 @@ An ant seen from above, carrying a block in its jaws: small, but it holds up man
 
 | Color | Light | Dark |
 |---|---|---|
-| Ink | `#1F2328` | `#E6EDF3` |
-| Block (violet) | `#6B3FD8` | `#9B7BF0` |
+| Ant (violet) | `#6B3FD8` | `#9B7BF0` |
+| Text and block | `#1F2328` | `#E6EDF3` |
 | Tagline | `#57606A` | `#9198A1` |
 | Banner background | `#F6F8FA` | `#0D1117` |
 
