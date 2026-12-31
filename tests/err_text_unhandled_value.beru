@@ -1,0 +1,10 @@
+fn half(n: int) -> int! {
+    if n % 2 == 1 {
+        return fail("odd")
+    }
+    return n / 2
+}
+
+fn main() {
+    say("${half(3)}")
+}

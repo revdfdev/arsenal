@@ -961,6 +961,12 @@ beru_str beru_str_concat(beru_str a, beru_str b) {
     return beru_str_finish(node, la + lb);
 }
 
+beru_str beru_int_text(beru_int value) {
+    char text[24];
+    snprintf(text, sizeof(text), "%lld", (long long)value);
+    return beru_str_concat("", text);
+}
+
 void beru_runtime_cleanup(void) {
     beru_temps_free();
     /* Printed text is buffered, so a full disk may only show now. */

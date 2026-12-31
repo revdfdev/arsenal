@@ -1,0 +1,9 @@
+fn main() {
+    var i = 0
+    var last = ""
+    while i < 300000 {
+        last = "round ${i} of ${300000}"
+        i = i + 1
+    }
+    say(last)
+}

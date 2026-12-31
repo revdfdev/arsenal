@@ -259,9 +259,9 @@ static bool is_valid_escape(const char *text, const char *end) {
     return count == needed && value >= 0xa0 && value <= 0x10ffff && (value < 0xd800 || value > 0xdfff);
 }
 
-static bool check_escapes(Parser *p, Token t) {
-    const char *end = t.start + t.len - 1; /* the closing quote */
-    for (const char *text = t.start + 1; text < end; text++) {
+/* Checks the escapes in one plain part of a text. */
+static bool check_escapes(Parser *p, Token t, const char *text, const char *end) {
+    for (; text < end; text++) {
         if (*text != '\\') continue;
         text++;
         if (!is_valid_escape(text, end)) {
@@ -274,6 +274,81 @@ static bool check_escapes(Parser *p, Token t) {
         }
     }
     return true;
+}
+
+static Expr *make_bin(Parser *p, BinOp op, Expr *l, Expr *r, int line, int col);
+
+/* A plain part of a text, or NULL when it is empty or has a bad escape. */
+static Expr *text_part(Parser *p, Token t, const char *from, const char *to) {
+    if (!check_escapes(p, t, from, to) || from == to) return NULL;
+    Expr *e = new_expr(EXPR_STR, t.line, t.col);
+    e->as.str_val.ptr = from;
+    e->as.str_val.len = (size_t)(to - from);
+    return e;
+}
+
+static Expr *join_text(Parser *p, Token t, Expr *text, Expr *part) {
+    if (!part) return text;
+    if (!text) return part;
+    return make_bin(p, BIN_ADD, text, part, t.line, t.col);
+}
+
+/* Parses the '${ }' that starts at 'value' and gives its value as text.
+ * 'value' moves to the closing '}'. */
+static Expr *parse_text_value(Parser *p, Token t, const char **value, const char *end) {
+    const char *code = *value + 2;
+    int col = t.col + (int)(*value - t.start);
+    Parser inner = { .err = p->err, .struct_lit_allowed = true, .depth = p->depth, .prefixes = p->prefixes };
+    lexer_init(&inner.lex, code, (size_t)(end - code));
+    inner.lex.line = t.line;
+    inner.lex.col = col + 2;
+    inner.cur = lexer_next(&inner.lex);
+    inner.next = lexer_next(&inner.lex);
+    check_comment_closed(&inner);
+    if (inner.cur.kind == TOK_RBRACE) {
+        fail_at(p, t.line, col, "empty '${}' in text");
+        return NULL;
+    }
+    Expr *operand = parse_expr(&inner);
+    if (p->err->has_error) return NULL;
+    if (inner.cur.kind != TOK_RBRACE) {
+        fail_at(p, inner.cur.line, inner.cur.col, "expected '}' after the value in text, got '%.*s'",
+                (int)inner.cur.len, inner.cur.start);
+        return NULL;
+    }
+    *value = inner.cur.start;
+    Expr *e = new_expr(EXPR_UNARY, t.line, col);
+    e->as.unary.op = UN_TEXT;
+    e->as.unary.operand = operand;
+    add_part(p, e, operand);
+    return e;
+}
+
+/* Text with values in it, "age ${age}", becomes its parts joined with '+'. */
+static Expr *parse_text(Parser *p, Token t) {
+    const char *end = t.start + t.len - 1; /* the closing quote */
+    const char *part = t.start + 1;
+    Expr *text = NULL;
+    for (const char *at = part; at < end && !p->err->has_error; at++) {
+        if (*at == '\\' && at[1] == '$') {
+            /* '\$' is a plain '$', so the next part starts at the '$'. */
+            text = join_text(p, t, text, text_part(p, t, part, at));
+            part = ++at;
+        } else if (*at == '\\') {
+            at++;
+        } else if (*at == '$' && at[1] == '{') {
+            text = join_text(p, t, text, text_part(p, t, part, at));
+            text = join_text(p, t, text, parse_text_value(p, t, &at, end));
+            part = at + 1;
+        }
+    }
+    if (!p->err->has_error) text = join_text(p, t, text, text_part(p, t, part, end));
+    if (p->err->has_error) return NULL;
+    if (!text) {
+        text = new_expr(EXPR_STR, t.line, t.col);
+        text->as.str_val.ptr = part;
+    }
+    return text;
 }
 
 static Expr *parse_primary(Parser *p) {
@@ -337,14 +412,7 @@ static Expr *parse_primary(Parser *p) {
         return e;
     }
 
-    if (match(p, TOK_STRING)) {
-        if (!check_escapes(p, t)) return NULL;
-        Expr *e = new_expr(EXPR_STR, t.line, t.col);
-        /* store raw inner slice (quotes stripped) */
-        e->as.str_val.ptr = t.start + 1;
-        e->as.str_val.len = t.len >= 2 ? t.len - 2 : 0;
-        return e;
-    }
+    if (match(p, TOK_STRING)) return parse_text(p, t);
 
     if (match(p, TOK_ARENA)) {
         expect(p, TOK_LPAREN, "'('");

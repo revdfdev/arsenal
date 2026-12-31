@@ -182,11 +182,13 @@ expect_run tests/ok_declarations.beru $'7\nd!\n1\ntrue\nd!\n1\n1\n4\n10\n-922337
 expect_run tests/ok_read_field.beru $'1\nab\n7\n7\n2\nchanged!\n1\n6\n2\n2\n2\n5\n2\n3\ntrue\nword'
 expect_run_limited tests/ok_results_stay_small.beru 2400000 40000
 expect_run_limited tests/ok_unused_results_stay_small.beru $'20000\n5000' 8000000
+expect_run_limited tests/ok_text_values_stay_small.beru 'round 299999 of 300000' 40000
 expect_run tests/ok_handle_references.beru $'true\nline\ntrue'
 expect_run tests/ok_error_union.beru $'5\ndivide by zero\n5'
 expect_run tests/ok_failed_read_closes.beru $'read error\nclosed'
 expect_run tests/ok_zero_byte_input.beru $'before\ninput has a zero byte, which text cannot hold\nafter\ninput has a zero byte, which text cannot hold'
 expect_run tests/ok_number_limits.beru $'9223372036854775807\n-9223372036854775808\n-1\n-9223372036854775808\n9223372030926249001\n9223372036854775807\nleft\nright\nlast\n14'
+expect_run tests/ok_text_values.beru $'age 30\nann is 30 years\ntrue false\nbob 41\n61\ninside\na30b\n-9223372036854775808\n7\ncost ${age} and $5 and 30\n30\nann is 30'
 : > tests/.tmp/unreadable.txt
 chmod 000 tests/.tmp/unreadable.txt
 expect_run tests/ok_file_exists.beru $'true\ntrue\nfalse'
@@ -329,6 +331,14 @@ expect_err tests/err_zero_in_text.beru "text cannot contain a zero byte ('\\0')"
 expect_err tests/err_hex_zero_in_text.beru "text cannot contain a zero byte ('\\x')"
 expect_err tests/err_bad_hex_escape.beru "invalid escape '\\x' in text"
 expect_err tests/err_bad_unicode_escape.beru "invalid escape '\\u' in text"
+expect_err tests/err_text_empty_value.beru "2:12: parse error: empty '\${}' in text"
+expect_err tests/err_text_two_values.beru "expected '}' after the value in text, got 'b'"
+expect_err tests/err_text_list_value.beru "only 'int', 'bool' and 'str' can go inside text"
+expect_err tests/err_text_nothing_value.beru "only 'int', 'bool' and 'str' can go inside text"
+expect_err tests/err_text_unhandled_value.beru "fallible value must be handled with 'else' before use"
+expect_err tests/err_text_moved_value.beru "use of moved variable 'names'"
+expect_err tests/err_text_value_position.beru "2:14: error: undefined variable 'missing'"
+expect_err tests/err_text_bad_escape_before_value.beru "invalid escape '\\q' in text"
 expect_err tests/err_unhandled_method.beru "fallible value must be handled with 'else' before use"
 expect_err tests/err_unhandled_element.beru "fallible value must be handled with 'else' before use"
 expect_err tests/err_unhandled_if.beru "fallible value must be handled with 'else' before use"

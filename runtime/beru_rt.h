@@ -261,6 +261,7 @@ static inline bool beru_temps_condition(size_t mark, bool condition) {
 beru_int beru_str_len(beru_str s);
 bool beru_str_eq(beru_str a, beru_str b);
 beru_str beru_str_concat(beru_str a, beru_str b);
+beru_str beru_int_text(beru_int value);
 
 /* File I/O */
 typedef struct BeruFile {

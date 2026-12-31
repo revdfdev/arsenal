@@ -105,7 +105,8 @@ typedef enum BinOp {
 
 typedef enum UnOp {
     UN_NEG = 0,
-    UN_NOT
+    UN_NOT,
+    UN_TEXT     /* an int, bool or str inside text: "${value}" */
 } UnOp;
 
 typedef struct Expr Expr;

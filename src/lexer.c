@@ -133,6 +133,44 @@ static bool is_ident_cont(char c) {
     return isalnum((unsigned char)c) || c == '_';
 }
 
+/* Texts inside '${ }' inside texts, this deep at most. */
+#define BERU_MAX_TEXT_NESTING 256
+
+static bool skip_text_value(Lexer *l, int nesting);
+
+/* Reads a text after its opening quote, up to and including the closing one.
+ * False if the line or the file ends first. */
+static bool skip_text(Lexer *l, int nesting) {
+    for (;;) {
+        char c = peek(l, 0);
+        if (c == '\0' || c == '\n') return false;
+        advance(l);
+        if (c == '"') return true;
+        if (c == '\\') {
+            if (peek(l, 0) == '\0' || peek(l, 0) == '\n') return false;
+            advance(l);
+        } else if (c == '$' && peek(l, 0) == '{') {
+            advance(l);
+            if (!skip_text_value(l, nesting + 1)) return false;
+        }
+    }
+}
+
+/* Reads the code of a '${ }' up to and including its '}'. A '"' in it starts
+ * a text of its own, so "${f("}")}" is one text. */
+static bool skip_text_value(Lexer *l, int nesting) {
+    if (nesting > BERU_MAX_TEXT_NESTING) return false;
+    int depth = 1;
+    for (;;) {
+        char c = peek(l, 0);
+        if (c == '\0' || c == '\n') return false;
+        advance(l);
+        if (c == '"' && !skip_text(l, nesting)) return false;
+        if (c == '{') depth++;
+        if (c == '}' && --depth == 0) return true;
+    }
+}
+
 Token lexer_next(Lexer *l) {
     skip_ws_and_comments(l);
 
@@ -163,22 +201,9 @@ Token lexer_next(Lexer *l) {
     }
 
     if (c == '"') {
-        while (peek(l, 0) != '\0' && peek(l, 0) != '"') {
-            if (peek(l, 0) == '\\') {
-                advance(l);
-                if (peek(l, 0) == '\0') break;
-            }
-            if (peek(l, 0) == '\n') {
-                return make_tok(TOK_ERR, start, (size_t)((l->src + l->pos) - start), line, col);
-            }
-            advance(l);
-        }
-        if (peek(l, 0) != '"') {
-            return make_tok(TOK_ERR, start, (size_t)((l->src + l->pos) - start), line, col);
-        }
-        advance(l);
+        bool closed = skip_text(l, 0);
         size_t len = (size_t)((l->src + l->pos) - start);
-        return make_tok(TOK_STRING, start, len, line, col);
+        return make_tok(closed ? TOK_STRING : TOK_ERR, start, len, line, col);
     }
 
     switch (c) {

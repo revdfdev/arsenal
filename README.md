@@ -175,6 +175,7 @@ Passing a directory compiles all regular `*.beru` files inside it (sorted alphab
 - **Lists (`[]T`):** `[]T()`, `[]T(cap)`, `.push(val)`, `.len()`, `xs[i]`, `xs[i] = val` (runtime bounds-checked)
 - **Maps (`map[K]V`):** `map[K]V()`, `.set(k, v)`, `.get(k) -> V!`, `.has(k) -> bool`, `.del(k) -> bool`, `.len() -> int`
 - **Strings (`str`):** freed when their last user is done; `+` (concat), `==`/`!=` (content comparison), `.len() -> int`
+- **Values inside text:** `"age ${age}"` with any expression inside `${ }` that gives an `int`, `bool` or `str`; a value that may be an error must be handled first; `\$` is a plain `$`, so `\${` writes `${`
 - **Files:** `read_file(path) -> str`, `write_file(path, text) -> bool`, `append_file(path, text) -> bool`, `file_exists(path) -> bool`, `remove_file(path) -> bool`; handles via `open_file(path, mode) -> file!` (`.read_line() -> str!`, `.read_all() -> str!`, `.write(text) -> bool`, `.close()`)
 - **TCP Sockets:** `tcp_listen(host, port) -> sock!`, `tcp_connect(host, port) -> sock!` (`.accept() -> sock!`, `.read(max_bytes) -> str!`, `.write(text) -> bool`, `.close()`)
 - **Concurrency & Arenas:** `pipe(T)`, `pipe(T, cap)` (`.send(val)`, `.take() -> T!`, `.close()`); `spawn fn(args...)`; `arena()`

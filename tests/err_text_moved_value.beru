@@ -1,0 +1,8 @@
+fn keep(names: []str) {
+}
+
+fn main() {
+    var names = []str()
+    keep(names)
+    say("${names.len()}")
+}

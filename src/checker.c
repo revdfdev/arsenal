@@ -1104,6 +1104,13 @@ static TypeRef *check_expr_kind(Checker *c, Expr *e, bool consume_move) {
         case EXPR_UNARY: {
             TypeRef *op = check_expr(c, e->as.unary.operand, false);
             if (!op) return NULL;
+            if (e->as.unary.op == UN_TEXT) {
+                if (op->kind != TY_INT && op->kind != TY_BOOL && op->kind != TY_STR) {
+                    fail_at(c, e->line, e->col, "only 'int', 'bool' and 'str' can go inside text");
+                    return NULL;
+                }
+                return set_resolved(e, make_simple_type(TY_STR));
+            }
             if (e->as.unary.op == UN_NEG) {
                 if (op->kind != TY_INT || op->borrow != BORROW_NONE) {
                     fail_at(c, e->line, e->col, "unary '-' requires an 'int'");

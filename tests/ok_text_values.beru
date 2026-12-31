@@ -1,0 +1,28 @@
+struct Person { name: str, age: int }
+
+fn twice(n: int) -> int {
+    return n * 2
+}
+
+fn show(name: read str, age: read int) {
+    say("${name} is ${age}")
+}
+
+fn main() {
+    let age = 30
+    let name = "ann"
+    let ready = true
+    let person = Person { name: "bob", age: 41 }
+    say("age ${age}")
+    say("${name} is ${age} years")
+    say("${ready} ${!ready}")
+    say("${person.name} ${person.age}")
+    say("${twice(age) + 1}")
+    say("${"in" + "side"}")
+    say("${"a${age}b"}")
+    say("${-9223372036854775807 - 1}")
+    say("${Person { name: "x}", age: 7 }.age}")
+    say("cost \${age} and $5 and ${ age }")
+    say("${age}")
+    show(read name, read age)
+}

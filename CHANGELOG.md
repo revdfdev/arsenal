@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Values inside text: `"age ${age}"`. Any expression can go inside `${ }` if it gives an `int`, `bool` or `str`. `\$` is a plain `$`. Text that already held `${` now reads a value there; write `\${` to keep it as text.
 - The language is renamed BeRu. The command is `beru`, files end in `.beru`, and runtime errors start with `beru runtime error:`. Rename `.ars` files to `.beru`.
 
 ## 0.2 (2026-12-31)

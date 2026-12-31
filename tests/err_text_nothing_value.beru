@@ -1,0 +1,6 @@
+fn log() {
+}
+
+fn main() {
+    say("${log()}")
+}

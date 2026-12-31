@@ -1247,6 +1247,21 @@ static void emit_expression(Codegen *g, const Expr *e) {
             break;
         }
         case EXPR_UNARY:
+            if (e->as.unary.op == UN_TEXT) {
+                const Expr *operand = e->as.unary.operand;
+                if (operand->resolved_type->kind == TY_INT) {
+                    fputs("beru_int_text(", out);
+                    emit_value(g, operand);
+                    fputc(')', out);
+                } else if (operand->resolved_type->kind == TY_BOOL) {
+                    fputc('(', out);
+                    emit_value(g, operand);
+                    fputs(" ? BERU_LIT(\"true\") : BERU_LIT(\"false\"))", out);
+                } else {
+                    emit_value(g, operand);
+                }
+                break;
+            }
             if (e->as.unary.op == UN_NEG) {
                 /* Only the smallest number has no opposite. */
                 const Expr *operand = e->as.unary.operand;
