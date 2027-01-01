@@ -90,6 +90,7 @@ flowchart LR
 
 ## Documentation & Entry Points
 
+- [The BeRu Guide](https://revdfdev.github.io/BeRu/) ([source](guide/src/)) — learn the language as it works today; every example is run by the test suite.
 - [DESIGN.md](DESIGN.md) — the whole language as decided so far, built or not, and why.
 - [ROADMAP.md](ROADMAP.md) — what comes first, what waits, and explicit non-goals.
 - [BOUNDARIES.md](BOUNDARIES.md) — the promise, its known breaks, frozen syntax, and compile-time vs runtime checks.
@@ -109,6 +110,7 @@ make sanitize  # the test programs under memory and thread checks
 make fuzz      # broken programs; needs Python 3
 make random    # random programs with known answers; needs Python 3
 make bench     # speed against C; needs Python 3
+make guide     # every example in the guide; needs Python 3
 ```
 
 ## Your First BeRu Program

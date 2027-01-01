@@ -1,0 +1,10 @@
+[book]
+title = "The BeRu Guide"
+description = "Learn BeRu, a memory-safe systems language with no garbage collector and no lifetime labels."
+language = "en"
+src = "src"
+
+[output.html]
+site-url = "/BeRu/"
+git-repository-url = "https://github.com/revdfdev/BeRu"
+edit-url-template = "https://github.com/revdfdev/BeRu/edit/main/guide/{path}"

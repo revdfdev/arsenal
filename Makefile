@@ -18,7 +18,7 @@ HEADERS := \
 
 BIN := beru
 
-.PHONY: all clean test sanitize fuzz random bench
+.PHONY: all clean test sanitize fuzz random bench guide
 
 all: $(BIN)
 
@@ -39,6 +39,9 @@ random: $(BIN)
 
 bench: $(BIN)
 	python3 bench/run.py
+
+guide: $(BIN)
+	python3 tests/guide_examples.py
 
 clean:
 	rm -f $(BIN)

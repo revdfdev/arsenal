@@ -31,6 +31,7 @@ make test       # the whole suite
 make sanitize   # the test programs under AddressSanitizer, UBSan and ThreadSanitizer
 make fuzz       # broken programs, which must fail cleanly
 make random     # random programs with known answers
+make guide      # every example in the guide
 ```
 
 Every change must pass `make test` and `make sanitize`.
