@@ -40,6 +40,10 @@ Three goals, under the promise, in this order:
 - **Not for production** before `1.0`, which comes when BeRu is mature and people use it.
 - **Not checked by anyone else yet.** Every test and audit so far is our own.
 
+## How BeRu Is Built
+
+BeRu is built with agentic development: I write some of the code, and AI agents write some of it from my design. The design and every decision are mine, and I can answer for every part of it, whoever typed it. I do not hide this. The full statement is in [HOW_BERU_IS_BUILT.md](HOW_BERU_IS_BUILT.md).
+
 ## How the Compiler Works
 
 ```mermaid
