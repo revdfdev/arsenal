@@ -29,11 +29,15 @@ total = 10
 `read` and `write` pass a reference without moving the value, written at both the function and the call:
 
 ```beru
-fn add_one(count: write int) {
-    count += 1
+struct Counter {
+    value: int
 }
 
-var visits = 0
+fn add_one(write counter: Counter) {
+    counter.value = counter.value + 1
+}
+
+var visits = Counter { value: 0 }
 add_one(write visits)
 ```
 
@@ -95,7 +99,7 @@ There is no `!!` and no forced unwrap of any kind. "Nothing" is a normal answer,
 
 ```beru
 fn read_config(path: str) -> Config! {
-    let text = read_file(path) else err { return fail(err) }
+    var config_file = open_file(path, "r") else err { return fail(err) }
     ...
 }
 ```
