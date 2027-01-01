@@ -347,7 +347,7 @@ A crash means a bug: something that should never happen. Expected failures are e
 
 **Designed:** `crash("message")` stops for a bug you find yourself, like Go's `panic`.
 
-**Agreed:** crashes follow Erlang's "let it crash". A crash stops only the task it happens in, and programs recover by themselves instead of guarding every case. Every crash is logged, restarted or not, so a task that keeps crashing is never silent. How recovery is written and when it is built are still open. Until then a crash stops the whole program.
+**Agreed:** crashes follow Erlang's "let it crash". A crash stops only the task it happens in, and programs recover by themselves instead of guarding every case. Every crash is logged, restarted or not, so a task that keeps crashing is never silent. How recovery is written is still open, and it is built after `v0.1`. Until then a crash stops the whole program.
 
 ## Constants and Statics
 
@@ -429,7 +429,7 @@ test "adds 18 percent tax" {
 These are known and not decided yet:
 
 - **Agents:** how an agent learns BeRu, and when that work comes.
-- **Crash recovery:** how restarting a crashed task is written, and whether it is built with the HTTP server and routines.
+- **Crash recovery:** how restarting a crashed task is written. It is built after `v0.1`.
 - **Closures:** how a closure that outlives its function owns what it captured.
 - **Generics:** the rules for what `T` can do (`T: compare` and similar).
 - **Interfaces, runes, `const` and `static`:** the details.
