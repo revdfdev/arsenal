@@ -10,6 +10,8 @@
 
 The first numbered release. Everything before it was the `v0.1` prototype.
 
+This was an internal milestone, never published as a release: its tag was withdrawn on 2027-01-01, and numbering starts again with the first public release, `v0.1`.
+
 The promise: if an Arsenal program compiles, it never uses freed or out-of-bounds memory, and mistakes are caught by the compiler or stop the program with a clear error. We know of no way to break it today, except the limit listed below. That rests on our own tests and audit only; nobody else has checked it yet.
 
 ### Changes that can break your code

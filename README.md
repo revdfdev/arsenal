@@ -5,7 +5,7 @@
 
 # BeRu (`.beru`)
 
-BeRu is an experimental, statically typed systems programming language and compiler that targets ISO C11 (`v0.2` prototype). It was called Arsenal until 0.2. The name is two elements, beryllium (Be) and ruthenium (Ru), and a nod to Beru of Solo Leveling.
+BeRu is an experimental, statically typed systems programming language and compiler that targets ISO C11. It is a prototype, working toward its first release, `v0.1`. It was called Arsenal until the end of 2026. The name is two elements, beryllium (Be) and ruthenium (Ru), and a nod to Beru of Solo Leveling.
 
 ## The Promise
 
@@ -13,7 +13,7 @@ BeRu is an experimental, statically typed systems programming language and compi
 >
 > A program that breaks this is a bug in BeRu, and fixing it comes before anything else. Every known case is listed in [BOUNDARIES.md](BOUNDARIES.md#known-breaks), and every fix comes with a test so the same break cannot come back.
 
-> **Status:** `v0.2` prototype. Not production-ready. Semantics, runtime internals, and APIs are incomplete and subject to change.
+> **Status:** prototype, working toward the first release, `v0.1`. Not production-ready. Semantics, runtime internals, and APIs are incomplete and subject to change.
 
 ## Why Another Language
 
@@ -37,7 +37,7 @@ Three goals, under the promise, in this order:
 
 - **Not faster than C or Rust.** BeRu turns into C, and gcc or clang turn that into machine code. Its speed is theirs minus the cost of its checks, as the table below shows.
 - **Not a replacement** for Rust, C, Zig, or Go.
-- **Not for production** before `0.5`, the release meant to leave the prototype stage.
+- **Not for production** before `1.0`, which comes when BeRu is mature and people use it.
 - **Not checked by anyone else yet.** Every test and audit so far is our own.
 
 ## How the Compiler Works
@@ -165,6 +165,8 @@ Passing a directory compiles all regular `*.beru` files inside it (sorted alphab
 
 ## Language Summary
 
+This is the language as it works today. Much of it changes on the way to `v0.1`, such as `map[K]V` becoming `map<K, V>`: [DESIGN.md](DESIGN.md) has the design.
+
 ### Types
 - Primitives: `int` (`int64_t`), `bool`, `str` (NUL-terminated C string), `void`
 - Structs: `struct Name { field: Type, ... }` (may store `read`/`write` generational references; by-value recursive cycles are rejected)
@@ -196,10 +198,10 @@ Passing a directory compiles all regular `*.beru` files inside it (sorted alphab
 
 ## Current Limitations
 
-Known gaps in `v0.2` (full details in [BOUNDARIES.md](BOUNDARIES.md) and [SECURITY.md](SECURITY.md)):
+Known gaps today (full details in [BOUNDARIES.md](BOUNDARIES.md) and [SECURITY.md](SECURITY.md)):
 - Every task that is running or waiting holds an OS thread, so tens of thousands at once are not practical.
 - No cross-folder `import` system, generics, TLS, IPv6/DNS, or byte-buffer type yet.
-- Tested on Linux x86-64 only; not recommended for untrusted-facing services before `0.5`.
+- Tested on Linux x86-64 only; not recommended for untrusted-facing services before `1.0`.
 
 ## License
 

@@ -1,6 +1,6 @@
 # Security Model & Open Concerns
 
-`beru` is an experimental `v0.2` language. This document records what has been audited and hardened, and what remains open. Do not deploy untrusted-facing services built with BeRu until the open concerns below are resolved.
+`beru` is an experimental language, working toward its first release, `v0.1`. This document records what has been audited and hardened, and what remains open. Do not deploy untrusted-facing services built with BeRu until the open concerns below are resolved.
 
 ## Hardening Currently In Place
 
