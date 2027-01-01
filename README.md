@@ -92,6 +92,7 @@ flowchart LR
 - [SECURITY.md](SECURITY.md) — compiler/runtime hardening flags, sanitizer verification status, and known open concerns.
 - [CHANGELOG.md](CHANGELOG.md) — what each release changed, and what may break your code.
 - [CONTRIBUTING.md](CONTRIBUTING.md) — how to report a break, run the tests and propose a change.
+- [CODING_STYLE.md](CODING_STYLE.md) — how code in the compiler, the runtime and BeRu programs is written.
 
 ## Prerequisites, Build & Test
 
