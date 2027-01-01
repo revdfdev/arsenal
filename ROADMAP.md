@@ -41,15 +41,15 @@ These tests cover each feature on its own. What is known to fail is listed in [B
 
 | Release | What it holds | Status |
 | :--- | :--- | :--- |
-| `v0.1` | The foundation, the core language, Colony basics, and small real programs | In progress |
-| After `v0.1` | Standard library, shared memory, calling C, crash recovery, routines, the HTTP server, the package registry, editor tools | Planned |
+| `v0.1` | The foundation, the core language, Colony basics, the standard library, and small real programs | In progress |
+| After `v0.1` | Shared memory, calling C, crash recovery, routines, the HTTP server, the package registry, editor tools | Planned |
 | `1.0` | When BeRu is mature and people use it | Not dated |
 
 The foundation comes before features. A feature that weakens the promise does not go in, at any stage.
 
 ## The Road to `v0.1`
 
-Four stages, in this order.
+Five stages, in this order.
 
 ### 1. The Foundation (in progress)
 
@@ -92,25 +92,51 @@ Each part has a design in [DESIGN.md](DESIGN.md) and is built with its tests:
 - Installing a package never runs its code, and every package is checked against its hash.
 - `test "..." { }` blocks, run by `colony test` under the memory checks.
 
-### 4. Small Programs
+### 4. The Standard Library
+
+Packages imported by path, like Go's, written in BeRu on a small C core:
+
+| Package | What it holds |
+| :--- | :--- |
+| `std/text` | split, trim, find, replace, runes, text to numbers and back |
+| `std/os` | files, command-line arguments, environment, exit |
+| `std/io` | readers, writers and buffered reading, in one package |
+| `std/path` | joining and splitting paths |
+| `std/time` | the time now, durations, sleep, timers |
+| `std/log` | logging, including structured logs |
+| `std/math`, `std/random` | maths and random numbers |
+| `std/args` | command-line options |
+| `std/json` | JSON, read straight into a struct with `parse_json<T>` |
+| `std/net`, `std/http` | TCP, UDP and DNS; an HTTP client and server |
+| `std/hash`, `std/crypto` | SHA-256 and other hashes, random keys |
+| `std/tls` | HTTPS, through OpenSSL |
+| `std/encoding` | base64, hex, CSV |
+| `std/compress` | gzip, through zlib |
+| `std/regex` | patterns |
+| `std/process` | running other programs |
+
+Sorting and similar helpers are list and map methods, not a package, and tests are part of the language. Left out on purpose: Go's `context` and `sync` (covered by `wait` and `lock`), `reflect` and `unsafe` (they would break the promise), and databases, templates and images, which belong in packages.
+
+`std/tls` and `std/compress` need calling C, and `std/http` needs the HTTP server. Both are listed after `v0.1` below; whether they move into `v0.1` is being decided.
+
+### 5. Small Programs
 
 - Write small programs in BeRu, such as command-line tools and file processors, to find where the language is hard to use, and close the gaps they hit first.
 - Run coverage-guided fuzzing (AFL++ / libFuzzer) on the lexer, parser, and checker.
 - Run the suite on ARM Linux and macOS.
 
-**`v0.1` is done when** all four stages are done, the suite and sanitizers pass, and the syntax holds still between releases, with every change that may break code in [CHANGELOG.md](CHANGELOG.md).
+**`v0.1` is done when** all five stages are done, the suite and sanitizers pass, and the syntax holds still between releases, with every change that may break code in [CHANGELOG.md](CHANGELOG.md).
 
 ## After `v0.1`
 
 Roughly in this order:
 
-1. A standard library written in BeRu: text helpers (`starts_with`, `find`, `slice`), runes, logging, and the remaining file and network calls (seek, stat, directory listing, IPv6/DNS).
-2. The rest of concurrency: `shared(T)` with `lock read` and `lock write`, waiting for tasks with `wait`, waiting on several pipes with `wait for { }`, and cancellation.
-3. Calling C libraries with `extern fn`.
-4. Crash recovery, "let it crash": a crash stops only its task, and every crash is logged.
-5. Bigger programs, including the HTTP/1.1 server: strict request parsing with size limits, and proof under load with the sanitizers.
-6. The Colony package registry, syntax highlighting, and a language server.
-7. The compiler written in BeRu. The runtime stays in C.
+1. The rest of concurrency: `shared(T)` with `lock read` and `lock write`, waiting for tasks with `wait`, waiting on several pipes with `wait for { }`, and cancellation.
+2. Calling C libraries with `extern fn`.
+3. Crash recovery, "let it crash": a crash stops only its task, and every crash is logged.
+4. Bigger programs, including the HTTP/1.1 server: strict request parsing with size limits, and proof under load with the sanitizers.
+5. The Colony package registry, syntax highlighting, and a language server.
+6. The compiler written in BeRu. The runtime stays in C.
 
 Someone outside the project audits BeRu before `1.0`.
 
