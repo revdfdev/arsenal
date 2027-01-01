@@ -1,10 +1,10 @@
 # How BeRu Is Built
 
-I want to say this plainly, so nobody has to guess or "find out".
+Here is how BeRu is made, and what I stand behind.
 
-## AI Writes Code Here, and So Do I
+## I Use AI Tools
 
-BeRu is built with agentic development. Some of the code I write myself. Some of it AI agents write, working from my design and under my direction. Much of the documentation is written with AI. I do not hide any of this, and I never have.
+BeRu is built with agentic development, the way much of the industry builds software now. I use AI tools while building it. Which lines I typed and which an AI tool typed is not something I track or report, and it is not what matters: every line is mine to answer for.
 
 ## The Design Is Mine
 
