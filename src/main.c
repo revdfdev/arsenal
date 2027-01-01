@@ -365,6 +365,23 @@ static bool output_is_source(const char *path, const char *out_path) {
     return found;
 }
 
+/* Makes a new folder only this user can open, in TMPDIR when it is set and /tmp otherwise.
+ * The folder gets `prefix` and six random letters, such as /tmp/beru_gen_a1B2c3. */
+static bool make_temp_folder(const char *prefix, char *folder, size_t size) {
+    const char *parent = getenv("TMPDIR");
+    if (!parent || !*parent) parent = "/tmp";
+    int written = snprintf(folder, size, "%s/%sXXXXXX", parent, prefix);
+    if (written < 0 || (size_t)written >= size) {
+        fprintf(stderr, "beru: TMPDIR is too long to hold a temp folder\n");
+        return false;
+    }
+    if (!mkdtemp(folder)) {
+        fprintf(stderr, "beru: cannot create temp folder in %s: %s\n", parent, strerror(errno));
+        return false;
+    }
+    return true;
+}
+
 static int build_binary(const char *argv0, const Program *prog, const char *out_path) {
     char rt_dir[512];
     if (!get_runtime_dir(argv0, rt_dir, sizeof(rt_dir))) {
@@ -382,11 +399,8 @@ static int build_binary(const char *argv0, const Program *prog, const char *out_
     /* The generated C goes in a folder only this user can open. A quoted
      * #include is looked up next to the file first, so in a shared folder
      * anyone could put their own beru_rt.h there. */
-    char tmp_dir[] = "/tmp/beru_gen_XXXXXX";
-    if (!mkdtemp(tmp_dir)) {
-        fprintf(stderr, "beru: cannot create temp folder: %s\n", strerror(errno));
-        return 1;
-    }
+    char tmp_dir[4096];
+    if (!make_temp_folder("beru_gen_", tmp_dir, sizeof(tmp_dir))) return 1;
     char tmp_c[sizeof(tmp_dir) + sizeof("/program.c")];
     snprintf(tmp_c, sizeof(tmp_c), "%s/program.c", tmp_dir);
     int fd = open(tmp_c, O_WRONLY | O_CREAT | O_EXCL, 0600);
@@ -517,13 +531,12 @@ int main(int argc, char **argv) {
             free_program(prog);
             return 1;
         }
-        char tmp_dir[] = "/tmp/beru_run_XXXXXX";
-        if (!mkdtemp(tmp_dir)) {
-            fprintf(stderr, "beru: cannot create temp directory: %s\n", strerror(errno));
+        char tmp_dir[4096];
+        if (!make_temp_folder("beru_run_", tmp_dir, sizeof(tmp_dir))) {
             free_program(prog);
             return 1;
         }
-        char tmp_bin[64];
+        char tmp_bin[sizeof(tmp_dir) + sizeof("/app")];
         snprintf(tmp_bin, sizeof(tmp_bin), "%s/app", tmp_dir);
         int rc = build_binary(argv[0], prog, tmp_bin);
         free_program(prog);

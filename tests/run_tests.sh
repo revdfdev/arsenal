@@ -570,7 +570,7 @@ rm -f tests/.tmp/test_zero_byte
 if unshare -rm true 2>/dev/null; then
     if out=$(unshare -rm sh -c 'mount -t tmpfs tmpfs /tmp &&
             printf "#error planted header was used\n" > /tmp/beru_rt.h &&
-            "$1" run "$2"' sh "$PWD/$BIN" "$PWD/tests/ok_own_print.beru" 2>&1 </dev/null) &&
+            TMPDIR=/tmp "$1" run "$2"' sh "$PWD/$BIN" "$PWD/tests/ok_own_print.beru" 2>&1 </dev/null) &&
             [ "$out" = $'hello\nhello\n42\ntrue' ]; then
         echo "PASS build ignores a planted runtime header"
         PASS=$((PASS + 1))
@@ -580,6 +580,48 @@ if unshare -rm true 2>/dev/null; then
     fi
 else
     echo "SKIP build ignores a planted runtime header: no private /tmp on this machine"
+fi
+
+# Generated C and the program 'run' builds go in TMPDIR when it is set. /tmp is made
+# read-only in a private mount, so a build that still used it would fail.
+if unshare -rm true 2>/dev/null; then
+    own_tmp="$PWD/tests/.tmp/own_tmp"
+    mkdir -p "$own_tmp"
+    if out=$(unshare -rm sh -c 'mount -t tmpfs -o ro tmpfs /tmp &&
+            TMPDIR="$1" "$2" run "$3"' sh "$own_tmp" "$PWD/$BIN" "$PWD/tests/ok_own_print.beru" 2>&1 </dev/null) &&
+            [ "$out" = $'hello\nhello\n42\ntrue' ] && [ -z "$(ls -A "$own_tmp")" ]; then
+        echo "PASS run builds in TMPDIR and cleans up"
+        PASS=$((PASS + 1))
+    else
+        echo "FAIL run builds in TMPDIR and cleans up: $out $(ls -A "$own_tmp")"
+        FAIL=$((FAIL + 1))
+    fi
+    rm -rf "$own_tmp"
+else
+    echo "SKIP run builds in TMPDIR: no private /tmp on this machine"
+fi
+
+if out=$(TMPDIR="$PWD/tests/.tmp/no_such_folder" "$BIN" run tests/ok_own_print.beru 2>&1); then
+    echo "FAIL a missing TMPDIR folder is reported: the program ran"
+    FAIL=$((FAIL + 1))
+elif echo "$out" | grep -qF "cannot create temp folder in $PWD/tests/.tmp/no_such_folder"; then
+    echo "PASS a missing TMPDIR folder is reported"
+    PASS=$((PASS + 1))
+else
+    echo "FAIL a missing TMPDIR folder is reported: $out"
+    FAIL=$((FAIL + 1))
+fi
+
+long_tmp="$PWD/$(printf 'x%.0s' $(seq 1 5000))"
+if out=$(TMPDIR="$long_tmp" "$BIN" run tests/ok_own_print.beru 2>&1); then
+    echo "FAIL a TMPDIR too long is reported: the program ran"
+    FAIL=$((FAIL + 1))
+elif echo "$out" | grep -qF "TMPDIR is too long"; then
+    echo "PASS a TMPDIR too long is reported"
+    PASS=$((PASS + 1))
+else
+    echo "FAIL a TMPDIR too long is reported: $(head -c 300 <<< "$out")"
+    FAIL=$((FAIL + 1))
 fi
 
 # clang nests brackets 256 deep by default and crashes on long chains with the normal stack.
