@@ -91,6 +91,7 @@ flowchart LR
 - [BOUNDARIES.md](BOUNDARIES.md) — the promise, its known breaks, frozen syntax, and compile-time vs runtime checks.
 - [SECURITY.md](SECURITY.md) — compiler/runtime hardening flags, sanitizer verification status, and known open concerns.
 - [CHANGELOG.md](CHANGELOG.md) — what each release changed, and what may break your code.
+- [CONTRIBUTING.md](CONTRIBUTING.md) — how to report a break, run the tests and propose a change.
 
 ## Prerequisites, Build & Test
 
