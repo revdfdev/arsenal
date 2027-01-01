@@ -237,11 +237,13 @@ var cache = map<str, int>()              // an empty one names its type
 var buffer = [64]int()                   // starts filled with zeros
 ```
 
+Lists have `push`, `insert`, `pop`, `remove_at`, `clear`, `contains`, `index_of`, `sort`, `reverse` and `reduce`. The ones that shrink (`pop`, `remove_at`, `clear`) are refused on `[+]` and `[64]` lists, because those never shrink.
+
 Maps keep `get` and `set`. `get` gives a view into the map as `T?`, checked at compile time like a slice, so nothing is copied behind your back. `take` removes an entry and gives it to you.
 
 ## Loops and Operators
 
-**Built:** `for { }` runs forever and `for cond { }` runs while the condition holds.
+**Built:** `for { }` runs forever and `for cond { }` runs while the condition holds. There is no `while`: `for` is the only loop keyword. **Designed:** the compiler still accepts `while` today, and it is removed.
 
 **Designed,** following Go. The end of a range is never included, the same rule as slices:
 
@@ -382,5 +384,4 @@ These are known and not decided yet:
 - **Generics:** the rules for what `T` can do (`T: compare` and similar).
 - **Interfaces, runes, `const` and `static`:** the details.
 - **Structs:** field visibility and default values.
-- **`while`:** the compiler still accepts `while cond { }` next to `for cond { }`, two ways to write one loop.
 - **Logging:** a small `log` package in the standard library, with crash lines in the same format.
