@@ -57,6 +57,9 @@ Five stages, in this order. After each stage a preview goes on GitHub, clearly l
 - Renamed from Arsenal to BeRu.
 - Values inside text: `"age ${age}"`, with any expression inside `${ }`.
 - Closing a file no longer stops a program for a failed write that `write` already reported.
+- The random tester no longer expects an answer a program cannot give.
+- The interrupted-network test has a time limit, so it fails instead of hanging.
+- Generated C goes in `TMPDIR` when it is set.
 
 **Left, in this order:**
 1. A saved or returned reference that may outlive its value is a compile error, not a run-time stop. The checker rejects what it cannot prove, even if that rejects some safe programs. No lifetime labels. The run-time check stays as a backup until an audit passes.
@@ -65,8 +68,8 @@ Five stages, in this order. After each stage a preview goes on GitHub, clearly l
 4. `else err { }` may end in `break` or `continue`, not only `return`.
 5. Tests that try to share memory between tasks, then an audit, before the promise says "no data races".
 6. `main` is `fn main()` (preferred) or `fn main() -> void!`, and any other return type is a compile error. Today a returned value is ignored, so `-> int` always exits with 0.
-7. Fix the random tester's simulator, which expected an answer the program cannot give, and teach the tester pipes, tasks and saved references.
-8. The rest of the last review: `INT64_MIN % -1` stops with a true message, a time limit on the interrupted-network test, and `TMPDIR` for generated C.
+7. Teach the random tester pipes, tasks and saved references.
+8. The rest of the last review: `INT64_MIN % -1` stops with a true message.
 9. Run clang and the memory checker on every change, not only gcc.
 10. A fresh audit, since the last one found bugs after every test had passed.
 

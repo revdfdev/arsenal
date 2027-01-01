@@ -11,7 +11,7 @@
 - **Parser limits (`CWE-674`):** nesting is limited to 256 levels, one expression to a height of 10,000, and one `if` to 3,000 `else if` branches, so long or deeply nested input gives an error instead of overflowing the stack.
 - **Runtime location (`CWE-427`):** the runtime is taken only from the folder next to the compiler's own file, never from the current folder.
 - **Directory compilation (`CWE-59`):** `load_dir_program` uses `lstat` and ignores dotfiles and symlinks.
-- **Temp files (`CWE-377`):** `beru build` uses `mkstemp` (`0600`); `beru run` compiles into a private `0700` `mkdtemp` directory and removes it after exit.
+- **Temp files (`CWE-377`):** `beru build` and `beru run` write the generated C into a private `0700` `mkdtemp` folder, as a `0600` file opened with `O_EXCL`, and `beru run` builds its program in another such folder. Both are in `TMPDIR` when it is set, otherwise `/tmp`, and are removed afterwards.
 - **Binary hardening flags:** both `Makefile` and `src/main.c`'s `build_binary` pass:
   `-std=c11 -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIE -pie -Wl,-z,relro,-z,now -Wl,-z,noexecstack`
   (plus `-O2` for the compiler and `-O3` for programs, and, on generated code, `-fwrapv` for defined signed wrapping and `-fstack-clash-protection` so a large stack frame cannot skip the guard page; mismatched pointer types in it are an error, never a warning).
