@@ -1,0 +1,46 @@
+name: Break of the promise
+description: A program that compiles and then uses freed or out-of-bounds memory, gives different answers with gcc and clang, or goes wrong without a clear error.
+title: "Promise break: "
+labels: ["promise break"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. Breaks of the promise are fixed before anything else, and each fix comes with a test.
+        Please write this yourself, in your own words, not with AI.
+  - type: textarea
+    id: program
+    attributes:
+      label: The smallest program that shows it
+      description: Cut it down as far as you can while it still breaks.
+      render: beru
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: The output, the error, or the sanitizer report.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: commands
+    attributes:
+      label: Commands you ran
+      placeholder: ./beru run break.beru
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: C compiler and system
+      description: The output of `cc --version`, and your operating system.
+    validations:
+      required: true

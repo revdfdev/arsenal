@@ -1,0 +1,38 @@
+name: Language proposal
+description: A change to BeRu's syntax, rules or standard library. Open one before writing code for it.
+title: "Proposal: "
+labels: ["proposal"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read DESIGN.md first: the idea may already be decided or listed as open.
+        A proposal is held to BeRu's rules: the promise comes first; safe, then easy, then fast; one way to do each thing; no garbage collector and no lifetime labels.
+        Please write this yourself, in your own words, not with AI.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What is hard or impossible to write in BeRu today? Show real code if you can.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How it would look
+      description: An example of the new form in use.
+      render: beru
+    validations:
+      required: true
+  - type: textarea
+    id: safety
+    attributes:
+      label: Effect on the promise
+      description: Can it ever lead to freed or out-of-bounds memory, or a data race? How does the compiler keep it safe?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What BeRu or other languages do instead
+      description: Can it already be written another way? How do Go, Rust or Kotlin handle it?
