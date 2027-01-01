@@ -387,6 +387,27 @@ colony test
 
 The promise covers BeRu code, and says so: a bug inside a C library is that library's bug. Callbacks from C, blocking C calls and calling BeRu from C come when a real library needs them.
 
+## The Standard Library
+
+**Designed.** Packages imported by path, like Go's, written in BeRu on a small C core: `std/text`, `std/os`, `std/io`, `std/path`, `std/time`, `std/log`, `std/math`, `std/random`, `std/args`, `std/json`, `std/net`, `std/http`, `std/hash`, `std/crypto`, `std/tls`, `std/encoding`, `std/compress`, `std/regex` and `std/process`. What each holds is in [ROADMAP.md](ROADMAP.md#4-calling-c-and-the-standard-library).
+
+```beru
+import "std/text"
+import "std/log"
+
+let words = text.split(line, " ")
+log.info("read ${words.len()} words")
+```
+
+- **One package per job.** Go split file helpers between `io`, `os` and `ioutil`, then had to deprecate `ioutil`. BeRu keeps one `std/io`.
+- **Helpers are methods.** Sorting and searching are list and map methods, not a package.
+- **Left out on purpose:** Go's `context` and `sync`, because `wait` and `lock` do their jobs; `reflect` and `unsafe`, because they would break the promise; databases, templates and images, which belong in packages.
+- **Crash lines and `std/log` use the same format,** so a program's log and its crashes read as one stream.
+
+## Written for Agents Too
+
+**Agreed.** BeRu is made for AI agents to write well, as well as people. Much of it already points that way: one way to do each thing, no hidden behaviour, and compiler errors in plain English that say what to write instead. How agents learn BeRu, and when this work comes in the plan, is not designed yet.
+
 ## Tests
 
 **Designed:** tests sit next to the code they test, and are left out of normal builds:
@@ -407,9 +428,9 @@ test "adds 18 percent tax" {
 
 These are known and not decided yet:
 
+- **Agents:** how an agent learns BeRu, and when that work comes.
 - **Crash recovery:** how restarting a crashed task is written, and whether it is built with the HTTP server and routines.
 - **Closures:** how a closure that outlives its function owns what it captured.
 - **Generics:** the rules for what `T` can do (`T: compare` and similar).
 - **Interfaces, runes, `const` and `static`:** the details.
 - **Structs:** field visibility and default values.
-- **Logging:** a small `log` package in the standard library, with crash lines in the same format.
