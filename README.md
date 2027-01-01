@@ -86,6 +86,7 @@ flowchart LR
 
 ## Documentation & Entry Points
 
+- [DESIGN.md](DESIGN.md) — the whole language as decided so far, built or not, and why.
 - [ROADMAP.md](ROADMAP.md) — what comes first, what waits, and explicit non-goals.
 - [BOUNDARIES.md](BOUNDARIES.md) — the promise, its known breaks, frozen syntax, and compile-time vs runtime checks.
 - [SECURITY.md](SECURITY.md) — compiler/runtime hardening flags, sanitizer verification status, and known open concerns.
