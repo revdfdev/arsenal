@@ -409,10 +409,13 @@ class Maker:
             name = self.find("map", True)
             if name and name not in self.pinned():
                 values = self.entry(name)[1]
-                key = self.text(2)
+                # Pick the key first: building a key expression can already change
+                # variables, such as a rename, so one must never be built and thrown away.
                 if self.rng.random() < .5 and values:
                     known = self.rng.choice(sorted(values))
                     key = f'"{known}"', known
+                else:
+                    key = self.text(2)
                 self.write(f"say({name}.del({key[0]}))")
                 self.show(values.pop(key[1], None) is not None)
         elif pick == 5:
