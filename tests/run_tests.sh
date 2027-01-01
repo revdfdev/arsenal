@@ -544,8 +544,9 @@ else
     FAIL=$((FAIL + 1))
 fi
 
+# A time limit, so a helper that fails to connect fails the test instead of leaving accept waiting forever.
 if out=$(cc -std=c11 -Wall -Wextra -Werror -Wpedantic -O2 -g tests/test_interrupted.c runtime/beru_rt.c -pthread \
-        -o tests/.tmp/test_interrupted 2>&1 && tests/.tmp/test_interrupted 2>&1); then
+        -o tests/.tmp/test_interrupted 2>&1 && timeout 30 tests/.tmp/test_interrupted 2>&1); then
     echo "PASS rt interrupted network calls"
     PASS=$((PASS + 1))
 else
