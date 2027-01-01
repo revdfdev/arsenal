@@ -183,7 +183,7 @@ This is the language as it works today. Much of it changes on the way to `v0.1`,
 ### Control Flow & Statements
 - Statements end at a new line or `;`: `let sum = a b` and `12 500` are errors, and so is a `/*` comment that never closes
 - Bindings: `let x = expr`, `let x: Type = expr`, `var x = expr`, `var x: Type = expr`, `let x = expr else err { ... }`
-- Branching & loops: `if` / `else`, `while cond`, `for cond`, `for { ... }`, `break`, `continue`
+- Branching & loops: `if` / `else`, `for cond`, `for { ... }`, `break`, `continue` (`while cond` is still accepted but is being removed; write `for cond`)
 - Functions: `fn name(params) -> Type { ... }` (return type optional, defaults to `void`)
 - Scope exit: `defer call(...)` (runs on scope exit, `return`, `break`, and `continue`)
 - Output & errors: `say(expr)` (`int`, `bool`, `str`), `fail(msg)` (inside `-> T!` functions only; a `main` that fails prints `error: <msg>` and exits with 1)

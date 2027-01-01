@@ -276,7 +276,7 @@ Maps keep `get` and `set`. `get` gives a view into the map as `T?`, checked at c
 
 ## Loops and Operators
 
-**Built:** `for { }` runs forever and `for cond { }` runs while the condition holds. There is no `while`: `for` is the only loop keyword. **Designed:** the compiler still accepts `while` today, and it is removed.
+**Built:** `for { }` runs forever and `for cond { }` runs while the condition holds. The compiler also accepts `while cond { }` today. **Designed:** `while` is removed, so `for` is the only loop keyword.
 
 **Designed,** following Go. The end of a range is never included, the same rule as slices:
 
