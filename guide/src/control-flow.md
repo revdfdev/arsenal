@@ -26,7 +26,7 @@ teenager
 adult
 ```
 
-The condition must be a `bool`. There are no brackets around it, and the braces are always needed.
+The condition must be a `bool`. It needs no brackets around it, and the braces are always needed.
 
 ## Loops
 

@@ -15,6 +15,14 @@ BeRu is an experimental, statically typed systems programming language and compi
 
 > **Status:** prototype, working toward the first release, `v0.1`. Not production-ready. Semantics, runtime internals, and APIs are incomplete and subject to change.
 
+**New here?** Start with [the BeRu Guide](https://revdfdev.github.io/BeRu/): the language as it works today, where every example is run by the test suite.
+
+## What BeRu Can Do Today
+
+BeRu is not a full language yet. Today it can build small programs with structs, lists, maps, text, files, TCP sockets, and tasks that talk through pipes, with every memory mistake caught by the compiler or stopped while running.
+
+It does not have generics, imports across folders, a standard library, a package manager, floating-point numbers, or ways to call C libraries yet. Most of the language is designed but not built: [DESIGN.md](DESIGN.md) shows what is coming, and [ROADMAP.md](ROADMAP.md) the order.
+
 ## Why Another Language
 
 I am a fan of both Rust and Go. I like the simplicity of Go but hate the garbage collector. I love that Rust has no garbage collector but hate its syntax. BeRu is my attempt at both: Go's simplicity, Rust's memory safety without a garbage collector, and none of the lifetime labels.
