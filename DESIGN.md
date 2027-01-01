@@ -121,6 +121,35 @@ Also designed:
 - `void!` for a function that returns nothing but can fail.
 - `else err { }` may end in `break` or `continue` as well as `return`.
 
+## `main`
+
+**Designed.** `main` has two forms, and the first is preferred:
+
+```beru
+fn main() {
+    let config = read_config("app.toml") else err {
+        log.error(err)
+        exit(1)
+    }
+    serve(config)
+}
+```
+
+```beru
+fn main() -> void! {
+    let config = read_config("app.toml") else err { return fail(err) }
+    serve(config)
+}
+```
+
+Any other return type is a compile error. Either form may run for as long as it needs, such as a server that never returns.
+
+**Why `fn main()` is preferred:** `main` is where a program meets the outside world, so what happens on failure should be in sight. Writing `log.error(err)` and `exit(1)` shows exactly what is logged, where it goes, and which exit code the program gives. A server usually wants more than one line anyway: log in its own format, close connections, then exit.
+
+**Why `-> void!` is kept:** for a short tool it removes the same three lines from every error. A failing `main` prints `error: <message>` to standard error and exits with 1, which is what shells and CI expect.
+
+**Why nothing else:** a returned number was where the confusion came from. Today `-> int` is accepted and its value silently ignored. Exit codes stay simple: 0 for success, and `exit(n)` when a program needs another one.
+
 ## Multiple Return Values
 
 **Designed,** like Go:
@@ -378,7 +407,6 @@ test "adds 18 percent tax" {
 
 These are known and not decided yet:
 
-- **`main`:** one decision says `main` never has a return type; an older one says it may be `void!`, printing its error and exiting with 1.
 - **Crash recovery:** how restarting a crashed task is written, and whether it is built with the HTTP server and routines.
 - **Closures:** how a closure that outlives its function owns what it captured.
 - **Generics:** the rules for what `T` can do (`T: compare` and similar).

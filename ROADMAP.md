@@ -64,7 +64,7 @@ Five stages, in this order. After each stage a preview goes on GitHub, clearly l
 3. `void!`: a function that returns nothing but can fail. The call must handle it with `else err { }`.
 4. `else err { }` may end in `break` or `continue`, not only `return`.
 5. Tests that try to share memory between tasks, then an audit, before the promise says "no data races".
-6. Decide what `main` may return. Today a returned value is ignored, so `-> int` always exits with 0.
+6. `main` is `fn main()` (preferred) or `fn main() -> void!`, and any other return type is a compile error. Today a returned value is ignored, so `-> int` always exits with 0.
 7. Fix the random tester's simulator, which expected an answer the program cannot give, and teach the tester pipes, tasks and saved references.
 8. The rest of the last review: `INT64_MIN % -1` stops with a true message, a time limit on the interrupted-network test, and `TMPDIR` for generated C.
 9. Run clang and the memory checker on every change, not only gcc.
