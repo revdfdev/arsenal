@@ -9,7 +9,7 @@ BeRu is an experimental, statically typed systems programming language and compi
 
 ## The Promise
 
-> If an BeRu program compiles, BeRu is meant to make sure it never uses freed or out-of-bounds memory, and that mistakes are caught by the compiler or stop the program with a clear error. No garbage collector, no lifetime annotations.
+> If a BeRu program compiles, BeRu is meant to make sure it never uses freed or out-of-bounds memory, and that mistakes are caught by the compiler or stop the program with a clear error. No garbage collector, no lifetime annotations.
 >
 > A program that breaks this is a bug in BeRu, and fixing it comes before anything else. Every known case is listed in [BOUNDARIES.md](BOUNDARIES.md#known-breaks), and every fix comes with a test so the same break cannot come back.
 
@@ -18,6 +18,12 @@ BeRu is an experimental, statically typed systems programming language and compi
 ## Why Another Language
 
 I am a fan of both Rust and Go. I like the simplicity of Go but hate the garbage collector. I love that Rust has no garbage collector but hate its syntax. BeRu is my attempt at both: Go's simplicity, Rust's memory safety without a garbage collector, and none of the lifetime labels.
+
+## What It Is For
+
+BeRu is aimed at small network programs and tools where C is unsafe and Go is too heavy. This is an aim, not a result: no real program of that kind has been written in BeRu yet.
+
+**Why not Zig, Go or Rust?** Each is a good choice today, and BeRu is years behind all of them. The gap BeRu aims at is between them: Zig and C give control but leave memory safety to you; Go is simple and safe but brings a garbage collector; Rust is safe without one but asks you to learn lifetimes. BeRu wants Go's simplicity and Rust's safety without a garbage collector or lifetime labels, and it turns into plain C, so it should build wherever a C compiler and POSIX threads are available; so far it is tested only on Linux x86-64. Whether that gap is worth a new language is what the next releases have to show.
 
 ## What We Want
 
