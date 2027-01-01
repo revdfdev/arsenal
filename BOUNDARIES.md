@@ -4,7 +4,7 @@ This document records what `beru` currently guarantees, where it falls short, wh
 
 ## The Promise
 
-> If an BeRu program compiles, BeRu is meant to make sure it never uses freed or out-of-bounds memory, and that mistakes are caught by the compiler or stop the program with a clear error. No garbage collector, no lifetime annotations.
+> If a BeRu program compiles, BeRu is meant to make sure it never uses freed or out-of-bounds memory, and that mistakes are caught by the compiler or stop the program with a clear error. No garbage collector, no lifetime annotations.
 >
 > A program that breaks this is a bug in BeRu, and fixing it comes before anything else. Every known case is listed in the list below, and every fix comes with a test so the same break cannot come back.
 

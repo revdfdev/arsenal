@@ -53,7 +53,7 @@ check_program() {
     rm -f "$program"
 }
 
-# Programs that must stop with an BeRu error, before any sanitizer finds one.
+# Programs that must stop with a BeRu error, before any sanitizer finds one.
 check_stop() {
     ./beru check "$2" > /dev/null 2>&1 || return 0
     ./beru emit "$2" 2> /dev/null | grep -q '^int main' || return 0
