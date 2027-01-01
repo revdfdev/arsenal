@@ -13,7 +13,7 @@ fn divide(a: int, b: int) -> int! {
 
 ## Handling an Error
 
-The caller must handle the error with `else err { }`. Inside, `err` is the error's message, and the block must leave: with `return`, or with `break` or `continue` in a loop.
+The caller must handle the error with `else err { }`. Inside, `err` is the error's message, and the block must end in `return`.
 
 ```beru
 fn divide(a: int, b: int) -> int! {
@@ -61,6 +61,32 @@ fn main() {
 ```text
 fallible expression requires 'else <err> { ... }'
 ```
+
+The handler cannot fall through, or leave a loop with `break`, today:
+
+```beru,compile_fail
+fn divide(a: int, b: int) -> int! {
+    if b == 0 {
+        return fail("cannot divide by zero")
+    }
+    return a / b
+}
+
+fn main() {
+    for {
+        let answer = divide(1, 0) else err {
+            break
+        }
+        say(answer)
+    }
+}
+```
+
+```text
+'else' error handler must return
+```
+
+Allowing `break` and `continue` here is planned.
 
 ## Passing an Error On
 
