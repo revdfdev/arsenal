@@ -200,3 +200,7 @@ Known gaps in `v0.2` (full details in [BOUNDARIES.md](BOUNDARIES.md) and [SECURI
 - Every task that is running or waiting holds an OS thread, so tens of thousands at once are not practical.
 - No cross-folder `import` system, generics, TLS, IPv6/DNS, or byte-buffer type yet.
 - Tested on Linux x86-64 only; not recommended for untrusted-facing services before `0.5`.
+
+## License
+
+BeRu is licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), at your option.

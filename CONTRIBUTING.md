@@ -70,6 +70,10 @@ The design is decided up front, and not every good idea goes in. Before you writ
 - Commit messages are a short subject saying what changed, in plain words, like the existing history. Add a body only when the reason is not obvious.
 - If a change can break existing programs, add a line to [CHANGELOG.md](CHANGELOG.md) under "Unreleased".
 
+## License of Contributions
+
+BeRu is licensed under either of Apache 2.0 or MIT. Unless you say otherwise, anything you contribute is licensed the same way, with no extra terms.
+
 ## Using AI
 
 AI-assisted development is allowed, on these terms:
