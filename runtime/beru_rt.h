@@ -360,7 +360,8 @@ static inline beru_int beru_div(beru_int a, beru_int b) {
 
 static inline beru_int beru_mod(beru_int a, beru_int b) {
     if (b == 0) beru_arith_panic("modulo by zero");
-    if (a == INT64_MIN && b == -1) beru_arith_panic(BERU_TOO_BIG);
+    /* The answer would be 0, but C computes it by dividing, and that overflows. */
+    if (a == INT64_MIN && b == -1) beru_arith_panic("cannot take the remainder of the smallest int by -1");
     return a % b;
 }
 

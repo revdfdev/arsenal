@@ -442,7 +442,7 @@ expect_run_err tests/err_div_zero.beru "division by zero"
 expect_run_err tests/err_mix_ref_outlives_block.beru "use after free: stale reference"
 expect_run_err tests/err_mix_ref_outlives_function.beru "use after free: stale reference"
 expect_run_err tests/err_mix_min_div.beru "number too big: the result does not fit in an int"
-expect_run_err tests/err_mix_min_mod.beru "number too big: the result does not fit in an int"
+expect_run_err tests/err_mix_min_mod.beru "beru runtime error: cannot take the remainder of the smallest int by -1"
 expect_run_err tests/err_mix_index_negative.beru "index out of bounds"
 expect_run_err tests/err_mix_index_huge.beru "index out of bounds"
 
