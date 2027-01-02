@@ -60,6 +60,7 @@ Five stages, in this order. After each stage a preview goes on GitHub, clearly l
 - The random tester no longer expects an answer a program cannot give.
 - The interrupted-network test has a time limit, so it fails instead of hanging.
 - Generated C goes in `TMPDIR` when it is set.
+- The smallest `int` `% -1` stops with a true message.
 
 **Left, in this order:**
 1. A saved or returned reference that may outlive its value is a compile error, not a run-time stop. The checker rejects what it cannot prove, even if that rejects some safe programs. No lifetime labels. The run-time check stays as a backup until an audit passes.
@@ -69,9 +70,8 @@ Five stages, in this order. After each stage a preview goes on GitHub, clearly l
 5. Tests that try to share memory between tasks, then an audit, before the promise says "no data races".
 6. `main` is `fn main()` (preferred) or `fn main() -> void!`, and any other return type is a compile error. Today a returned value is ignored, so `-> int` always exits with 0.
 7. Teach the random tester pipes, tasks and saved references.
-8. The rest of the last review: `INT64_MIN % -1` stops with a true message.
-9. Run clang and the memory checker on every change, not only gcc.
-10. A fresh audit, since the last one found bugs after every test had passed.
+8. Run clang and the memory checker on every change, not only gcc.
+9. A fresh audit, since the last one found bugs after every test had passed.
 
 **Done when:** every item has its tests, the full suite and the sanitizers pass, and the audit finds no new way to break the promise.
 

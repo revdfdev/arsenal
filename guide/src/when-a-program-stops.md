@@ -62,5 +62,6 @@ Others you may meet:
 - `out of stack: too many calls inside each other`: calls nested too deeply.
 - `stuck: every task is waiting on a pipe, and none can go on`.
 - `could not write everything to a file`.
+- `cannot take the remainder of the smallest int by -1`: the one remainder C cannot compute safely.
 
 These stops are for bugs. Problems a program should expect, such as a missing file or a closed connection, are errors it handles with `else err`.

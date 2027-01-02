@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The smallest `int` `% -1` now stops with `cannot take the remainder of the smallest int by -1` instead of the untrue `number too big: the result does not fit in an int`.
 - `beru build` and `beru run` put their temporary files in `TMPDIR` when it is set, instead of always in `/tmp`. A `TMPDIR` folder that does not exist, or a path too long, is reported.
 - Closing a file no longer stops a program for a failed write that `write` already reported, and every later `write` on that file returns `false`. Before, a program that handled the failure was still stopped at `close()`.
 - Values inside text: `"age ${age}"`. Any expression can go inside `${ }` if it gives an `int`, `bool` or `str`. `\$` is a plain `$`. Text that already held `${` now reads a value there; write `\${` to keep it as text.
